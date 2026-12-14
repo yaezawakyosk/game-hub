@@ -1,0 +1,2759 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>POKETEN | そのポケモン、10個の質問で当てられる？</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  * { box-sizing:border-box; }
+  :root{
+    --navy:#101b3c; --navy2:#18265a; --ink:#17203d; --paper:#fffdf4;
+    --yellow:#ffc928; --red:#ef3e4a; --blue:#2f7de1; --teal:#00a99d; --green:#22a55b;
+    --orange:#f07d18; --gray:#7c8499; --line:#e3e6f2; --muted:#5b6480;
+  }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; color:var(--ink); min-height:100vh;
+    font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN",sans-serif;
+    background:
+      radial-gradient(900px 480px at 85% -120px, rgba(47,125,225,.5), transparent 60%),
+      radial-gradient(760px 420px at -10% 10%, rgba(239,62,74,.3), transparent 55%),
+      linear-gradient(180deg,#0d1734 0%, var(--navy) 340px, #16224e 100%);
+    padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button,input{ font:inherit; }
+  button{ cursor:pointer; min-height:44px; color:inherit; }
+  button:disabled{ cursor:not-allowed; opacity:.45; }
+  [hidden]{ display:none !important; }
+  .wrap{ max-width:860px; margin:0 auto; padding:24px 16px 56px; }
+  .card{ background:#fff; border-radius:22px; box-shadow:0 14px 34px rgba(4,10,36,.35); padding:28px; }
+  .muted{ color:var(--muted); font-size:15px; line-height:1.7; }
+  .small{ font-size:13px; color:var(--muted); }
+  label.field-label{ display:block; font-weight:900; font-size:14px; margin:0 0 8px; }
+  input[type="text"]{
+    width:100%; min-height:56px; border:2px solid var(--line); border-radius:14px;
+    padding:12px 16px; font-size:18px; font-weight:700; color:var(--ink); background:#fbfcff; outline:none;
+  }
+  input[type="text"]:focus{ border-color:var(--blue); background:#fff; box-shadow:0 0 0 4px rgba(47,125,225,.15); }
+  .code-input{ text-transform:uppercase; letter-spacing:.35em; text-align:center; font-size:22px !important; }
+
+  .btn{
+    border:none; border-radius:14px; padding:14px 24px; font-weight:900; font-size:17px;
+    display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none;
+  }
+  .btn:active{ transform:translateY(2px); }
+  .btn-red{ background:var(--red); color:#fff; box-shadow:0 5px 0 #b81f2c; }
+  .btn-blue{ background:var(--blue); color:#fff; box-shadow:0 5px 0 #1c56a3; }
+  .btn-yellow{ background:var(--yellow); color:var(--navy); box-shadow:0 5px 0 #c79500; }
+  .btn-ghost{ background:#eef1fa; color:var(--ink); }
+  .btn-sm{ padding:9px 16px; font-size:14px; border-radius:11px; min-height:40px; }
+  .btn-block{ width:100%; }
+  .form-row{ display:flex; gap:10px; align-items:flex-start; }
+  .form-row > .grow{ flex:1; min-width:0; }
+  .form-row .btn{ flex:0 0 auto; min-height:56px; }
+  .error-text{ color:#b81f2c; font-weight:900; font-size:15px; margin:12px 0 0; }
+
+  /* トップ */
+  .hero{ color:#fff; display:flex; gap:18px; align-items:center; padding:8px 4px 24px; }
+  .q-badge{
+    flex:0 0 auto; width:72px; height:72px; border-radius:50%; background:var(--yellow); color:var(--navy);
+    display:grid; place-items:center; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800;
+    font-size:34px; line-height:1; letter-spacing:-.02em; border:5px solid #fff; transform:rotate(-6deg);
+  }
+  .hero h1{ margin:0; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:clamp(42px,8vw,68px); line-height:1; letter-spacing:.03em; }
+  .hero h1 .hl{ color:var(--yellow); }
+  .logo-sub{ margin:8px 0 0 4px; font-weight:900; font-size:clamp(14px,2.6vw,17px); letter-spacing:.14em; color:#c9d6ff; }
+  .logo-sub .kana{ color:#fff; }
+  .entry-grid{ display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:22px; }
+  .entry-panel{
+    border:2px solid var(--line); border-radius:18px; padding:20px;
+    display:flex; flex-direction:column; background:#fbfcff;
+  }
+  .entry-panel.create{ background:#fff8dd; border-color:#f2d35c; }
+  .entry-panel.join{ background:#eef4ff; border-color:#c9dcff; }
+  .entry-title{ margin:0; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:21px; line-height:1.3; }
+  .entry-desc{ margin:6px 0 18px; color:var(--muted); font-size:14px; font-weight:700; line-height:1.6; }
+  .entry-panel .btn-create{ margin-top:auto; min-height:56px; }
+  .entry-panel .form-row{ margin-top:auto; }
+  .alert{ display:none; margin-top:18px; border-radius:14px; padding:14px 18px; font-weight:700; font-size:15px; line-height:1.6; }
+  .alert.show{ display:block; }
+  .alert-error{ background:#ffe9eb; color:#a1121f; }
+  .alert-info{ background:#e8f1ff; color:#174a8a; }
+  #home-error.show{ display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px; }
+  #home-error-text{ flex:1 1 220px; min-width:0; }
+  .btn-retry{ background:#fff; color:#a1121f; box-shadow:0 3px 0 #e5b6bb; flex:0 0 auto; }
+  .rules{ margin-top:26px; border-top:2px dashed var(--line); padding-top:18px; }
+  .rules h2{ margin:0; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:19px; }
+  .rules ol{ margin:10px 0 0; padding-left:24px; line-height:1.85; font-size:15px; font-weight:700; }
+  .rules li::marker{ color:var(--blue); font-weight:900; }
+  @media (max-width:720px){
+    .entry-grid{ grid-template-columns:1fr; }
+  }
+
+  /* ゲーム共通 */
+  .topbar{
+    display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;
+    color:#fff; padding:2px 4px 16px;
+  }
+  .room-code{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .room-code .label{ font-size:12px; font-weight:900; letter-spacing:.12em; color:#b9c7f5; }
+  .room-code .code{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:32px; letter-spacing:.22em; color:var(--yellow); line-height:1; }
+  .topbar .meta{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .pill{ background:rgba(255,255,255,.14); color:#fff; border-radius:999px; padding:6px 14px; font-size:13px; font-weight:900; }
+  .btn-leave{ background:transparent; border:2px solid rgba(255,255,255,.45); color:#fff; border-radius:11px; padding:8px 16px; font-weight:900; min-height:40px; }
+  /* 効果音ON/OFF（個人設定。自分のブラウザだけに効く）。右上固定（右下はNetlifyバッジと重なるため） */
+  .sound-toggle{
+    position:fixed; right:16px; z-index:90;
+    top:calc(16px + env(safe-area-inset-top, 0px));
+    width:48px; height:48px; min-height:48px; border-radius:50%; padding:0;
+    border:2px solid rgba(255,255,255,.55); background:rgba(16,27,60,.88); color:#fff;
+    display:grid; place-items:center; box-shadow:0 8px 22px rgba(4,10,36,.4);
+  }
+  .sound-toggle:focus-visible{ outline:3px solid var(--yellow); outline-offset:2px; }
+  .sound-toggle svg{ width:24px; height:24px; display:block; }
+  .sound-toggle .sound-slash{ display:none; }
+  .sound-toggle.off{ color:#aab4d4; }
+  .sound-toggle.off .sound-waves{ display:none; }
+  .sound-toggle.off .sound-slash{ display:block; }
+  .banner{ display:none; background:#ffe9eb; color:#a1121f; border-radius:16px; padding:16px 20px; font-weight:700; line-height:1.7; margin-bottom:16px; }
+  .banner.show{ display:block; }
+  /* 右上の効果音ボタンと上部コンテンツが重ならないよう、狭い画面では右側に余白を確保 */
+  @media (max-width:960px){
+    .hero,.topbar{ padding-right:68px; }
+    .banner{ padding-right:76px; }
+  }
+
+  .members{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .member{
+    display:inline-flex; align-items:center; gap:8px; background:#fff; border-radius:999px;
+    padding:6px 14px 6px 7px; font-weight:900; font-size:15px;
+  }
+  .member.off{ opacity:.5; }
+  .avatar{ flex:0 0 auto; width:32px; height:32px; border-radius:50%; color:#fff; display:grid; place-items:center; font-weight:900; font-size:15px; }
+  .member .score{ color:var(--muted); font-size:13px; font-weight:700; }
+  .tag-parent{ background:var(--yellow); color:var(--navy); font-size:11px; font-weight:900; border-radius:999px; padding:3px 9px; }
+  .member .st{ font-size:15px; line-height:1; }
+  .st-done{ color:var(--green); } .st-wait{ color:#c3c9dc; } .st-ng{ color:var(--red); }
+
+  .phase-title{ margin:0 0 18px; font-family:"M PLUS Rounded 1c",sans-serif; font-size:clamp(24px,4.6vw,32px); line-height:1.3; }
+  .q-head{ display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:6px; }
+  .q-head .phase-title{ margin:0; }
+  .progress-wrap{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
+  .progress-dots{ display:flex; gap:5px; flex-wrap:wrap; align-items:center; }
+  .progress-dots i{ width:12px; height:12px; border-radius:50%; background:#e8ebf6; font-style:normal; }
+  .progress-dots i.done{ background:var(--teal); }
+  .progress-dots i.now{ background:var(--yellow); box-shadow:0 0 0 2px var(--navy); }
+  .progress-dots i.milestone{
+    width:22px; height:22px; border-radius:50%; background:#fff3c4; color:#c79500;
+    display:grid; place-items:center; font-size:13px; line-height:1;
+    box-shadow:inset 0 0 0 2px var(--yellow);
+  }
+  .progress-dots i.milestone.done{ background:var(--yellow); color:var(--navy); }
+  .progress-dots i.milestone.now{ background:var(--yellow); color:var(--navy); box-shadow:0 0 0 2px var(--navy); }
+  .progress-label{ font-size:13px; font-weight:900; color:var(--muted); }
+  .progress-label .star{ color:#c79500; }
+
+  .player-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; }
+  .player-row{ display:flex; align-items:center; gap:11px; background:#f6f8ff; border-radius:14px; padding:10px 14px; min-height:56px; }
+  .player-row .pname{ font-weight:900; font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .player-row .spacer{ flex:1; }
+  .tag-off{ background:#e5e7ef; color:var(--gray); font-size:11px; font-weight:900; border-radius:999px; padding:3px 9px; }
+
+  .mode-row{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:20px 0 4px; }
+  .mode-row .mode-label{ font-weight:900; font-size:14px; }
+  .segmented{ display:inline-flex; background:#eef1fa; border-radius:999px; padding:4px; gap:4px; }
+  .segmented button{
+    border:none; background:transparent; color:var(--muted); font-weight:900; font-size:15px;
+    border-radius:999px; padding:8px 20px; min-height:40px;
+  }
+  .segmented button.on{ background:var(--navy); color:#fff; box-shadow:0 3px 8px rgba(16,27,60,.3); }
+  .segmented button:disabled{ opacity:1; cursor:default; }
+  .segmented button.on:disabled{ background:var(--navy); color:#fff; }
+  .segmented{ flex-wrap:wrap; justify-content:flex-end; }
+  .segmented button{ padding:8px 14px; font-size:14px; }
+  .summary-chips{ display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 4px; }
+  .summary-chip{ background:#eef1fa; color:var(--ink); border-radius:999px; padding:6px 14px; font-size:13px; font-weight:900; }
+  .settings{ margin-top:18px; border-top:2px dashed var(--line); padding-top:8px; }
+  .settings h3{ margin:10px 0 4px; font-family:"M PLUS Rounded 1c",sans-serif; font-size:17px; }
+  .setting-row{ display:flex; align-items:center; justify-content:space-between; gap:14px; padding:9px 0; border-bottom:1px solid var(--line); }
+  .setting-row:last-child{ border-bottom:none; }
+  .setting-row .setting-label{ font-weight:900; font-size:15px; flex:0 0 auto; }
+  .setting-row.is-disabled{ opacity:.45; }
+  .winner-label{ text-align:center; font-weight:900; letter-spacing:.2em; color:var(--muted); margin:14px 0 0; }
+  .winner-name{
+    text-align:center; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; line-height:1.3;
+    font-size:clamp(34px,8vw,56px); margin:6px 0 4px; color:var(--red);
+    animation:pop-in .55s .2s both cubic-bezier(.2,1.6,.4,1);
+  }
+  @media (max-width:640px){
+    .setting-row{ flex-direction:column; align-items:flex-start; gap:8px; }
+    .segmented{ justify-content:flex-start; }
+  }
+
+  /* 自分のポケモン情報カード（子本人の画面だけ） */
+  .my-pokemon{
+    display:flex; gap:16px; background:linear-gradient(135deg,#fff8dd,#fffdf4);
+    border:2px solid #f2d35c; border-radius:18px; padding:16px 18px; margin-bottom:18px;
+  }
+  .my-pokemon .sprite-box{
+    flex:0 0 auto; width:112px; height:112px; border-radius:14px; display:grid; place-items:center;
+    background:radial-gradient(circle at 50% 72%, rgba(255,201,40,.45), rgba(255,255,255,0) 68%), #fff;
+    border:1px solid #f0e2ae; overflow:hidden;
+  }
+  .my-pokemon .sprite-box img{ width:104px; height:104px; image-rendering:pixelated; }
+  .my-pokemon .sprite-fallback{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:17px; text-align:center; padding:6px; }
+  .my-pokemon .info{ flex:1; min-width:0; }
+  .my-pokemon .mp-head{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .my-pokemon .mp-label{ font-size:11px; font-weight:900; letter-spacing:.1em; color:#8a6d00; }
+  .my-pokemon .mp-name{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:24px; line-height:1.2; }
+  .my-pokemon .mp-gen{ font-size:13px; font-weight:900; color:var(--muted); margin-top:2px; }
+  .type-chips{ display:inline-flex; gap:6px; flex-wrap:wrap; }
+  .type-chip{
+    display:inline-flex; align-items:center; border-radius:999px; padding:3px 12px;
+    font-size:13px; font-weight:900; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.25);
+  }
+  .type-chip.dark-text{ color:var(--navy); text-shadow:none; }
+  .stat-grid{ display:grid; grid-template-columns:1fr 1fr; gap:5px 18px; margin-top:12px; }
+  .stat-row{ display:flex; align-items:center; gap:8px; font-size:13px; }
+  .stat-row .slabel{ flex:0 0 52px; font-weight:900; color:var(--muted); }
+  .stat-row .sval{ flex:0 0 30px; text-align:right; font-weight:900; font-variant-numeric:tabular-nums; }
+  .stat-bar{ flex:1; height:8px; border-radius:99px; background:#ece5c8; overflow:hidden; }
+  .stat-bar i{ display:block; height:100%; border-radius:99px; }
+  .stat-total{ margin-top:10px; font-size:13px; font-weight:900; color:var(--muted); }
+  .stat-total b{ color:var(--ink); font-size:16px; }
+  .secret-preview{
+    display:flex; align-items:center; gap:12px; margin-top:14px; background:#f6f8ff;
+    border-radius:14px; padding:10px 16px 10px 10px; min-height:72px;
+  }
+  .secret-preview img{ width:64px; height:64px; image-rendering:pixelated; }
+  .secret-preview .pv-name{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:20px; }
+
+  .question-banner{ background:var(--navy2); color:#fff; border-radius:18px; padding:22px; margin-bottom:18px; }
+  .question-banner .qnum{ font-size:13px; font-weight:900; letter-spacing:.16em; color:var(--yellow); }
+  .question-banner .qtext{ font-family:"M PLUS Rounded 1c",sans-serif; font-size:clamp(24px,5vw,34px); font-weight:800; line-height:1.45; margin-top:6px; word-break:break-word; }
+
+  .answers{ display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+  .ans-btn{ border:3px solid transparent; border-radius:16px; padding:20px 6px; min-height:88px; font-weight:900; font-size:24px; color:#fff; line-height:1.35; }
+  .ans-btn:active{ transform:scale(.96); }
+  .ans-yes{ background:var(--green); } .ans-no{ background:var(--red); }
+  .ans-btn.chosen{ border-color:var(--navy); box-shadow:0 0 0 3px var(--yellow); }
+  .ans-btn:disabled{ opacity:.55; } .ans-btn.chosen:disabled{ opacity:1; }
+
+  .chip{ display:inline-flex; align-items:center; border-radius:999px; padding:4px 12px; font-size:13px; font-weight:900; color:#fff; white-space:nowrap; }
+  .chip-yes{ background:var(--green); } .chip-no{ background:var(--red); }
+  .chip-pyes{ background:#4caf6d; } .chip-pno{ background:var(--orange); } .chip-none{ background:#8b93a9; }
+
+  .hint-list{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .hint-list button{ border:2px solid var(--line); background:#f6f8ff; color:var(--ink); border-radius:999px; padding:8px 15px; font-weight:700; font-size:14px; min-height:40px; }
+
+  /* 候補サジェスト（黒文字・名前だけ） */
+  .suggest-wrap{ position:relative; }
+  .suggest-list{
+    position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:30; background:#fff;
+    border:2px solid var(--line); border-radius:14px; box-shadow:0 16px 34px rgba(4,10,36,.22);
+    overflow:hidden; max-height:320px; overflow-y:auto;
+  }
+  .suggest-list button{
+    display:flex; width:100%; align-items:center; gap:10px; background:#fff; border:none;
+    border-bottom:1px solid var(--line); padding:13px 16px; font-weight:900; font-size:17px;
+    text-align:left; min-height:50px; color:#17203d;
+  }
+  .suggest-list button:last-child{ border-bottom:none; }
+  .suggest-list button:active,.suggest-list button:hover{ background:#dbe7ff; color:#17203d; }
+
+  /* 回答エリア */
+  .guess-rows{ display:flex; flex-direction:column; gap:12px; margin-top:14px; }
+  .guess-row{ display:flex; gap:10px; align-items:flex-start; }
+  .guess-row .gname{ flex:0 0 118px; display:flex; align-items:center; gap:8px; font-weight:900; font-size:16px; min-height:56px; overflow:hidden; }
+  .guess-row .gname span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .guess-row .grow{ flex:1; min-width:0; }
+  .guess-row .btn{ min-height:56px; }
+  .decided-line{ display:flex; align-items:center; gap:10px; font-size:17px; font-weight:700; padding:8px 2px; flex-wrap:wrap; }
+  .decided-line .mark{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:24px; width:32px; text-align:center; }
+  .mark-ok{ color:var(--green); } .mark-ng{ color:var(--red); } .mark-wait{ color:var(--gray); }
+  .pts-badge{
+    display:inline-flex; align-items:center; background:var(--yellow); color:var(--navy);
+    border-radius:999px; padding:3px 12px; font-size:14px; font-weight:900;
+  }
+  .pts-badge.child{ background:#d9f2e2; color:#146c3c; }
+  .confirm-box{ background:var(--paper); border:2px solid var(--yellow); border-radius:18px; padding:22px; text-align:center; }
+  .confirm-box .big{ font-family:"M PLUS Rounded 1c",sans-serif; font-size:clamp(21px,4.6vw,28px); font-weight:800; line-height:1.5; margin:0 0 6px; word-break:break-word; }
+  .confirm-btns{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:18px; }
+  .stage-banner{
+    display:flex; align-items:center; gap:12px; border-radius:16px; padding:14px 18px; margin-bottom:18px;
+    background:linear-gradient(90deg,#fff3c4,#ffe9eb); font-weight:900; font-size:16px;
+  }
+  .stage-banner .star{ font-size:24px; color:#c79500; line-height:1; }
+
+  .waiting{ text-align:center; padding:22px 10px; }
+  .waiting .big{ font-family:"M PLUS Rounded 1c",sans-serif; font-size:24px; font-weight:800; margin:0 0 10px; }
+  .pulse-dot{ display:inline-block; width:12px; height:12px; border-radius:50%; background:var(--yellow); margin:0 3px; animation:pulse 1.1s infinite ease-in-out; }
+  .pulse-dot:nth-child(2){ animation-delay:.15s; } .pulse-dot:nth-child(3){ animation-delay:.3s; }
+  @keyframes pulse{ 0%,100%{ transform:scale(.6); opacity:.4; } 50%{ transform:scale(1.15); opacity:1; } }
+
+  /* 親抽選 */
+  .parent-reveal{ text-align:center; padding:30px 10px 16px; position:relative; overflow:hidden; }
+  .parent-reveal .pr-label{ font-size:15px; font-weight:900; letter-spacing:.2em; color:var(--muted); }
+  .parent-reveal .pr-name{
+    font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; line-height:1.25;
+    font-size:clamp(38px,9vw,64px); margin:10px 0 4px; animation:pop-in .55s .45s both cubic-bezier(.2,1.6,.4,1);
+  }
+  .parent-reveal .pr-sub{ font-weight:900; color:var(--muted); animation:pop-in .4s .95s both; }
+  @keyframes pop-in{ from{ transform:scale(.3); opacity:0; } to{ transform:scale(1); opacity:1; } }
+
+  .history-card{ margin-top:16px; padding:22px 28px; }
+  .history-card h2{ margin:0 0 10px; font-size:15px; color:var(--muted); }
+  table.history{ width:100%; border-collapse:collapse; font-size:15px; }
+  table.history th, table.history td{ padding:10px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:middle; }
+  table.history thead th{ font-size:13px; color:var(--muted); }
+  table.history td.qcell{ font-weight:700; line-height:1.55; min-width:170px; }
+  table.history td.qcell .qnum{ color:var(--blue); font-weight:900; margin-right:8px; }
+  .cell-dot{ color:#c3c9dc; font-size:16px; } .cell-dot.done{ color:var(--green); }
+
+  /* 結果 */
+  .result-wrap{ position:relative; overflow:hidden; border-radius:6px; }
+  .result-title{
+    text-align:center; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800;
+    font-size:clamp(30px,6.5vw,44px); margin:4px 0 2px; animation:pop-in .5s both cubic-bezier(.2,1.6,.4,1);
+  }
+  .result-sub{ text-align:center; font-weight:900; color:var(--muted); margin:0 0 14px; }
+  .result-lines{ display:flex; flex-direction:column; }
+  .result-line{ display:flex; align-items:center; gap:12px; padding:12px 2px; border-bottom:1px solid var(--line); font-size:18px; flex-wrap:wrap; }
+  .result-line:last-child{ border-bottom:none; }
+  .result-line .rname{ font-weight:900; }
+  .result-line .mark{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:30px; width:38px; text-align:center; }
+  .result-line .answer-name{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:22px; }
+  .result-line .guess-name{ color:var(--muted); font-size:15px; }
+  .result-line .sprite-thumb{ width:64px; height:64px; image-rendering:pixelated; flex:0 0 auto; }
+  .result-note{ font-size:13px; font-weight:900; color:#b81f2c; }
+  .ranking{ margin-top:24px; background:#f6f8ff; border-radius:16px; padding:18px 20px; }
+  .ranking h3{ margin:0 0 12px; font-family:"M PLUS Rounded 1c",sans-serif; font-size:18px; }
+  .rank-row{ display:flex; align-items:center; gap:12px; padding:8px 0; font-size:17px; font-weight:900; }
+  .rank-badge{
+    flex:0 0 auto; width:38px; height:38px; border-radius:50%; display:grid; place-items:center;
+    background:#e5e7ef; color:var(--muted); font-family:"M PLUS Rounded 1c",sans-serif; font-size:16px;
+  }
+  .rank-badge.r1{ background:var(--yellow); color:var(--navy); box-shadow:0 3px 0 #c79500; }
+  .rank-badge.r2{ background:#d7dee9; color:#43506b; }
+  .rank-badge.r3{ background:#f0c49b; color:#7a4a16; }
+  .rank-row .rscore{ margin-left:auto; font-variant-numeric:tabular-nums; }
+
+  .host-tools{ margin-top:26px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .btn-quiet{ background:none; border:none; color:var(--gray); font-weight:700; font-size:13px; padding:8px 4px; min-height:40px; text-decoration:underline; }
+
+  /* 判定オーバーレイ */
+  .overlay{
+    position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:20px;
+    background:rgba(10,16,40,.62); cursor:pointer;
+    padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  .overlay-card{
+    position:relative; overflow:hidden; background:#fff; border-radius:26px; text-align:center;
+    padding:36px 34px 30px; max-width:440px; width:100%;
+    box-shadow:0 24px 60px rgba(0,0,0,.45); animation:pop-in .45s both cubic-bezier(.2,1.6,.4,1);
+  }
+  .overlay-card.wrong{ animation:shake .5s both; }
+  @keyframes shake{
+    0%,100%{ transform:translateX(0); } 15%{ transform:translateX(-12px); }
+    35%{ transform:translateX(10px); } 55%{ transform:translateX(-7px); } 75%{ transform:translateX(5px); }
+  }
+  .rays{
+    position:absolute; left:50%; top:44%; width:560px; height:560px; margin:-280px 0 0 -280px;
+    background:repeating-conic-gradient(from 0deg, rgba(255,201,40,.32) 0deg 12deg, rgba(255,201,40,0) 12deg 24deg);
+    border-radius:50%; animation:spin 14s linear infinite; pointer-events:none;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .overlay-inner{ position:relative; }
+  .overlay-verdict{
+    font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; line-height:1.1;
+    font-size:clamp(48px,13vw,76px); margin:0;
+  }
+  .overlay-verdict.ok{ color:var(--red); text-shadow:0 4px 0 #ffd9dc; }
+  .overlay-verdict.ng{ color:#8b93a9; }
+  .overlay-sprite{ width:160px; height:160px; image-rendering:pixelated; animation:bounce .7s .15s both; }
+  .overlay-sprite.gray{ filter:grayscale(1); opacity:.55; }
+  @keyframes bounce{ 0%{ transform:translateY(26px) scale(.7); opacity:0; } 60%{ transform:translateY(-10px) scale(1.06); opacity:1; } 100%{ transform:translateY(0) scale(1); opacity:1; } }
+  .overlay-name{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:30px; margin:2px 0 0; }
+  .overlay-sub{ font-weight:900; color:var(--muted); margin:8px 0 0; font-size:16px; }
+  .overlay-pts{
+    display:inline-block; margin-top:16px; background:var(--yellow); color:var(--navy);
+    font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:26px;
+    border-radius:999px; padding:8px 28px; box-shadow:0 5px 0 #c79500; animation:pop-in .4s .5s both cubic-bezier(.2,1.6,.4,1);
+  }
+  .overlay-pts.child{ background:#d9f2e2; color:#146c3c; box-shadow:0 5px 0 #9fd8b4; }
+  .overlay-tap{ margin-top:18px; font-size:12px; font-weight:700; color:var(--gray); }
+  .confetti{ position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .confetti i{
+    position:absolute; top:-16px; width:9px; height:15px; border-radius:2px;
+    animation:confetti-fall linear forwards;
+  }
+  @keyframes confetti-fall{
+    to{ transform:translateY(560px) rotate(680deg); opacity:.15; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .pulse-dot,.rays,.overlay-sprite,.overlay-card,.overlay-card.wrong,
+    .result-title,.parent-reveal .pr-name,.parent-reveal .pr-sub,.overlay-pts,.winner-name{ animation:none; }
+    .confetti{ display:none; }
+  }
+
+  @media (max-width:640px){
+    .wrap{ padding:16px 12px 48px; }
+    .card{ padding:20px 16px; border-radius:18px; }
+    .history-card{ padding:18px 16px; }
+    .hero{ gap:13px; padding-bottom:18px; }
+    .logo-sub{ font-size:13px; letter-spacing:.03em; margin-left:2px; white-space:nowrap; }
+    .q-badge{ width:56px; height:56px; font-size:26px; border-width:4px; }
+    .answers .ans-btn{ min-height:76px; font-size:21px; padding:16px 4px; }
+    .guess-row .gname{ flex-basis:86px; font-size:15px; }
+    .guess-row .btn{ padding:14px 16px; }
+    .my-pokemon{ flex-direction:column; align-items:center; text-align:center; }
+    .my-pokemon .mp-head{ justify-content:center; }
+    .my-pokemon .info{ width:100%; }
+    .stat-grid{ text-align:left; }
+    table.history thead{ display:none; }
+    table.history, table.history tbody, table.history tr, table.history td{ display:block; width:100%; }
+    table.history tr{ border:1px solid var(--line); border-radius:14px; padding:6px 14px; margin-bottom:10px; background:#fbfcff; }
+    table.history td{ border-bottom:1px dashed var(--line); padding:8px 2px; }
+    table.history td:last-child{ border-bottom:none; }
+    table.history td.qcell{ min-width:0; }
+    table.history td.acell{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    table.history td.acell::before{ content:attr(data-name); font-weight:900; font-size:14px; }
+    .room-code .code{ font-size:26px; }
+  }
+
+
+
+  /* ===== POKETEN dark theme ===== */
+  :root{--ink:#eef2ff;--paper:#1b2740;--line:rgba(255,255,255,.16);--muted:#aebadd;--gray:#8b96b8}
+  body{color:var(--ink)}
+  .card{background:linear-gradient(165deg,rgba(43,60,99,.92),rgba(23,34,59,.95) 58%,rgba(17,26,46,.97));border:1px solid rgba(255,255,255,.20);box-shadow:0 26px 56px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.16);color:var(--ink)}
+  .entry-panel{background:rgba(11,18,34,.55);border-color:rgba(255,255,255,.18)}
+  .entry-panel.create{background:linear-gradient(160deg,rgba(255,201,40,.16),rgba(255,159,28,.07));border-color:rgba(255,201,40,.5)}
+  .entry-panel.join{background:linear-gradient(160deg,rgba(76,201,240,.16),rgba(47,125,225,.08));border-color:rgba(76,201,240,.45)}
+  input[type="text"]{background:rgba(11,18,34,.78);border-color:rgba(255,255,255,.26);color:var(--ink)}
+  input[type="text"]::placeholder{color:#7f8bb3}
+  input[type="text"]:focus{border-color:#4cc9f0;background:rgba(11,18,34,.9);box-shadow:0 0 0 4px rgba(76,201,240,.25)}
+  .btn-ghost{background:rgba(255,255,255,.10);color:var(--ink);border:1px solid rgba(255,255,255,.22)}
+  .alert-error{background:rgba(239,71,111,.18);color:#ffb3c2}
+  .alert-info{background:rgba(76,201,240,.16);color:#bde7ff}
+  .btn-retry{background:rgba(255,255,255,.12);color:#ffb3c2;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+  .banner{background:rgba(239,71,111,.18);color:#ffb3c2}
+  .member{background:rgba(11,18,34,.68);border:1px solid rgba(255,255,255,.20);color:var(--ink)}
+  .player-row{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+  .segmented{background:rgba(11,18,34,.72)}
+  .segmented button{color:var(--muted)}
+  .segmented button.on{background:linear-gradient(180deg,#ffe873,#ffc21f);color:#2b1d00}
+  .segmented button.on:disabled{background:linear-gradient(180deg,#ffe873,#ffc21f);color:#2b1d00}
+  .summary-chip{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);color:var(--ink)}
+  .my-pokemon{background:linear-gradient(135deg,rgba(255,201,40,.16),rgba(255,159,28,.06) 55%,rgba(76,201,240,.10));border-color:rgba(255,201,40,.5)}
+  .my-pokemon .sprite-box{background:radial-gradient(circle at 50% 72%,rgba(255,201,40,.32),rgba(255,255,255,0) 68%),rgba(11,18,34,.72);border-color:rgba(255,255,255,.18)}
+  .my-pokemon .mp-label{color:#ffd76a}
+  .progress-dots i{background:rgba(255,255,255,.16)}
+  .progress-dots i.milestone{background:rgba(255,201,40,.18);color:#ffd76a;box-shadow:inset 0 0 0 2px rgba(255,201,40,.65)}
+  .hint-list button{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.22);color:var(--ink)}
+  .suggest-list{background:#16213c;border:1px solid rgba(255,255,255,.22);box-shadow:0 18px 40px rgba(0,0,0,.5)}
+  .suggest-list button{background:transparent;color:var(--ink)}
+  .suggest-list button:active,.suggest-list button:hover{background:rgba(76,201,240,.20);color:#fff}
+  .ranking{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+  .rules{border-top-color:rgba(255,255,255,.20)}
+  .settings{border-top-color:rgba(255,255,255,.20)}
+  .setting-row{border-bottom-color:rgba(255,255,255,.12)}
+  table.history tr{background:rgba(255,255,255,.05)}
+  .error-text{color:#ff8fab}
+  .overlay-card{background:linear-gradient(165deg,#243353,#16213c);border:1px solid rgba(255,255,255,.22);color:var(--ink)}
+  .overlay-verdict.ok{text-shadow:0 4px 0 rgba(201,24,74,.35)}
+  /* dark theme: remaining light surfaces / low-contrast text */
+  :root{color-scheme:dark}
+  .stage-banner{background:linear-gradient(90deg,rgba(255,201,40,.20),rgba(239,62,74,.16));border:1px solid rgba(255,201,40,.45);color:var(--ink)}
+  .stage-banner .star{color:#ffd76a}
+  .stat-bar{background:rgba(255,255,255,.14)}
+  .tag-off{background:rgba(255,255,255,.12);color:var(--muted)}
+  .pts-badge.child{background:rgba(34,165,91,.25);color:#8fe3b0}
+  .overlay-pts.child{background:rgba(34,165,91,.30);color:#a7efc0;box-shadow:0 5px 0 rgba(0,0,0,.4)}
+  .result-note{color:#ff8fab}
+  .rank-badge{background:rgba(255,255,255,.12);color:var(--muted)}
+  .rank-badge.r2{background:rgba(215,222,233,.28);color:#e8eefc}
+  .rank-badge.r3{background:rgba(240,196,155,.28);color:#ffd9ae}
+  .progress-label .star{color:#ffd76a}
+  .cell-dot{color:rgba(255,255,255,.28)}
+  .st-wait{color:var(--gray)}
+  .mark-ok,.cell-dot.done{color:#3ddc84}
+  .mark-ng{color:#ff6b7a}
+  table.history td.qcell .qnum{color:#6db3ff}
+  .rules li::marker{color:#6db3ff}
+
+  /* 選択プレビュー・候補は明るい背景に黒文字 */
+  .secret-preview{background:#eef2ff;border:1px solid #c9d6f5;color:#17203d}
+  .secret-preview .pv-name{color:#17203d}
+  .secret-preview .small{color:#5b6480}
+  .suggest-list{background:#fff;border:2px solid #c9d6f5}
+  .suggest-list button{background:#fff;color:#17203d;border-bottom-color:#e3e6f2}
+  .suggest-list button:active,.suggest-list button:hover{background:#dbe7ff;color:#17203d}
+  .role-guide{margin:0 0 18px;padding:14px 18px;border-radius:16px;background:rgba(255,201,40,.14);border:1px solid rgba(255,201,40,.5);color:#ffe9a8;font-weight:900;line-height:1.7}
+  .role-guide.child{background:rgba(76,201,240,.14);border-color:rgba(76,201,240,.5);color:#bde7ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero" id="hero">
+    <div class="q-badge" aria-hidden="true">10</div>
+    <div>
+      <h1>POKE<span class="hl">TEN</span></h1>
+      <p class="logo-sub">そのポケモン、10個の質問で当てられる？</p>
+    </div>
+  </header>
+
+  <section id="screen-home" class="card">
+    <label class="field-label" for="my-name">名前</label>
+    <input type="text" id="my-name" maxlength="12" placeholder="例：サトシ" autocomplete="off">
+    <div class="entry-grid">
+      <div class="entry-panel create">
+        <h2 class="entry-title">新しく遊ぶ</h2>
+        <p class="entry-desc">部屋を作って、コードを友達に渡そう</p>
+        <button class="btn btn-red btn-block btn-create" id="btn-create">部屋を作る</button>
+      </div>
+      <div class="entry-panel join">
+        <h2 class="entry-title">友達の部屋に入る</h2>
+        <p class="entry-desc">コードをもらったらこちら</p>
+        <label class="field-label" for="join-code">部屋コード</label>
+        <div class="form-row">
+          <div class="grow"><input type="text" id="join-code" class="code-input" maxlength="6" autocomplete="off" autocapitalize="characters"></div>
+          <button class="btn btn-blue" id="btn-join">入る</button>
+        </div>
+      </div>
+    </div>
+    <div class="alert alert-error" id="home-error" role="alert"><span id="home-error-text"></span><button type="button" class="btn btn-sm btn-retry" id="btn-home-retry" hidden>もう一度試す</button></div>
+    <div class="alert alert-info" id="home-info"></div>
+    <section class="rules" aria-label="遊び方">
+      <h2>遊び方（2〜5人）</h2>
+      <ol>
+        <li>子はポケモンを1匹ひみつに決める</li>
+        <li>親は10回質問、子は「はい／いいえ」で答える</li>
+        <li>ヒントを集めて推理して、ポケモンを当てよう！</li>
+      </ol>
+    </section>
+  </section>
+
+  <section id="screen-game" hidden>
+    <div class="banner" id="game-banner" role="alert"></div>
+    <div class="topbar">
+      <div class="room-code">
+        <span class="label">部屋コード</span>
+        <span class="code" id="room-code-text">------</span>
+        <button class="btn btn-yellow btn-sm" id="btn-copy-code">コピー</button>
+      </div>
+      <div class="meta">
+        <span class="pill" id="round-pill">ラウンド 1</span>
+        <button class="btn-leave" id="btn-leave">退出</button>
+      </div>
+    </div>
+    <div class="members" id="members"></div>
+    <div class="card" id="phase-panel"></div>
+    <div class="card history-card" id="history-panel" hidden>
+      <h2>履歴</h2>
+      <div id="history-body"></div>
+    </div>
+  </section>
+</div>
+<button id="btn-sound" class="sound-toggle" type="button" aria-pressed="true" aria-label="効果音をオフにする" title="効果音 ON">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+</button>
+<div id="overlay-root"></div>
+
+<script>
+"use strict";
+/* POKETEN（ポケテン）
+   PeerJS (WebRTC) 部屋コード方式。ホストが公開状態を管理・配信する。
+   秘密のポケモン名は各子のブラウザ内だけに保持し、確定時は salt 付き
+   ハッシュ（コミットメント）だけをホストへ送る。親の回答の○/×判定は完全
+   自動：回答名を対象の子本人へだけ送り、子のクライアントが秘密と照合して
+   ○/×だけを返す（子の手動操作なし）。ラウンド終了時の公開で名前と
+   コミットメントを照合し、途中判定と食い違えば再計算を正としてスコアを
+   自動修正する。判定・公開前に切断した子は親の回答を正解として扱う。 */
+
+var PEER_PREFIX = "poke-akinator-v5-";
+var MAX_PLAYERS = 5, MIN_PLAYERS = 2;
+var TOTAL_QUESTIONS = 10;   // 質問数は10問固定（折り返しはQ5後）
+function defaultSettings(){
+  return {
+    rounds:"3",               // "1" | "3" | "5" | "7" | "10"
+    parentMode:"random",      // "order" | "random"
+    avoidRepeatParent:true,   // 2連続で親にならない（ランダム時に直前の親を除外）
+    halfwayEnabled:true,
+    halfwayPoints:2,          // 2 | 3
+    halfwayRisk:"locked"      // "locked"（回答権はく奪） | "retryFinal"（はく奪されない）
+  };
+}
+var SETTING_VALUES = {
+  rounds:["1","3","5","7","10"],
+  parentMode:["order","random"],
+  avoidRepeatParent:[true,false],
+  halfwayEnabled:[true,false],
+  halfwayPoints:[2,3],
+  halfwayRisk:["locked","retryFinal"]
+};
+/* 子が選べる回答は「はい／いいえ」の2択だけ */
+var ANSWERS = [
+  { key:"yes", label:"はい",   cls:"ans-yes", chip:"chip-yes" },
+  { key:"no",  label:"いいえ", cls:"ans-no",  chip:"chip-no" }
+];
+/* 履歴表示専用（選択肢には出ない）。
+   "none" は切断した子の自動処理、残りは旧バージョンのクライアントが
+   混ざった場合に履歴を正しく表示するためのもの。 */
+var ANSWER_DISPLAY_ONLY = {
+  none:         { key:"none",         label:"回答なし",   chip:"chip-none" },
+  unknown:      { key:"unknown",      label:"回答なし",   chip:"chip-none" },
+  probably_yes: { key:"probably_yes", label:"多分そう",   chip:"chip-pyes" },
+  probably_no:  { key:"probably_no",  label:"多分違う",   chip:"chip-pno" }
+};
+var HINTS = [
+  "進化しますか？","最終進化ですか？","2タイプですか？","伝説・幻ですか？",
+  "御三家ですか？","赤色が入っていますか？","青色が入っていますか？","翼がありますか？",
+  "四足歩行ですか？","二足歩行ですか？","しっぽがありますか？","水の中に住んでいますか？",
+  "空を飛べますか？","初代（赤・緑）に登場しますか？","メガシンカしますか？"
+];
+var PLAYER_COLORS = ["#ef3e4a","#2f7de1","#00a99d","#f07d18","#7b4fd0"];
+var CONFETTI_COLORS = ["#ef3e4a","#ffc928","#2f7de1","#00a99d","#f07d18","#7b4fd0"];
+
+/* 全国図鑑の種族名（正式名称）全1025種。フォルム違いは含まない。
+   出典: PokéAPI pokemon-species 日本語名（ビルド時に埋め込み） */
+var POKEMON_NAMES = [
+  "フシギダネ","フシギソウ","フシギバナ","ヒトカゲ","リザード","リザードン","ゼニガメ","カメール","カメックス","キャタピー","トランセル","バタフリー",
+  "ビードル","コクーン","スピアー","ポッポ","ピジョン","ピジョット","コラッタ","ラッタ","オニスズメ","オニドリル","アーボ","アーボック",
+  "ピカチュウ","ライチュウ","サンド","サンドパン","ニドラン♀","ニドリーナ","ニドクイン","ニドラン♂","ニドリーノ","ニドキング","ピッピ","ピクシー",
+  "ロコン","キュウコン","プリン","プクリン","ズバット","ゴルバット","ナゾノクサ","クサイハナ","ラフレシア","パラス","パラセクト","コンパン",
+  "モルフォン","ディグダ","ダグトリオ","ニャース","ペルシアン","コダック","ゴルダック","マンキー","オコリザル","ガーディ","ウインディ","ニョロモ",
+  "ニョロゾ","ニョロボン","ケーシィ","ユンゲラー","フーディン","ワンリキー","ゴーリキー","カイリキー","マダツボミ","ウツドン","ウツボット","メノクラゲ",
+  "ドククラゲ","イシツブテ","ゴローン","ゴローニャ","ポニータ","ギャロップ","ヤドン","ヤドラン","コイル","レアコイル","カモネギ","ドードー",
+  "ドードリオ","パウワウ","ジュゴン","ベトベター","ベトベトン","シェルダー","パルシェン","ゴース","ゴースト","ゲンガー","イワーク","スリープ",
+  "スリーパー","クラブ","キングラー","ビリリダマ","マルマイン","タマタマ","ナッシー","カラカラ","ガラガラ","サワムラー","エビワラー","ベロリンガ",
+  "ドガース","マタドガス","サイホーン","サイドン","ラッキー","モンジャラ","ガルーラ","タッツー","シードラ","トサキント","アズマオウ","ヒトデマン",
+  "スターミー","バリヤード","ストライク","ルージュラ","エレブー","ブーバー","カイロス","ケンタロス","コイキング","ギャラドス","ラプラス","メタモン",
+  "イーブイ","シャワーズ","サンダース","ブースター","ポリゴン","オムナイト","オムスター","カブト","カブトプス","プテラ","カビゴン","フリーザー",
+  "サンダー","ファイヤー","ミニリュウ","ハクリュー","カイリュー","ミュウツー","ミュウ","チコリータ","ベイリーフ","メガニウム","ヒノアラシ","マグマラシ",
+  "バクフーン","ワニノコ","アリゲイツ","オーダイル","オタチ","オオタチ","ホーホー","ヨルノズク","レディバ","レディアン","イトマル","アリアドス",
+  "クロバット","チョンチー","ランターン","ピチュー","ピィ","ププリン","トゲピー","トゲチック","ネイティ","ネイティオ","メリープ","モココ",
+  "デンリュウ","キレイハナ","マリル","マリルリ","ウソッキー","ニョロトノ","ハネッコ","ポポッコ","ワタッコ","エイパム","ヒマナッツ","キマワリ",
+  "ヤンヤンマ","ウパー","ヌオー","エーフィ","ブラッキー","ヤミカラス","ヤドキング","ムウマ","アンノーン","ソーナンス","キリンリキ","クヌギダマ",
+  "フォレトス","ノコッチ","グライガー","ハガネール","ブルー","グランブル","ハリーセン","ハッサム","ツボツボ","ヘラクロス","ニューラ","ヒメグマ",
+  "リングマ","マグマッグ","マグカルゴ","ウリムー","イノムー","サニーゴ","テッポウオ","オクタン","デリバード","マンタイン","エアームド","デルビル",
+  "ヘルガー","キングドラ","ゴマゾウ","ドンファン","ポリゴン2","オドシシ","ドーブル","バルキー","カポエラー","ムチュール","エレキッド","ブビィ",
+  "ミルタンク","ハピナス","ライコウ","エンテイ","スイクン","ヨーギラス","サナギラス","バンギラス","ルギア","ホウオウ","セレビィ","キモリ",
+  "ジュプトル","ジュカイン","アチャモ","ワカシャモ","バシャーモ","ミズゴロウ","ヌマクロー","ラグラージ","ポチエナ","グラエナ","ジグザグマ","マッスグマ",
+  "ケムッソ","カラサリス","アゲハント","マユルド","ドクケイル","ハスボー","ハスブレロ","ルンパッパ","タネボー","コノハナ","ダーテング","スバメ",
+  "オオスバメ","キャモメ","ペリッパー","ラルトス","キルリア","サーナイト","アメタマ","アメモース","キノココ","キノガッサ","ナマケロ","ヤルキモノ",
+  "ケッキング","ツチニン","テッカニン","ヌケニン","ゴニョニョ","ドゴーム","バクオング","マクノシタ","ハリテヤマ","ルリリ","ノズパス","エネコ",
+  "エネコロロ","ヤミラミ","クチート","ココドラ","コドラ","ボスゴドラ","アサナン","チャーレム","ラクライ","ライボルト","プラスル","マイナン",
+  "バルビート","イルミーゼ","ロゼリア","ゴクリン","マルノーム","キバニア","サメハダー","ホエルコ","ホエルオー","ドンメル","バクーダ","コータス",
+  "バネブー","ブーピッグ","パッチール","ナックラー","ビブラーバ","フライゴン","サボネア","ノクタス","チルット","チルタリス","ザングース","ハブネーク",
+  "ルナトーン","ソルロック","ドジョッチ","ナマズン","ヘイガニ","シザリガー","ヤジロン","ネンドール","リリーラ","ユレイドル","アノプス","アーマルド",
+  "ヒンバス","ミロカロス","ポワルン","カクレオン","カゲボウズ","ジュペッタ","ヨマワル","サマヨール","トロピウス","チリーン","アブソル","ソーナノ",
+  "ユキワラシ","オニゴーリ","タマザラシ","トドグラー","トドゼルガ","パールル","ハンテール","サクラビス","ジーランス","ラブカス","タツベイ","コモルー",
+  "ボーマンダ","ダンバル","メタング","メタグロス","レジロック","レジアイス","レジスチル","ラティアス","ラティオス","カイオーガ","グラードン","レックウザ",
+  "ジラーチ","デオキシス","ナエトル","ハヤシガメ","ドダイトス","ヒコザル","モウカザル","ゴウカザル","ポッチャマ","ポッタイシ","エンペルト","ムックル",
+  "ムクバード","ムクホーク","ビッパ","ビーダル","コロボーシ","コロトック","コリンク","ルクシオ","レントラー","スボミー","ロズレイド","ズガイドス",
+  "ラムパルド","タテトプス","トリデプス","ミノムッチ","ミノマダム","ガーメイル","ミツハニー","ビークイン","パチリス","ブイゼル","フローゼル","チェリンボ",
+  "チェリム","カラナクシ","トリトドン","エテボース","フワンテ","フワライド","ミミロル","ミミロップ","ムウマージ","ドンカラス","ニャルマー","ブニャット",
+  "リーシャン","スカンプー","スカタンク","ドーミラー","ドータクン","ウソハチ","マネネ","ピンプク","ペラップ","ミカルゲ","フカマル","ガバイト",
+  "ガブリアス","ゴンベ","リオル","ルカリオ","ヒポポタス","カバルドン","スコルピ","ドラピオン","グレッグル","ドクロッグ","マスキッパ","ケイコウオ",
+  "ネオラント","タマンタ","ユキカブリ","ユキノオー","マニューラ","ジバコイル","ベロベルト","ドサイドン","モジャンボ","エレキブル","ブーバーン","トゲキッス",
+  "メガヤンマ","リーフィア","グレイシア","グライオン","マンムー","ポリゴンZ","エルレイド","ダイノーズ","ヨノワール","ユキメノコ","ロトム","ユクシー",
+  "エムリット","アグノム","ディアルガ","パルキア","ヒードラン","レジギガス","ギラティナ","クレセリア","フィオネ","マナフィ","ダークライ","シェイミ",
+  "アルセウス","ビクティニ","ツタージャ","ジャノビー","ジャローダ","ポカブ","チャオブー","エンブオー","ミジュマル","フタチマル","ダイケンキ","ミネズミ",
+  "ミルホッグ","ヨーテリー","ハーデリア","ムーランド","チョロネコ","レパルダス","ヤナップ","ヤナッキー","バオップ","バオッキー","ヒヤップ","ヒヤッキー",
+  "ムンナ","ムシャーナ","マメパト","ハトーボー","ケンホロウ","シママ","ゼブライカ","ダンゴロ","ガントル","ギガイアス","コロモリ","ココロモリ",
+  "モグリュー","ドリュウズ","タブンネ","ドッコラー","ドテッコツ","ローブシン","オタマロ","ガマガル","ガマゲロゲ","ナゲキ","ダゲキ","クルミル",
+  "クルマユ","ハハコモリ","フシデ","ホイーガ","ペンドラー","モンメン","エルフーン","チュリネ","ドレディア","バスラオ","メグロコ","ワルビル",
+  "ワルビアル","ダルマッカ","ヒヒダルマ","マラカッチ","イシズマイ","イワパレス","ズルッグ","ズルズキン","シンボラー","デスマス","デスカーン","プロトーガ",
+  "アバゴーラ","アーケン","アーケオス","ヤブクロン","ダストダス","ゾロア","ゾロアーク","チラーミィ","チラチーノ","ゴチム","ゴチミル","ゴチルゼル",
+  "ユニラン","ダブラン","ランクルス","コアルヒー","スワンナ","バニプッチ","バニリッチ","バイバニラ","シキジカ","メブキジカ","エモンガ","カブルモ",
+  "シュバルゴ","タマゲタケ","モロバレル","プルリル","ブルンゲル","ママンボウ","バチュル","デンチュラ","テッシード","ナットレイ","ギアル","ギギアル",
+  "ギギギアル","シビシラス","シビビール","シビルドン","リグレー","オーベム","ヒトモシ","ランプラー","シャンデラ","キバゴ","オノンド","オノノクス",
+  "クマシュン","ツンベアー","フリージオ","チョボマキ","アギルダー","マッギョ","コジョフー","コジョンド","クリムガン","ゴビット","ゴルーグ","コマタナ",
+  "キリキザン","バッフロン","ワシボン","ウォーグル","バルチャイ","バルジーナ","クイタラン","アイアント","モノズ","ジヘッド","サザンドラ","メラルバ",
+  "ウルガモス","コバルオン","テラキオン","ビリジオン","トルネロス","ボルトロス","レシラム","ゼクロム","ランドロス","キュレム","ケルディオ","メロエッタ",
+  "ゲノセクト","ハリマロン","ハリボーグ","ブリガロン","フォッコ","テールナー","マフォクシー","ケロマツ","ゲコガシラ","ゲッコウガ","ホルビー","ホルード",
+  "ヤヤコマ","ヒノヤコマ","ファイアロー","コフキムシ","コフーライ","ビビヨン","シシコ","カエンジシ","フラベベ","フラエッテ","フラージェス","メェークル",
+  "ゴーゴート","ヤンチャム","ゴロンダ","トリミアン","ニャスパー","ニャオニクス","ヒトツキ","ニダンギル","ギルガルド","シュシュプ","フレフワン","ペロッパフ",
+  "ペロリーム","マーイーカ","カラマネロ","カメテテ","ガメノデス","クズモー","ドラミドロ","ウデッポウ","ブロスター","エリキテル","エレザード","チゴラス",
+  "ガチゴラス","アマルス","アマルルガ","ニンフィア","ルチャブル","デデンネ","メレシー","ヌメラ","ヌメイル","ヌメルゴン","クレッフィ","ボクレー",
+  "オーロット","バケッチャ","パンプジン","カチコール","クレベース","オンバット","オンバーン","ゼルネアス","イベルタル","ジガルデ","ディアンシー","フーパ",
+  "ボルケニオン","モクロー","フクスロー","ジュナイパー","ニャビー","ニャヒート","ガオガエン","アシマリ","オシャマリ","アシレーヌ","ツツケラ","ケララッパ",
+  "ドデカバシ","ヤングース","デカグース","アゴジムシ","デンヂムシ","クワガノン","マケンカニ","ケケンカニ","オドリドリ","アブリー","アブリボン","イワンコ",
+  "ルガルガン","ヨワシ","ヒドイデ","ドヒドイデ","ドロバンコ","バンバドロ","シズクモ","オニシズクモ","カリキリ","ラランテス","ネマシュ","マシェード",
+  "ヤトウモリ","エンニュート","ヌイコグマ","キテルグマ","アマカジ","アママイコ","アマージョ","キュワワー","ヤレユータン","ナゲツケサル","コソクムシ","グソクムシャ",
+  "スナバァ","シロデスナ","ナマコブシ","タイプ：ヌル","シルヴァディ","メテノ","ネッコアラ","バクガメス","トゲデマル","ミミッキュ","ハギギシリ","ジジーロン",
+  "ダダリン","ジャラコ","ジャランゴ","ジャラランガ","カプ・コケコ","カプ・テテフ","カプ・ブルル","カプ・レヒレ","コスモッグ","コスモウム","ソルガレオ","ルナアーラ",
+  "ウツロイド","マッシブーン","フェローチェ","デンジュモク","テッカグヤ","カミツルギ","アクジキング","ネクロズマ","マギアナ","マーシャドー","ベベノム","アーゴヨン",
+  "ツンデツンデ","ズガドーン","ゼラオラ","メルタン","メルメタル","サルノリ","バチンキー","ゴリランダー","ヒバニー","ラビフット","エースバーン","メッソン",
+  "ジメレオン","インテレオン","ホシガリス","ヨクバリス","ココガラ","アオガラス","アーマーガア","サッチムシ","レドームシ","イオルブ","クスネ","フォクスライ",
+  "ヒメンカ","ワタシラガ","ウールー","バイウールー","カムカメ","カジリガメ","ワンパチ","パルスワン","タンドン","トロッゴン","セキタンザン","カジッチュ",
+  "アップリュー","タルップル","スナヘビ","サダイジャ","ウッウ","サシカマス","カマスジョー","エレズン","ストリンダー","ヤクデ","マルヤクデ","タタッコ",
+  "オトスパス","ヤバチャ","ポットデス","ミブリム","テブリム","ブリムオン","ベロバー","ギモー","オーロンゲ","タチフサグマ","ニャイキング","サニゴーン",
+  "ネギガナイト","バリコオル","デスバーン","マホミル","マホイップ","タイレーツ","バチンウニ","ユキハミ","モスノウ","イシヘンジン","コオリッポ","イエッサン",
+  "モルペコ","ゾウドウ","ダイオウドウ","パッチラゴン","パッチルドン","ウオノラゴン","ウオチルドン","ジュラルドン","ドラメシヤ","ドロンチ","ドラパルト","ザシアン",
+  "ザマゼンタ","ムゲンダイナ","ダクマ","ウーラオス","ザルード","レジエレキ","レジドラゴ","ブリザポス","レイスポス","バドレックス","アヤシシ","バサギリ",
+  "ガチグマ","イダイトウ","オオニューラ","ハリーマン","ラブトロス","ニャオハ","ニャローテ","マスカーニャ","ホゲータ","アチゲータ","ラウドボーン","クワッス",
+  "ウェルカモ","ウェーニバル","グルトン","パフュートン","タマンチュラ","ワナイダー","マメバッタ","エクスレッグ","パモ","パモット","パーモット","ワッカネズミ",
+  "イッカネズミ","パピモッチ","バウッツェル","ミニーブ","オリーニョ","オリーヴァ","イキリンコ","コジオ","ジオヅム","キョジオーン","カルボウ","グレンアルマ",
+  "ソウブレイズ","ズピカ","ハラバリー","カイデン","タイカイデン","オラチフ","マフィティフ","シルシュルー","タギングル","アノクサ","アノホラグサ","ノノクラゲ",
+  "リククラゲ","ガケガニ","カプサイジ","スコヴィラン","シガロコ","ベラカス","ヒラヒナ","クエスパトラ","カヌチャン","ナカヌチャン","デカヌチャン","ウミディグダ",
+  "ウミトリオ","オトシドリ","ナミイルカ","イルカマン","ブロロン","ブロロローム","モトトカゲ","ミミズズ","キラーメ","キラフロル","ボチ","ハカドッグ",
+  "カラミンゴ","アルクジラ","ハルクジラ","ミガルーサ","ヘイラッシャ","シャリタツ","コノヨザル","ドオー","リキキリン","ノココッチ","ドドゲザン","イダイナキバ",
+  "サケブシッポ","アラブルタケ","ハバタクカミ","チヲハウハネ","スナノケガワ","テツノワダチ","テツノツツミ","テツノカイナ","テツノコウベ","テツノドクガ","テツノイバラ","セビエ",
+  "セゴール","セグレイブ","コレクレー","サーフゴー","チオンジェン","パオジアン","ディンルー","イーユイ","トドロクツキ","テツノブジン","コライドン","ミライドン",
+  "ウネルミナモ","テツノイサハ","カミッチュ","チャデス","ヤバソチャ","イイネイヌ","マシマシラ","キチキギス","オーガポン","ブリジュラス","カミツオロチ","ウガツホムラ",
+  "タケルライコ","テツノイワオ","テツノカシラ","テラパゴス","モモワロウ"
+];
+
+/* タイプ・種族値（PokéAPI、種族のデフォルト姿）。1種ごとに
+   「タイプ文字(下のTYPE_DEFS順をa〜r),HP,こうげき,ぼうぎょ,とくこう,とくぼう,すばやさ」
+   を ; で連結。子の情報カード表示だけに使う（送信はしない）。 */
+var POKEMON_DATA =
+  "eh,45,49,49,65,65,45;eh,60,62,63,80,80,60;eh,80,82,83,100,100,80;b,39,52,43,60,50,65;b,58,64,58,80,65,80;bj,78" +
+  ",84,78,109,85,100;c,44,48,65,50,64,43;c,59,63,80,65,80,58;c,79,83,100,85,105,78;l,45,30,35,20,20,45;l,50,20,55" +
+  ",25,25,30;lj,60,45,50,90,80,70;lh,40,35,30,20,20,50;lh,45,25,50,25,25,35;lh,65,90,40,45,80,75;aj,40,45,40,35,3" +
+  "5,56;aj,63,60,55,50,50,71;aj,83,80,75,70,70,101;a,30,56,35,25,35,72;a,55,81,60,50,70,97;aj,40,60,30,31,31,70;a" +
+  "j,65,90,65,61,61,100;h,35,60,44,40,54,55;h,60,95,69,65,79,80;d,35,55,40,50,50,90;d,60,90,55,90,80,110;i,50,75," +
+  "85,20,30,40;i,75,100,110,45,55,65;h,55,47,52,40,40,41;h,70,62,67,55,55,56;hi,90,92,87,75,85,76;h,46,57,40,40,4" +
+  "0,50;h,61,72,57,55,55,65;hi,81,102,77,85,75,85;r,70,45,48,60,65,35;r,95,70,73,95,90,60;b,38,41,40,50,65,65;b,7" +
+  "3,76,75,81,100,100;ar,115,45,20,45,25,20;ar,140,70,45,85,50,45;hj,40,45,35,30,40,55;hj,75,80,70,65,75,90;eh,45" +
+  ",50,55,75,65,30;eh,60,65,70,85,75,40;eh,75,80,85,110,90,50;le,35,70,55,45,55,25;le,60,95,80,60,80,30;lh,60,55," +
+  "50,40,55,45;lh,70,65,60,90,75,90;i,10,55,25,35,45,95;i,35,100,50,50,70,120;a,40,45,35,40,40,90;a,65,70,60,65,6" +
+  "5,115;c,50,52,48,65,50,55;c,80,82,78,95,80,85;g,40,80,35,35,45,70;g,65,105,60,60,70,95;b,55,70,45,70,50,60;b,9" +
+  "0,110,80,100,80,95;c,40,50,40,40,40,90;c,65,65,65,50,50,90;cg,90,95,95,70,90,70;k,25,20,15,105,55,90;k,40,35,3" +
+  "0,120,70,105;k,55,50,45,135,95,120;g,70,80,50,35,35,35;g,80,100,70,50,60,45;g,90,130,80,65,85,55;eh,50,75,35,7" +
+  "0,30,40;eh,65,90,50,85,45,55;eh,80,105,65,100,70,70;ch,40,40,35,50,100,70;ch,80,70,65,80,120,100;mi,40,80,100," +
+  "30,30,20;mi,55,95,115,45,45,35;mi,80,120,130,55,65,45;b,50,85,55,65,65,90;b,65,100,70,80,80,105;ck,90,65,65,40" +
+  ",40,15;ck,95,75,110,100,80,30;dq,25,35,70,95,55,45;dq,50,60,95,120,70,70;aj,52,90,55,58,62,60;aj,35,85,45,35,3" +
+  "5,75;aj,60,110,70,60,60,110;c,65,45,55,45,70,45;cf,90,70,80,70,95,70;h,80,80,50,40,50,25;h,105,105,75,65,100,5" +
+  "0;c,30,65,100,45,25,40;cf,50,95,180,85,45,70;nh,30,35,30,100,35,80;nh,45,50,45,115,55,95;nh,60,65,60,130,75,11" +
+  "0;mi,35,45,160,30,45,70;k,60,48,45,43,90,42;k,85,73,70,73,115,67;c,30,105,90,25,25,50;c,55,130,115,50,50,75;d," +
+  "40,30,50,55,55,100;d,60,50,70,80,80,150;ek,60,40,80,60,45,40;ek,95,95,85,125,75,55;i,50,50,95,40,50,35;i,60,80" +
+  ",110,50,80,45;g,50,120,53,35,110,87;g,50,105,79,35,110,76;a,90,55,75,60,75,30;h,40,65,95,60,45,35;h,65,90,120," +
+  "85,70,60;im,80,85,95,30,30,25;im,105,130,120,45,45,40;a,250,5,5,35,105,50;e,65,55,115,100,40,60;a,105,95,80,40" +
+  ",80,90;c,30,40,70,70,25,60;c,55,65,95,95,45,85;c,45,67,60,35,50,63;c,80,92,65,65,80,68;c,30,45,55,70,55,85;ck," +
+  "60,75,85,100,85,115;kr,40,45,65,100,120,90;lj,70,110,80,55,80,105;fk,65,50,35,115,95,95;d,65,83,57,95,85,105;b" +
+  ",65,95,57,100,85,93;l,65,125,100,55,70,85;a,75,100,95,40,70,110;c,20,10,55,15,20,80;cj,95,125,79,60,100,81;cf," +
+  "130,85,80,85,95,60;a,48,48,48,48,48,48;a,55,55,50,45,65,55;c,130,65,60,110,95,65;d,65,65,60,110,95,130;b,65,13" +
+  "0,60,95,110,65;a,65,60,70,85,75,40;mc,35,40,100,90,55,35;mc,70,60,125,115,70,55;mc,30,80,90,55,45,55;mc,60,115" +
+  ",105,65,70,80;mj,80,105,65,60,75,130;a,160,110,65,65,110,30;fj,90,85,100,95,125,85;dj,90,90,85,125,90,100;bj,9" +
+  "0,100,90,125,85,90;o,41,64,45,50,50,50;o,61,84,65,70,70,70;oj,91,134,95,100,100,80;k,106,110,90,154,90,130;k,1" +
+  "00,100,100,100,100,100;e,45,49,65,49,65,45;e,60,62,80,63,80,60;e,80,82,100,83,100,80;b,39,52,43,60,50,65;b,58," +
+  "64,58,80,65,80;b,78,84,78,109,85,100;c,50,65,64,44,48,43;c,65,80,80,59,63,58;c,85,105,100,79,83,78;a,35,46,34," +
+  "35,45,20;a,85,76,64,45,55,90;aj,60,30,30,36,56,50;aj,100,50,50,86,96,70;lj,40,20,30,40,80,55;lj,55,35,50,55,11" +
+  "0,85;lh,40,60,40,40,40,30;lh,70,90,70,60,70,40;hj,85,90,80,70,80,130;cd,75,38,38,56,56,67;cd,125,58,58,76,76,6" +
+  "7;d,20,40,15,35,35,60;r,50,25,28,45,55,15;ar,90,30,15,40,20,15;r,35,20,65,40,65,20;rj,55,40,85,80,105,40;kj,40" +
+  ",50,45,70,45,70;kj,65,75,70,95,70,95;d,55,40,40,65,45,35;d,70,55,55,80,60,45;d,90,75,85,115,90,55;e,75,80,95,9" +
+  "0,100,50;cr,70,20,50,20,50,40;cr,100,50,80,60,80,50;m,70,100,115,30,65,30;c,90,75,75,90,100,70;ej,35,35,40,35," +
+  "55,50;ej,55,45,50,45,65,80;ej,75,55,70,55,95,110;a,55,70,55,40,55,85;e,30,30,30,30,30,30;e,75,75,55,105,85,30;" +
+  "lj,65,65,45,75,45,95;ci,55,45,45,25,25,15;ci,95,85,85,65,65,35;k,65,65,60,130,95,110;p,95,65,110,60,130,65;pj," +
+  "60,85,42,85,42,91;ck,95,75,80,100,110,30;n,60,60,60,85,85,85;k,48,72,48,72,48,48;k,190,33,58,33,58,33;ak,70,80" +
+  ",65,90,65,85;l,50,65,90,35,35,15;lq,75,90,140,60,60,40;a,100,70,70,65,65,45;ij,65,75,105,35,65,85;qi,75,85,200" +
+  ",55,65,30;r,60,80,50,40,40,30;r,90,120,75,60,60,45;ch,65,95,85,55,55,85;lq,70,130,100,55,80,65;lm,20,10,230,10" +
+  ",230,5;lg,80,125,75,40,95,85;pf,55,95,55,35,75,115;a,60,80,50,50,50,40;a,90,130,75,75,75,55;b,40,40,40,70,40,2" +
+  "0;bm,60,50,120,90,80,30;fi,50,50,40,30,30,50;fi,100,100,80,60,60,50;cm,65,55,95,65,95,35;c,35,65,35,65,35,65;c" +
+  ",75,105,75,105,75,45;fj,45,55,45,65,45,75;cj,85,40,70,80,140,70;qj,65,80,140,40,70,70;pb,45,60,30,80,50,65;pb," +
+  "75,90,50,110,80,95;co,75,95,95,95,95,85;i,90,60,60,40,40,40;i,90,120,120,60,60,50;a,85,80,90,105,95,60;a,73,95" +
+  ",62,85,65,85;a,55,20,35,20,45,75;g,35,35,35,35,35,35;g,50,95,95,35,110,70;fk,45,30,15,85,65,65;d,45,63,37,65,5" +
+  "5,95;b,45,75,37,70,55,83;a,95,80,105,40,70,100;a,255,10,10,75,135,55;d,90,85,75,115,100,115;b,115,115,85,90,75" +
+  ",100;c,100,75,115,90,115,85;mi,50,64,50,45,50,41;mi,70,84,70,65,70,51;mp,100,134,110,95,100,61;kj,106,90,130,9" +
+  "0,154,110;bj,106,130,90,110,154,90;ke,100,100,100,100,100,100;e,40,45,35,65,55,70;e,50,65,45,85,65,95;e,70,85," +
+  "65,105,85,120;b,45,60,40,70,50,45;bg,60,85,60,85,60,55;bg,80,120,70,110,70,80;c,50,70,50,50,50,40;ci,70,85,70," +
+  "60,70,50;ci,100,110,90,85,90,60;p,35,55,35,30,30,35;p,70,90,70,60,60,70;a,38,30,41,30,41,60;a,78,70,61,50,61,1" +
+  "00;l,45,45,35,20,30,20;l,50,35,55,25,25,15;lj,60,70,50,100,50,65;l,50,35,55,25,25,15;lh,60,50,70,50,90,65;ce,4" +
+  "0,30,30,40,50,30;ce,60,50,50,60,70,50;ce,80,70,70,90,100,70;e,40,40,50,30,30,30;ep,70,70,40,60,40,60;ep,90,100" +
+  ",60,90,60,80;aj,40,55,30,30,30,85;aj,60,85,60,75,50,125;cj,40,30,30,55,30,85;cj,60,50,100,95,70,65;kr,28,25,25" +
+  ",45,35,40;kr,38,35,35,65,55,50;kr,68,65,65,125,115,80;lc,40,30,32,50,52,65;lj,70,60,62,100,82,80;e,60,40,60,40" +
+  ",60,35;eg,60,130,80,60,60,70;a,60,60,60,35,35,30;a,80,80,80,55,55,90;a,150,160,100,95,65,100;li,31,45,90,30,30" +
+  ",40;lj,61,90,45,50,50,160;ln,1,90,45,30,30,40;a,64,51,23,51,23,28;a,84,71,43,71,43,48;a,104,91,63,91,73,68;g,7" +
+  "2,60,30,20,30,25;g,144,120,60,40,60,50;ar,50,20,40,20,40,20;m,30,45,135,45,90,30;a,50,45,45,35,35,50;a,70,65,6" +
+  "5,55,55,90;pn,50,75,75,65,65,50;qr,50,85,85,55,55,50;qm,50,70,100,40,40,30;qm,60,90,140,50,50,40;qm,70,110,180" +
+  ",60,60,50;gk,30,40,55,40,55,60;gk,60,60,75,60,75,80;d,40,45,40,65,40,65;d,70,75,60,105,60,105;d,60,50,40,85,75" +
+  ",95;d,60,40,50,75,85,95;l,65,73,75,47,85,85;l,65,47,75,73,85,85;eh,50,60,45,100,80,65;h,70,43,53,43,53,40;h,10" +
+  "0,73,83,73,83,55;cp,45,90,20,65,20,65;cp,70,120,40,95,40,95;c,130,70,35,70,35,60;c,170,90,45,90,45,60;bi,60,60" +
+  ",40,65,45,35;bi,70,100,70,105,75,40;b,70,85,140,85,70,20;k,60,25,35,70,80,60;k,80,45,65,90,110,80;a,60,60,60,6" +
+  "0,60,60;i,45,100,45,45,45,10;io,50,70,50,50,50,70;io,80,100,80,80,80,100;e,50,85,40,85,40,35;ep,70,115,60,115," +
+  "60,55;aj,45,40,60,40,75,50;oj,75,70,90,70,105,80;a,73,115,60,60,60,90;h,73,100,60,100,60,65;mk,90,55,65,95,85," +
+  "70;mk,90,95,85,55,65,70;ci,50,48,43,46,41,60;ci,110,78,73,76,71,60;c,43,80,65,50,35,35;cp,63,120,85,90,55,55;i" +
+  "k,40,40,55,40,70,55;ik,60,70,105,70,120,75;me,66,41,77,61,87,23;me,86,81,97,81,107,43;ml,45,95,50,40,50,75;ml," +
+  "75,125,100,70,80,45;c,20,15,20,10,55,80;c,95,60,79,100,125,81;a,70,70,70,70,70,70;a,60,90,70,60,120,40;n,44,75" +
+  ",35,63,33,45;n,64,115,65,83,63,65;n,20,40,90,30,90,25;n,40,70,130,60,130,25;ej,99,68,83,72,87,51;k,75,50,80,95" +
+  ",90,65;p,65,130,60,75,60,75;k,95,23,48,23,48,23;f,50,50,50,50,50,50;f,80,80,80,80,80,80;fc,70,40,50,55,50,25;f" +
+  "c,90,60,70,75,70,45;fc,110,80,90,95,90,65;c,35,64,85,74,55,32;c,55,104,105,94,75,52;c,55,84,105,114,75,52;cm,1" +
+  "00,90,130,45,65,55;c,43,30,55,40,65,97;o,45,75,60,40,30,50;o,65,95,100,60,50,50;oj,95,135,80,110,80,100;qk,40," +
+  "55,80,35,60,30;qk,60,75,100,55,80,50;qk,80,135,130,95,90,70;m,80,100,200,50,100,50;f,80,50,100,100,200,50;q,80" +
+  ",75,150,75,150,50;ok,80,80,90,110,130,110;ok,80,90,80,130,110,110;c,100,100,90,150,140,90;i,100,150,140,100,90" +
+  ",90;oj,105,150,90,150,90,95;qk,100,100,100,100,100,100;k,50,150,50,150,50,150;e,55,68,64,45,55,31;e,75,89,85,5" +
+  "5,65,36;ei,95,109,105,75,85,56;b,44,58,44,58,44,61;bg,64,78,52,78,52,81;bg,76,104,71,104,71,108;c,53,51,53,61," +
+  "56,40;c,64,66,68,81,76,50;cq,84,86,88,111,101,60;aj,40,55,30,30,30,60;aj,55,75,50,40,40,80;aj,85,120,70,50,60," +
+  "100;a,59,45,40,35,40,31;ac,79,85,60,55,60,71;l,37,25,41,25,41,25;l,77,85,51,55,51,65;d,45,65,34,40,34,45;d,60," +
+  "85,49,60,49,60;d,80,120,79,95,79,70;eh,40,30,35,50,70,55;eh,60,70,65,125,105,90;m,67,125,40,30,30,58;m,97,165," +
+  "60,65,50,58;mq,30,42,118,42,88,30;mq,60,52,168,47,138,30;l,40,29,45,29,45,36;le,60,59,85,79,105,36;lj,70,94,50" +
+  ",94,50,66;lj,30,30,42,30,42,70;lj,70,80,102,80,102,40;d,60,45,70,45,90,95;c,55,65,35,60,30,85;c,85,105,55,85,5" +
+  "0,115;e,45,35,45,62,53,35;e,70,60,70,87,78,85;c,76,48,48,57,62,34;ci,111,83,68,92,82,39;a,75,100,66,60,66,115;" +
+  "nj,90,50,34,60,44,70;nj,150,80,44,90,54,80;a,55,66,44,44,56,85;a,65,76,84,54,96,105;n,60,60,60,105,105,105;pj," +
+  "100,125,52,105,52,71;a,49,55,42,42,37,85;a,71,82,64,64,59,112;k,45,30,50,65,50,45;hp,63,63,47,41,41,74;hp,103," +
+  "93,67,71,61,84;qk,57,24,86,24,86,23;qk,67,89,116,79,116,33;m,50,80,95,10,45,10;kr,20,25,45,70,90,60;a,100,5,5," +
+  "15,65,30;aj,76,65,45,92,42,91;np,50,92,108,92,108,35;oi,58,70,45,40,45,42;oi,68,90,65,50,55,82;oi,108,130,95,8" +
+  "0,85,102;a,135,85,40,40,85,5;g,40,70,40,35,40,60;gq,70,110,70,115,70,90;i,68,72,78,38,42,32;i,108,112,118,68,7" +
+  "2,47;hl,40,50,90,30,55,65;hp,70,90,110,60,75,95;hg,48,61,40,61,40,50;hg,83,106,65,86,65,85;e,74,100,72,90,72,4" +
+  "6;c,49,49,56,49,61,66;c,69,69,76,69,86,91;cj,45,20,50,60,120,50;ef,60,62,50,62,60,40;ef,90,92,75,92,85,60;pf,7" +
+  "0,120,65,45,85,125;dq,70,70,115,130,90,60;a,110,85,95,80,95,50;im,115,140,130,55,55,40;e,100,100,125,110,50,50" +
+  ";d,75,123,67,95,85,95;b,75,95,67,125,95,83;rj,85,50,95,120,115,80;lj,86,76,86,116,56,95;e,65,110,130,60,65,95;" +
+  "f,65,60,110,130,95,65;ij,75,95,125,45,75,95;fi,110,130,80,70,60,80;a,85,80,70,135,75,90;kg,68,125,65,65,115,80" +
+  ";mq,60,55,145,75,150,40;n,45,100,135,65,135,45;fn,70,80,70,80,70,110;dn,50,50,77,95,77,91;k,75,75,130,75,130,9" +
+  "5;k,80,105,105,105,105,80;k,75,125,70,125,70,115;qo,100,120,120,150,100,90;co,90,120,100,150,120,100;bq,91,90," +
+  "106,130,106,77;a,110,160,110,80,110,100;no,150,100,120,100,120,90;k,120,70,110,75,120,85;c,80,80,80,80,80,80;c" +
+  ",100,100,100,100,100,100;p,70,90,90,135,90,125;e,100,100,100,100,100,100;a,120,120,120,120,120,120;kb,100,100," +
+  "100,100,100,100;e,45,45,55,45,55,63;e,60,60,75,60,75,83;e,75,75,95,75,95,113;b,65,63,45,45,45,45;bg,90,93,55,7" +
+  "0,55,55;bg,110,123,65,100,65,65;c,55,55,45,63,45,45;c,75,75,60,83,60,60;c,95,100,85,108,70,70;a,45,55,39,35,39" +
+  ",42;a,60,85,69,60,69,77;a,45,60,45,25,45,55;a,65,80,65,35,65,60;a,85,110,90,45,90,80;p,41,50,37,50,37,66;p,64," +
+  "88,50,88,50,106;e,50,53,48,53,48,64;e,75,98,63,98,63,101;b,50,53,48,53,48,64;b,75,98,63,98,63,101;c,50,53,48,5" +
+  "3,48,64;c,75,98,63,98,63,101;k,76,25,45,67,55,24;k,116,55,85,107,95,29;aj,50,55,50,36,30,43;aj,62,77,62,50,42," +
+  "65;aj,80,115,80,65,55,93;d,45,60,32,50,32,76;d,75,100,63,80,63,116;m,55,75,85,25,25,15;m,70,105,105,50,40,20;m" +
+  ",85,135,130,60,80,25;kj,65,45,43,55,43,72;kj,67,57,55,77,55,114;i,60,85,40,30,45,68;iq,110,135,60,50,65,88;a,1" +
+  "03,60,86,60,86,50;g,75,80,55,25,35,35;g,85,105,85,40,50,40;g,105,140,95,55,65,45;c,50,50,40,50,40,64;ci,75,65," +
+  "55,65,55,69;ci,105,95,75,85,75,74;g,120,100,85,30,85,45;g,75,125,75,30,75,85;le,45,53,70,40,60,42;le,55,63,90," +
+  "50,80,42;le,75,103,80,70,80,92;lh,30,45,59,30,39,57;lh,40,55,99,40,79,47;lh,60,100,89,55,69,112;er,40,27,60,37" +
+  ",50,66;er,60,67,85,77,75,116;e,45,35,50,70,50,30;e,70,60,75,110,75,90;c,70,92,65,80,55,98;ip,50,72,35,35,35,65" +
+  ";ip,60,82,45,45,45,74;ip,95,117,80,65,70,92;b,70,90,45,15,45,50;b,105,140,55,30,55,95;e,75,86,67,106,67,60;lm," +
+  "50,65,85,35,35,55;lm,70,105,125,65,75,45;pg,50,75,70,35,70,48;pg,65,90,115,45,115,58;kj,72,58,80,103,80,97;n,3" +
+  "8,30,85,55,65,30;n,58,50,145,95,105,30;cm,54,78,103,53,45,22;cm,74,108,133,83,65,32;mj,55,112,45,74,45,70;mj,7" +
+  "5,140,65,112,65,110;h,50,50,62,40,62,65;h,80,95,82,60,82,75;p,40,65,40,80,40,65;p,60,105,60,120,60,105;a,55,50" +
+  ",40,40,40,75;a,75,95,60,65,60,115;k,45,30,50,55,65,45;k,60,45,70,75,85,55;k,70,55,95,95,110,65;k,45,30,40,105," +
+  "50,20;k,65,40,50,125,60,30;k,110,65,75,125,85,30;cj,62,44,50,44,50,55;cj,75,87,63,87,63,98;f,36,50,50,65,60,44" +
+  ";f,51,65,65,80,75,59;f,71,95,85,110,95,79;ae,60,60,50,40,50,75;ae,80,100,70,60,70,95;dj,55,75,60,75,60,103;l,5" +
+  "0,75,45,40,45,60;lq,70,135,105,60,105,20;eh,69,55,45,55,55,15;eh,114,85,70,85,80,30;cn,55,40,50,65,85,40;cn,10" +
+  "0,60,70,85,105,60;c,165,75,80,40,45,65;ld,50,47,50,57,50,65;ld,70,77,60,97,60,108;eq,44,50,91,24,86,10;eq,74,9" +
+  "4,131,54,116,20;q,40,55,70,45,60,30;q,60,80,95,70,85,50;q,60,100,115,70,85,90;d,35,55,40,45,40,60;d,65,85,70,7" +
+  "5,70,40;d,85,115,80,105,80,50;k,55,55,55,85,55,30;k,75,75,75,125,95,40;nb,50,30,55,65,55,20;nb,60,40,60,95,60," +
+  "55;nb,60,55,90,145,90,80;o,46,87,60,30,40,57;o,66,117,70,40,50,67;o,76,147,90,60,70,97;f,55,70,40,60,40,40;f,9" +
+  "5,130,80,70,80,50;f,80,50,50,95,135,105;l,50,40,85,40,65,25;l,80,70,40,100,60,145;id,109,66,84,81,99,32;g,45,8" +
+  "5,50,55,50,65;g,65,125,60,95,60,105;o,77,120,90,60,90,48;in,59,74,50,35,50,35;in,89,124,80,55,80,55;pq,45,85,7" +
+  "0,40,40,60;pq,65,125,100,60,70,70;a,95,110,95,40,95,55;aj,70,83,50,37,50,60;aj,100,123,75,57,75,80;pj,70,55,75" +
+  ",45,65,60;pj,110,65,105,55,95,80;b,85,97,66,105,66,65;lq,58,109,112,48,48,109;po,52,65,50,45,50,38;po,72,85,70" +
+  ",65,70,58;po,92,105,90,125,90,98;lb,55,85,55,50,55,60;lb,85,60,65,135,105,100;qg,91,90,129,90,72,108;mg,91,129" +
+  ",90,72,90,108;eg,91,90,72,90,129,108;j,79,115,70,125,80,111;dj,79,115,70,125,80,111;ob,100,120,100,150,120,90;" +
+  "od,100,150,120,120,100,90;ij,89,125,90,115,80,101;of,125,130,90,130,90,95;cg,91,72,90,129,90,108;ak,100,77,77," +
+  "128,128,90;lq,71,120,95,120,95,99;e,56,61,65,48,45,38;e,61,78,95,56,58,57;eg,88,107,122,74,75,64;b,40,45,40,62" +
+  ",60,60;b,59,59,58,90,70,73;bk,75,69,72,114,100,104;c,41,56,40,62,44,71;c,54,63,52,83,56,97;cp,72,95,67,103,71," +
+  "122;a,38,36,38,32,36,57;ai,85,56,77,50,77,78;aj,45,50,43,40,38,62;bj,62,73,55,56,52,84;bj,78,81,71,74,69,126;l" +
+  ",38,35,40,27,25,35;l,45,22,60,27,30,29;lj,80,52,50,90,50,89;ba,62,50,58,73,54,72;ba,86,68,72,109,66,106;r,44,3" +
+  "8,39,61,79,42;r,54,45,47,75,98,52;r,78,65,68,112,154,75;e,66,65,48,62,57,52;e,123,100,62,97,81,68;g,67,82,62,4" +
+  "6,48,43;gp,95,124,78,69,71,58;a,75,80,60,65,90,102;k,62,48,54,63,60,68;k,74,48,76,83,81,104;qn,45,80,100,35,37" +
+  ",28;qn,59,110,150,45,49,35;qn,60,50,140,50,140,60;r,78,52,60,63,65,23;r,101,72,72,99,89,29;r,62,48,66,59,57,49" +
+  ";r,82,80,86,85,75,72;pk,53,54,53,37,46,45;pk,86,92,88,68,75,73;mc,42,52,67,39,56,50;mc,72,105,115,54,86,68;hc," +
+  "50,60,60,60,60,30;ho,65,75,90,97,123,44;c,50,53,62,58,63,44;c,71,73,88,120,89,59;da,44,38,33,61,43,70;da,62,55" +
+  ",52,109,94,109;mo,58,89,77,45,45,48;mo,82,121,119,69,59,71;mf,77,59,50,67,63,46;mf,123,77,72,99,92,58;r,95,65," +
+  "65,110,130,60;gj,78,92,75,74,63,118;dr,67,58,57,81,67,101;mr,50,50,150,50,150,50;o,45,50,35,55,75,40;o,68,75,5" +
+  "3,83,113,60;o,90,100,70,110,150,80;qr,57,80,91,80,87,75;ne,43,70,48,50,60,38;ne,85,110,76,65,82,56;ne,49,66,70" +
+  ",44,55,51;ne,65,90,122,58,75,84;f,55,69,85,32,35,28;f,95,117,184,44,46,28;jo,40,30,35,45,40,55;jo,85,70,80,97," +
+  "80,123;r,126,131,95,131,98,99;pj,126,131,95,131,98,99;oi,108,100,121,81,95,95;mr,50,100,150,100,150,50;kn,80,1" +
+  "10,60,150,130,70;bc,80,110,120,130,90,70;ej,68,55,55,50,50,42;ej,78,75,75,70,70,52;en,78,107,75,100,100,70;b,4" +
+  "5,65,40,60,40,70;b,65,85,50,80,50,90;bp,95,115,90,80,90,60;c,50,54,54,66,56,40;c,60,69,69,91,81,50;cr,80,74,74" +
+  ",126,116,60;aj,35,75,30,30,30,65;aj,55,85,50,40,50,75;aj,80,120,75,75,75,60;a,48,70,30,30,30,45;a,88,110,60,55" +
+  ",60,45;l,47,62,45,55,45,46;ld,57,82,95,55,75,36;ld,77,70,90,145,75,43;g,47,82,57,42,47,63;gf,97,132,77,62,67,4" +
+  "3;bj,75,70,70,98,70,93;lr,40,45,40,55,40,84;lr,60,55,60,95,70,124;m,45,65,40,30,40,60;m,75,115,65,55,65,112;c," +
+  "45,20,20,25,25,40;hc,50,53,62,43,52,45;hc,50,63,152,53,142,35;i,70,100,70,45,55,45;i,100,125,100,55,85,35;cl,3" +
+  "8,40,52,40,72,27;cl,68,70,92,50,132,42;e,40,55,35,50,35,35;e,70,105,90,80,90,45;er,40,35,55,65,75,15;er,60,45," +
+  "80,90,100,30;hb,48,44,40,71,40,77;hb,68,64,60,111,60,117;ag,70,75,50,45,50,50;ag,120,125,80,55,60,60;e,42,30,3" +
+  "8,30,38,32;e,52,40,48,40,48,62;e,72,120,98,50,98,72;r,51,52,90,82,110,100;ak,90,60,80,90,110,60;g,100,120,90,4" +
+  "0,60,80;lc,25,35,40,20,30,80;lc,75,125,140,60,90,40;ni,55,55,80,70,45,15;ni,85,75,110,100,75,35;c,55,60,130,30" +
+  ",130,5;a,95,95,95,95,95,59;a,95,95,95,95,95,95;mj,60,60,100,60,100,60;a,65,115,65,75,95,65;bo,60,78,135,91,85," +
+  "36;dq,65,98,63,40,73,96;nr,55,90,80,50,105,96;ck,68,105,70,70,70,92;ao,78,60,85,135,91,36;ne,70,131,100,86,90," +
+  "40;o,45,55,65,45,45,45;og,55,75,90,65,70,65;og,75,110,125,100,105,85;dr,70,115,85,95,75,130;kr,70,85,75,130,11" +
+  "5,95;er,70,130,115,85,95,75;cr,70,75,115,95,130,85;k,43,29,31,29,31,37;k,43,29,131,29,131,37;kq,137,137,107,11" +
+  "3,89,97;kn,137,113,89,137,107,97;mh,109,53,47,127,131,103;lg,107,139,139,53,53,79;lg,71,137,37,137,37,151;d,83" +
+  ",89,71,173,71,83;qj,97,101,103,107,101,61;eq,59,181,131,59,31,109;po,223,101,53,97,53,43;k,97,107,101,127,89,7" +
+  "9;qr,80,95,115,130,115,65;gn,90,125,80,90,90,125;h,67,73,67,73,67,73;ho,73,73,73,127,73,121;mq,61,131,211,53,1" +
+  "01,13;bn,53,127,53,151,79,107;d,88,112,75,102,80,143;q,46,65,65,55,35,34;q,135,143,143,80,65,34;e,50,65,50,40," +
+  "40,65;e,70,85,70,55,60,80;e,100,125,90,60,70,85;b,50,71,40,40,40,69;b,65,86,60,55,60,94;b,80,116,75,65,75,119;" +
+  "c,50,40,40,70,40,70;c,65,60,55,95,55,90;c,70,85,65,125,65,120;a,70,55,55,35,35,25;a,120,95,95,55,75,20;j,38,47" +
+  ",35,33,35,57;j,68,67,55,43,55,77;jq,98,87,105,53,85,67;l,25,20,20,25,45,45;lk,50,35,80,50,90,30;lk,60,45,110,8" +
+  "0,120,90;p,40,28,28,47,52,50;p,70,58,58,87,92,90;e,40,40,60,40,60,10;e,60,50,90,80,120,60;a,42,40,55,40,45,48;" +
+  "a,72,80,100,60,90,88;c,50,64,50,38,38,44;cm,90,115,90,48,68,74;d,59,45,50,40,50,26;d,69,90,60,90,60,121;m,30,4" +
+  "0,50,40,50,30;mb,80,60,90,60,70,50;mb,110,80,120,80,90,30;eo,40,40,80,40,40,20;eo,70,110,80,95,60,70;eo,110,85" +
+  ",80,100,80,30;i,52,57,75,35,50,46;i,72,107,125,65,70,71;jc,70,85,55,85,95,85;c,41,63,40,40,30,66;c,61,123,60,6" +
+  "0,50,136;dh,40,38,35,54,35,40;dh,75,98,70,114,70,75;bl,50,65,45,50,50,45;bl,100,115,65,90,90,65;g,50,68,60,50," +
+  "50,32;g,80,118,90,70,80,42;n,40,45,45,74,54,50;n,60,65,65,134,114,70;k,42,30,45,56,53,39;k,57,40,65,86,73,49;k" +
+  "r,57,90,95,136,103,29;pr,45,45,30,55,40,50;pr,65,60,45,75,55,70;pr,95,120,65,95,75,60;pa,93,90,101,60,81,95;q," +
+  "70,110,100,50,60,50;n,60,95,50,145,130,30;g,62,135,95,68,82,65;fk,80,85,75,110,100,70;in,58,95,145,50,105,30;r" +
+  ",45,40,40,50,61,34;r,65,60,75,110,121,64;g,65,100,100,70,60,75;d,48,101,95,91,85,15;fl,30,25,35,45,30,20;fl,70" +
+  ",65,60,125,90,65;m,100,125,135,20,20,70;f,75,80,110,65,90,50;ka,60,65,55,105,95,95;dp,58,95,58,70,58,97;q,72,8" +
+  "0,49,40,49,40;q,122,130,69,80,69,30;do,90,100,90,80,70,75;df,90,100,90,90,80,55;co,90,90,100,70,80,75;cf,90,90" +
+  ",100,80,90,55;qo,70,95,115,120,50,85;on,28,60,30,40,30,82;on,68,80,50,60,50,102;on,88,120,75,100,75,142;r,92,1" +
+  "20,115,80,115,138;g,92,120,115,80,115,138;ho,140,85,95,145,95,130;g,60,90,60,53,50,72;gp,100,130,100,63,60,97;" +
+  "pe,105,120,105,70,95,105;d,80,100,50,100,50,200;o,200,100,50,100,50,80;f,100,145,130,65,110,30;n,100,65,60,145" +
+  ",80,130;ke,100,80,80,80,80,80;ak,103,105,72,105,75,65;lm,70,135,95,45,70,85;ia,130,140,105,45,80,50;cn,120,112" +
+  ",65,80,75,78;gh,80,130,60,40,80,120;ph,85,115,95,65,65,85;rj,74,115,70,135,80,106;e,40,61,54,45,45,65;e,61,80," +
+  "63,60,63,83;ep,76,110,70,81,70,123;b,67,45,59,63,40,36;b,81,55,78,90,58,49;bn,104,75,100,110,75,66;c,55,65,45," +
+  "50,45,50;c,70,85,65,65,60,65;cg,85,120,80,85,75,85;a,54,45,40,35,45,35;a,110,100,75,59,80,65;l,35,41,45,29,40," +
+  "20;l,60,79,92,52,86,35;l,33,46,40,21,25,45;lp,71,102,78,52,55,92;d,45,50,20,40,25,60;dg,60,75,40,50,40,85;dg,7" +
+  "0,115,70,70,60,105;a,50,50,45,40,45,75;a,74,75,70,65,75,111;r,37,55,70,30,55,65;r,57,80,115,50,80,95;ea,41,35," +
+  "45,58,51,30;ea,52,53,60,78,78,33;ea,78,69,90,125,109,39;aj,82,96,51,45,51,92;m,55,55,75,35,35,25;m,60,60,100,3" +
+  "5,65,35;m,100,100,130,45,90,35;b,40,50,40,50,40,35;bk,85,60,100,125,80,75;bn,75,125,80,60,100,85;d,61,31,41,59" +
+  ",35,45;d,109,64,91,103,83,45;dj,40,40,35,55,40,70;dj,70,70,60,105,60,125;p,60,78,60,40,51,51;p,80,120,90,60,70" +
+  ",85;ha,40,65,35,40,35,75;ha,63,95,65,80,72,110;en,40,65,30,45,35,60;en,55,115,70,80,70,90;ie,40,40,35,50,100,7" +
+  "0;ie,80,70,65,80,120,100;m,70,100,115,35,55,75;e,50,62,40,62,40,50;eb,65,108,65,108,65,75;l,41,50,60,31,58,30;" +
+  "lk,75,50,85,115,100,45;k,30,35,30,55,30,75;k,95,60,60,101,60,105;rq,50,45,45,35,64,58;rq,65,55,55,45,82,78;rq," +
+  "85,75,77,70,105,94;c,10,55,25,35,25,95;c,35,100,50,50,70,120;jp,70,103,85,60,85,82;c,70,45,40,45,40,75;c,100,7" +
+  "0,72,53,62,100;qh,45,70,63,30,45,47;qh,80,119,90,54,67,90;oa,70,95,65,85,65,121;q,70,85,145,60,55,65;mh,48,35," +
+  "42,105,60,60;mh,83,55,90,130,81,86;n,50,61,60,30,55,34;n,72,101,100,50,97,68;jg,82,115,74,75,64,90;f,108,68,45" +
+  ",30,40,43;f,170,113,65,45,55,73;ck,90,102,73,78,65,70;c,150,100,115,65,65,35;oc,68,50,60,120,95,82;gn,110,115," +
+  "80,50,90,90;hi,130,75,60,45,100,20;ak,120,90,70,110,70,60;a,125,100,80,85,75,55;pq,100,135,120,60,85,50;ig,115" +
+  ",131,131,53,53,87;rk,115,65,99,65,115,111;ep,111,127,99,79,99,55;nr,55,55,55,135,135,135;lg,85,135,79,85,105,8" +
+  "1;di,85,81,97,121,85,101;iq,90,112,120,72,70,106;fc,56,80,114,124,60,136;gd,154,140,108,50,68,50;pj,94,80,86,1" +
+  "22,80,108;bh,80,70,60,140,110,110;md,100,134,110,70,84,72;of,65,75,45,35,45,55;of,90,95,66,45,65,62;of,115,145" +
+  ",92,75,86,87;n,45,30,70,75,70,10;qn,87,60,95,133,91,84;pe,85,85,100,95,135,70;pf,80,120,80,90,65,135;pi,155,11" +
+  "0,125,55,80,45;pb,55,80,80,135,120,100;op,105,139,71,55,101,119;rg,74,130,90,120,60,116;go,100,135,115,85,100," +
+  "135;do,100,85,100,135,115,135;co,99,83,91,125,83,109;ek,90,130,88,70,108,104;eo,80,80,110,95,80,40;en,40,45,45" +
+  ",74,54,50;en,71,60,106,121,80,70;hg,88,128,115,58,86,80;hk,88,75,66,130,90,106;hr,88,91,82,70,125,99;e,80,120," +
+  "84,60,96,110;qo,90,105,130,125,65,85;eo,106,80,110,120,80,44;bo,105,115,121,65,93,91;do,125,73,91,137,89,75;mk" +
+  ",90,120,80,68,108,124;qk,90,72,100,122,108,98;a,90,65,85,65,85,60;hn,88,88,160,88,88,88";
+var TYPE_DEFS = [
+  { name:"ノーマル", color:"#9fa19f" }, { name:"ほのお", color:"#e62829" },
+  { name:"みず", color:"#2980ef" },     { name:"でんき", color:"#fac000", dark:true },
+  { name:"くさ", color:"#3fa129" },     { name:"こおり", color:"#3dcef3", dark:true },
+  { name:"かくとう", color:"#ff8000" }, { name:"どく", color:"#9141cb" },
+  { name:"じめん", color:"#915121" },   { name:"ひこう", color:"#81b9ef", dark:true },
+  { name:"エスパー", color:"#ef4179" }, { name:"むし", color:"#91a119" },
+  { name:"いわ", color:"#afa981" },     { name:"ゴースト", color:"#704170" },
+  { name:"ドラゴン", color:"#5060e1" }, { name:"あく", color:"#624d4e" },
+  { name:"はがね", color:"#60a1b8" },   { name:"フェアリー", color:"#ef70ef" }
+];
+var STAT_LABELS = ["HP","こうげき","ぼうぎょ","とくこう","とくぼう","すばやさ"];
+var GENERATIONS = [
+  [151,"第1世代（赤・緑）"],[251,"第2世代（金・銀）"],[386,"第3世代（ルビー・サファイア）"],
+  [493,"第4世代（ダイヤモンド・パール）"],[649,"第5世代（ブラック・ホワイト）"],
+  [721,"第6世代（X・Y）"],[809,"第7世代（サン・ムーン）"],
+  [905,"第8世代（ソード・シールド）"],[1025,"第9世代（スカーレット・バイオレット）"]
+];
+var POKEMON_INFO = POKEMON_DATA.split(";").map(function(entry){
+  var p = entry.split(",");
+  return {
+    types: p[0].split("").map(function(c){ return c.charCodeAt(0) - 97; }),
+    stats: p.slice(1).map(Number)
+  };
+});
+function dexOf(name){ return POKEMON_NAMES.indexOf(name) + 1; }
+function spriteUrl(name){
+  var dex = dexOf(name);
+  return dex > 0
+    ? "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/" + dex + ".png"
+    : "";
+}
+function generationLabel(name){
+  var dex = dexOf(name);
+  for (var i=0;i<GENERATIONS.length;i++) if (dex <= GENERATIONS[i][0]) return GENERATIONS[i][1];
+  return "";
+}
+function typeChipsHtml(name){
+  var info = POKEMON_INFO[dexOf(name) - 1];
+  if (!info) return "";
+  return '<span class="type-chips">' + info.types.map(function(t){
+    var d = TYPE_DEFS[t];
+    return '<span class="type-chip' + (d.dark ? " dark-text" : "") +
+      '" style="background:' + d.color + '">' + esc(d.name) + '</span>';
+  }).join("") + '</span>';
+}
+function spriteImgHtml(name, cls){
+  var url = spriteUrl(name);
+  if (!url) return "";
+  return '<img class="' + cls + '" src="' + url + '" alt="' + esc(name) + '" loading="lazy">';
+}
+
+/* ---------- 名前の正規化・正式名称チェック ---------- */
+function normalizeForSearch(s){
+  return String(s || "")
+    .replace(/[ぁ-ん]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) + 0x60); })
+    .replace(/[０-９Ａ-Ｚａ-ｚ]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+    .replace(/[\s　・：:．.\-]/g, "")
+    .toLowerCase();
+}
+var POKEMON_BY_NORM = {};
+POKEMON_NAMES.forEach(function(name){
+  var key = normalizeForSearch(name);
+  POKEMON_BY_NORM[key] = (key in POKEMON_BY_NORM) ? null : name; // 曖昧なら無効
+});
+/* 入力を正式名称へ。リスト外・フォルム名付きは null */
+function canonicalPokemon(input){
+  var raw = String(input || "").trim();
+  if (!raw) return null;
+  if (POKEMON_NAMES.indexOf(raw) >= 0) return raw;
+  return POKEMON_BY_NORM[normalizeForSearch(raw)] || null;
+}
+/* 候補は名前だけ（図鑑番号は出さない） */
+function searchPokemon(query){
+  var q = normalizeForSearch(query);
+  if (!q) return [];
+  var prefix = [], includes = [];
+  POKEMON_NAMES.forEach(function(name){
+    var n = normalizeForSearch(name);
+    if (n.indexOf(q) === 0) prefix.push(name);
+    else if (n.indexOf(q) > 0) includes.push(name);
+  });
+  return prefix.concat(includes).slice(0, 8);
+}
+
+/* ---------- 自分の状態 ---------- */
+var me = {
+  name:"", id:null, isHost:false, roomCode:"",
+  peer:null, hostConn:null,
+  mySecret:"", mySalt:"", secretSent:false,
+  myAnswer:null, myAnswerQ:-1, revealSent:false,
+  state:null
+};
+/* ローカルUI状態（配信されない） */
+var ui = {
+  confirmGuess:null, confirmFinal:null, confirmContinue:false,
+  error:"", showHints:false, suggestFor:null, drafts:{},
+  seenVerdicts:{}, overlayQueue:[], overlayCurrent:null, overlayTimer:null
+};
+
+/* 効果音は個人設定。自分のブラウザだけに効き、他のプレイヤーには同期しない */
+var SOUND_STORAGE_KEY = "poke-akinator-sound";
+var personalSound = true;
+try { personalSound = localStorage.getItem(SOUND_STORAGE_KEY) !== "off"; } catch(e){}
+
+/* ---------- ホストだけが持つ状態 ---------- */
+var host = {
+  conns:{},           // playerId -> DataConnection
+  commitments:{},     // childId -> commitment（非公開）
+  pendingAnswers:{},  // childId -> answer（全員そろうまで非公開）
+  reveals:{}          // childId -> {name, verified, disconnected}
+};
+var G = null; // 公開状態（配信対象。秘密の名前は含まない）
+var parentRevealTimer = null;
+
+function newPublicState(){
+  return {
+    phase:"lobby", round:1, totalRounds:null,
+    settings:defaultSettings(),
+    players:[], parentId:null, lastParentId:null,
+    activeIds:[], childIds:[],
+    scores:{}, secretDone:[],
+    questions:[],            // {text, answers:{childId:key}}
+    currentQ:null,           // {text, answeredBy:[childId]}
+    decided:{},              // childId -> {guess, correct:null|bool, stage, award, disconnected}
+    revealDone:[], results:null
+  };
+}
+
+/* ---------- ユーティリティ ---------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function randomCode(){
+  var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", out = "";
+  for (var i=0;i<6;i++) out += chars[Math.floor(Math.random()*chars.length)];
+  return out;
+}
+function randomSalt(){
+  var arr = new Uint8Array(16);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
+  else for (var i=0;i<16;i++) arr[i] = Math.floor(Math.random()*256);
+  return Array.prototype.map.call(arr, function(b){ return ("0"+b.toString(16)).slice(-2); }).join("");
+}
+function fallbackHash(str){
+  var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (var i=0;i<str.length;i++){
+    var ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1>>>16), 2246822507) ^ Math.imul(h2 ^ (h2>>>13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2>>>16), 2246822507) ^ Math.imul(h1 ^ (h1>>>13), 3266489909);
+  return (h2>>>0).toString(16) + (h1>>>0).toString(16);
+}
+function makeCommitment(name, salt){
+  var data = salt + ":" + name;
+  if (window.crypto && crypto.subtle && crypto.subtle.digest){
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(data)).then(function(buf){
+      return "sha256:" + Array.prototype.map.call(new Uint8Array(buf), function(b){
+        return ("0"+b.toString(16)).slice(-2);
+      }).join("");
+    }).catch(function(){ return "fnv:" + fallbackHash(data); });
+  }
+  return Promise.resolve("fnv:" + fallbackHash(data));
+}
+function verifyCommitment(commitment, name, salt){
+  if (!commitment) return Promise.resolve(false);
+  if (commitment.indexOf("fnv:") === 0){
+    return Promise.resolve(commitment === "fnv:" + fallbackHash(salt + ":" + name));
+  }
+  return makeCommitment(name, salt).then(function(c){ return c === commitment; });
+}
+function answerDef(key){
+  for (var i=0;i<ANSWERS.length;i++) if (ANSWERS[i].key === key) return ANSWERS[i];
+  return ANSWER_DISPLAY_ONLY[key] || ANSWER_DISPLAY_ONLY.none;
+}
+function playerById(state, id){
+  if (!state) return null;
+  for (var i=0;i<state.players.length;i++) if (state.players[i].id === id) return state.players[i];
+  return null;
+}
+function playerName(state, id){
+  var p = playerById(state, id);
+  return p ? p.name : "（退出）";
+}
+function playerColor(state, id){
+  var idx = 0;
+  if (state) for (var i=0;i<state.players.length;i++) if (state.players[i].id === id) idx = i;
+  return PLAYER_COLORS[idx % PLAYER_COLORS.length];
+}
+function avatarHtml(state, id){
+  var name = playerName(state, id);
+  return '<span class="avatar" style="background:' + playerColor(state,id) + '">' + esc(name ? name.charAt(0) : "?") + '</span>';
+}
+function chipHtml(key){
+  var d = answerDef(key);
+  return '<span class="chip ' + d.chip + '">' + esc(d.label) + '</span>';
+}
+function isDecided(state, childId){ return !!(state && state.decided && state.decided[childId]); }
+/* 確定済み（もう質問に答えず、回答対象にもならない）か。
+   折り返し失敗で「はく奪されない」子は未確定のまま質問に答え続ける。 */
+function isResolved(state, childId){
+  var d = state && state.decided ? state.decided[childId] : null;
+  return !!d && d.resolved !== false;
+}
+function undecidedIds(state){
+  return state.childIds.filter(function(id){ return !isResolved(state, id); });
+}
+/* 折り返し回答の対象（まだ一度も回答されていない子） */
+function halfwayTargetIds(state){
+  return state.childIds.filter(function(id){ return !isDecided(state, id); });
+}
+function settingsOf(state){
+  var d = defaultSettings(), src = (state && state.settings) || {};
+  Object.keys(d).forEach(function(k){
+    if (SETTING_VALUES[k].indexOf(src[k]) >= 0) d[k] = src[k];
+  });
+  return d;
+}
+function totalQuestions(state){ return TOTAL_QUESTIONS; }
+function halfwayPoint(state){ return TOTAL_QUESTIONS / 2; }
+function roundsLabel(state){ return settingsOf(state).rounds + "ラウンド"; }
+function parentModeLabel(state){
+  return settingsOf(state).parentMode === "order" ? "順番" : "ランダム";
+}
+function riskLabel(state){
+  return settingsOf(state).halfwayRisk === "retryFinal" ? "はく奪されない" : "回答権はく奪";
+}
+function roundLabel(state){
+  if (!state || state.phase === "lobby") return "ロビー";
+  if (state.phase === "finalResult") return "最終結果";
+  return "第" + state.round + "ラウンド" +
+    (state.totalRounds ? "／全" + state.totalRounds + "ラウンド" : "");
+}
+function markHtml(correct){
+  if (correct === true) return '<span class="mark mark-ok">○</span>';
+  if (correct === false) return '<span class="mark mark-ng">×</span>';
+  return '<span class="mark mark-wait">…</span>';
+}
+function pointsForStage(stage, state){ return stage === "half" ? settingsOf(state).halfwayPoints : 1; }
+
+/* ============================================================
+   ホスト側ロジック（権威）
+   ============================================================ */
+function broadcast(){
+  if (!me.isHost || !G) return;
+  var snapshot = JSON.parse(JSON.stringify(G));
+  Object.keys(host.conns).forEach(function(pid){
+    var conn = host.conns[pid];
+    if (conn && conn.open) { try { conn.send({ type:"state", state:snapshot }); } catch(e){} }
+  });
+  me.state = snapshot;
+  noteState(snapshot);
+  render();
+}
+function sendTo(pid, msg){
+  var conn = host.conns[pid];
+  if (conn && conn.open) { try { conn.send(msg); } catch(e){} }
+}
+function connectedPlayers(){ return G.players.filter(function(p){ return p.connected; }); }
+function resetRoundFields(){
+  G.secretDone = []; G.questions = []; G.currentQ = null;
+  G.decided = {}; G.revealDone = []; G.results = null;
+  host.commitments = {}; host.pendingAnswers = {}; host.reveals = {};
+}
+function setupRound(){
+  var active = connectedPlayers();
+  if (active.length < MIN_PLAYERS) return false;
+  if (!playerById(G, G.parentId) || !playerById(G, G.parentId).connected) G.parentId = active[0].id;
+  G.activeIds = active.map(function(p){ return p.id; });
+  G.childIds = G.activeIds.filter(function(id){ return id !== G.parentId; });
+  resetRoundFields();
+  G.lastParentId = G.parentId;
+  return true;
+}
+/* ランダム親の抽選（excludeId を除外） */
+function drawParent(excludeId){
+  var pool = connectedPlayers().filter(function(p){ return p.id !== excludeId; });
+  if (!pool.length) pool = connectedPlayers();
+  return pool[Math.floor(Math.random() * pool.length)].id;
+}
+function assignParentForRound(){
+  var active = connectedPlayers();
+  if (!active.length) return;
+  var activeIds = active.map(function(p){ return p.id; });
+  var set = settingsOf(G);
+  if (set.parentMode === "random"){
+    var exclude = (G.round > 1 && set.avoidRepeatParent) ? G.lastParentId : null;
+    G.parentId = drawParent(exclude);
+    return;
+  }
+  // 順番：第1ラウンドはホストから、以降は入室順に交代
+  if (G.round === 1){
+    var hostPlayer = null;
+    G.players.forEach(function(p){ if (p.isHost && p.connected) hostPlayer = p; });
+    G.parentId = hostPlayer ? hostPlayer.id : activeIds[0];
+    return;
+  }
+  var lastIdx = -1;
+  G.players.forEach(function(p, i){ if (p.id === G.lastParentId) lastIdx = i; });
+  for (var k=1;k<=G.players.length;k++){
+    var p2 = G.players[(lastIdx + k) % G.players.length];
+    if (p2 && p2.connected){ G.parentId = p2.id; return; }
+  }
+  G.parentId = activeIds[0];
+}
+function isFinalRound(){
+  return !!G.totalRounds && G.round >= G.totalRounds;
+}
+/* 試合開始（ロビーからの開始・再戦共通）。スコアをリセットし設定を適用する */
+function startMatch(){
+  var active = connectedPlayers();
+  if (active.length < MIN_PLAYERS) return false;
+  G.players = active;
+  G.scores = {};
+  G.players.forEach(function(p){ G.scores[p.id] = 0; });
+  G.round = 1;
+  var set = settingsOf(G);
+  G.totalRounds = Number(set.rounds);
+  G.lastParentId = null;
+  assignParentForRound();
+  if (!setupRound()) return false;
+  beginRoundFlow();
+  return true;
+}
+function beginRoundFlow(){
+  if (settingsOf(G).parentMode === "random"){
+    G.phase = "parentReveal";
+    broadcast();
+    if (parentRevealTimer) clearTimeout(parentRevealTimer);
+    parentRevealTimer = setTimeout(function(){
+      parentRevealTimer = null;
+      handleAction(me.id, { type:"beginSecret" });
+    }, 3400);
+  } else {
+    G.phase = "secret";
+    broadcast();
+  }
+}
+/* 得点の付与。折り返し正解は親+設定pt、最終正解は親+1、不正解は子+1 */
+function awardFor(childId, correct, stage){
+  return correct
+    ? { to:G.parentId, pts:pointsForStage(stage, G) }
+    : { to:childId, pts:1 };
+}
+function setVerdict(childId, correct, disconnected){
+  var d = G.decided[childId];
+  if (!d || d.correct !== null) return;
+  d.correct = correct;
+  if (disconnected) d.disconnected = true;
+  d.award = awardFor(childId, correct, d.stage);
+  G.scores[d.award.to] = (G.scores[d.award.to] || 0) + d.award.pts;
+  d.resolved = true; d.retry = false;
+  if (d.stage === "half" && !correct && settingsOf(G).halfwayRisk === "retryFinal"){
+    // はく奪されない：外れても子+1ptのうえ、質問に答え続けて最終回答でもう一度当てられる
+    d.resolved = false; d.retry = true;
+  }
+  // "locked"（回答権はく奪）：その子は外れ確定で、再回答はできない
+}
+/* 公開フェーズで、切断済みの子は「正解扱い」で自動確定させる */
+function settleDisconnectedReveals(){
+  G.childIds.forEach(function(cid){
+    if (G.revealDone.indexOf(cid) >= 0) return;
+    var p = playerById(G, cid);
+    if (p && !p.connected){
+      host.reveals[cid] = { name:"", verified:false, disconnected:true };
+      G.revealDone.push(cid);
+    }
+  });
+}
+/* 回答・判定のたびに進行を進める */
+function advance(){
+  if (!G.childIds.length) return;
+  var unresolved = undecidedIds(G);
+  if (!unresolved.length){
+    G.currentQ = null; host.pendingAnswers = {};
+    var allKnown = G.childIds.every(function(id){
+      return G.decided[id] && G.decided[id].correct !== null;
+    });
+    if (allKnown && (G.phase === "question" || G.phase === "halfway" || G.phase === "final")){
+      G.phase = "reveal";
+      settleDisconnectedReveals();
+      finishRevealIfReady();
+    }
+    return;
+  }
+  if (G.phase === "halfway"){
+    var pendingVerdict = G.childIds.some(function(id){
+      return G.decided[id] && G.decided[id].correct === null;
+    });
+    // 折り返し回答の対象が残っていない（はく奪されなかった子だけ）場合は質問へ
+    if (!pendingVerdict && !halfwayTargetIds(G).length){
+      G.phase = "question";
+    }
+    return;
+  }
+  if (G.currentQ && unresolved.every(function(id){ return G.currentQ.answeredBy.indexOf(id) >= 0; })){
+    var answers = {};
+    unresolved.forEach(function(id){
+      if (host.pendingAnswers[id]) answers[id] = host.pendingAnswers[id];
+    });
+    G.questions.push({ text:G.currentQ.text, answers:answers });
+    G.currentQ = null; host.pendingAnswers = {};
+    var set = settingsOf(G);
+    if (G.phase === "question" && set.halfwayEnabled && G.questions.length === halfwayPoint(G)){
+      G.phase = "halfway";
+    } else if (G.phase === "question" && G.questions.length >= totalQuestions(G)){
+      G.phase = "final";
+    }
+  }
+}
+/* 親の回答名を対象の子本人へだけ送り、自動照合の○/×だけ返してもらう */
+function requestVerdict(childId, guess){
+  if (childId === me.id){
+    // ホスト自身が子の場合も、秘密はこの端末の外へ出ない
+    var correct = !!me.mySecret && canonicalPokemon(me.mySecret) === guess;
+    handleAction(me.id, { type:"verdict", correct:correct });
+  } else {
+    sendTo(childId, { type:"checkGuess", guess:guess, round:G.round });
+  }
+}
+function recordGuess(childId, guess, stage){
+  G.decided[childId] = { guess:guess, correct:null, stage:stage, resolved:true };
+  var p = playerById(G, childId);
+  if (p && !p.connected){
+    // すでに切断している子は判定できないので正解扱い
+    setVerdict(childId, true, true);
+    advance();
+    broadcast();
+    return;
+  }
+  advance();
+  broadcast();
+  requestVerdict(childId, guess);
+}
+/* 全員の公開がそろったら、公開名から○/×を再計算して確定する。
+   途中判定と食い違う場合は再計算を正としてスコアを自動修正する。 */
+function finishRevealIfReady(){
+  var allIn = G.childIds.every(function(id){ return G.revealDone.indexOf(id) >= 0; });
+  if (!allIn || G.phase !== "reveal") return;
+  G.results = G.childIds.map(function(cid){
+    var rev = host.reveals[cid] || { name:"", verified:false, disconnected:true };
+    var d = G.decided[cid] || { guess:"", correct:null, stage:"final" };
+    var correct, corrected = false;
+    if (rev.disconnected){
+      correct = true; // 切断で公開できない子は親の回答を正解扱い
+    } else {
+      correct = canonicalPokemon(rev.name) !== null && canonicalPokemon(rev.name) === d.guess;
+    }
+    if (d.correct !== null && d.correct !== correct){
+      corrected = !rev.disconnected;
+      if (d.award) G.scores[d.award.to] = (G.scores[d.award.to] || 0) - d.award.pts;
+      d.award = awardFor(cid, correct, d.stage);
+      G.scores[d.award.to] = (G.scores[d.award.to] || 0) + d.award.pts;
+      d.correct = correct;
+    }
+    // 「はく奪されない」で折り返し判定が嘘だった場合も再計算で修正する
+    if (d.prevGuess && !rev.disconnected &&
+        canonicalPokemon(rev.name) === d.prevGuess && d.prevAward){
+      corrected = true;
+      G.scores[d.prevAward.to] = (G.scores[d.prevAward.to] || 0) - d.prevAward.pts;
+      d.prevAward = { to:G.parentId, pts:pointsForStage("half", G) };
+      G.scores[d.prevAward.to] = (G.scores[d.prevAward.to] || 0) + d.prevAward.pts;
+    }
+    var parentPoints = 0, childPoints = 0;
+    [d.prevAward, d.award].forEach(function(a){
+      if (!a) return;
+      if (a.to === G.parentId) parentPoints += a.pts;
+      else if (a.to === cid) childPoints += a.pts;
+    });
+    return {
+      childId:cid, answer:rev.name, guess:d.guess, correct:correct,
+      stage:d.stage, verified:!!rev.verified,
+      prevGuess:d.prevGuess || "",
+      corrected:corrected, disconnected:!!rev.disconnected || !!d.disconnected,
+      parentPoints:parentPoints, childPoints:childPoints
+    };
+  });
+  G.phase = "result";
+}
+
+function handleAction(senderId, msg){
+  if (!me.isHost || !G || !msg || !msg.type) return;
+  var sender = playerById(G, senderId);
+  if (!sender || !sender.connected) return;
+  var isParent = senderId === G.parentId;
+  var isChild = G.childIds.indexOf(senderId) >= 0;
+
+  switch (msg.type){
+    case "setSetting": // 部屋設定。ホストだけ・ロビーでのみ変更可、全員に同期
+      if (senderId !== me.id || G.phase !== "lobby") return;
+      if (!Object.prototype.hasOwnProperty.call(SETTING_VALUES, msg.key)) return;
+      if (SETTING_VALUES[msg.key].indexOf(msg.value) < 0) return;
+      G.settings = settingsOf(G);
+      G.settings[msg.key] = msg.value;
+      broadcast();
+      break;
+
+    case "start":
+      if (senderId !== me.id || G.phase !== "lobby") return;
+      startMatch();
+      break;
+
+    case "beginSecret":
+      if (senderId !== me.id || G.phase !== "parentReveal") return;
+      if (parentRevealTimer){ clearTimeout(parentRevealTimer); parentRevealTimer = null; }
+      G.phase = "secret";
+      broadcast();
+      break;
+
+    case "commit": // 名前は送られない。ハッシュだけ
+      if (G.phase !== "secret" || !isChild) return;
+      if (typeof msg.commitment !== "string" || msg.commitment.length > 200) return;
+      if (G.secretDone.indexOf(senderId) >= 0) return;
+      host.commitments[senderId] = msg.commitment;
+      G.secretDone.push(senderId);
+      if (G.childIds.every(function(id){ return G.secretDone.indexOf(id) >= 0; })){
+        G.phase = "question"; G.currentQ = null;
+      }
+      broadcast();
+      break;
+
+    case "question":
+      if (G.phase !== "question" || !isParent || G.currentQ) return;
+      if (G.questions.length >= totalQuestions(G)) return;
+      if (!undecidedIds(G).length) return;
+      var qtext = String(msg.text || "").trim().slice(0, 120);
+      if (!qtext) return;
+      host.pendingAnswers = {};
+      G.currentQ = { text:qtext, answeredBy:[] };
+      // 切断中の未確定の子は「回答なし」として自動で進める
+      undecidedIds(G).forEach(function(cid){
+        var p = playerById(G, cid);
+        if (p && !p.connected){
+          host.pendingAnswers[cid] = "none";
+          G.currentQ.answeredBy.push(cid);
+        }
+      });
+      advance();
+      broadcast();
+      break;
+
+    case "answer": // 未確定の子だけ。全員そろうまで非公開
+      if (G.phase !== "question" || !isChild || !G.currentQ) return;
+      if (isResolved(G, senderId)) return;
+      if (!ANSWERS.some(function(a){ return a.key === msg.answer; })) return;
+      if (G.currentQ.answeredBy.indexOf(senderId) >= 0) return;
+      host.pendingAnswers[senderId] = msg.answer;
+      G.currentQ.answeredBy.push(senderId);
+      advance();
+      broadcast();
+      break;
+
+    case "guess": // 折り返し回答。子1人につき1回だけ
+      if (G.phase !== "halfway" || !isParent) return;
+      if (G.childIds.indexOf(msg.childId) < 0 || isDecided(G, msg.childId)) return;
+      var guess = canonicalPokemon(msg.guess);
+      if (!guess) return;
+      recordGuess(msg.childId, guess, "half");
+      break;
+
+    case "continueQuestions": // 折り返しで答えなかった子は質問続行
+      if (G.phase !== "halfway" || !isParent) return;
+      if (!undecidedIds(G).length) return;
+      G.phase = "question";
+      broadcast();
+      break;
+
+    case "finalGuesses": // Q10終了後、未確定の全員分を一括回答
+      if (G.phase !== "final" || !isParent) return;
+      if (!msg.guesses || typeof msg.guesses !== "object") return;
+      var targets = undecidedIds(G);
+      var canon = {};
+      for (var i=0;i<targets.length;i++){
+        canon[targets[i]] = canonicalPokemon(msg.guesses[targets[i]]);
+        if (!canon[targets[i]]) return;
+      }
+      targets.forEach(function(cid){
+        var prev = G.decided[cid];
+        G.decided[cid] = { guess:canon[cid], correct:null, stage:"final", resolved:true };
+        if (prev && prev.stage === "half" && prev.correct === false){
+          // 折り返しで外れた分（子+1pt）を引き継ぐ
+          G.decided[cid].prevGuess = prev.guess;
+          G.decided[cid].prevAward = prev.award;
+        }
+        var p = playerById(G, cid);
+        if (p && !p.connected) setVerdict(cid, true, true);
+      });
+      advance();
+      broadcast();
+      targets.forEach(function(cid){
+        if (G.decided[cid].correct === null) requestVerdict(cid, canon[cid]);
+      });
+      break;
+
+    case "verdict": // 子のクライアントの自動照合結果（○/×だけ。手動操作なし）
+      if (!isChild || !isDecided(G, senderId)) return;
+      if (G.decided[senderId].correct !== null) return;
+      setVerdict(senderId, msg.correct === true, false);
+      advance();
+      broadcast();
+      break;
+
+    case "reveal":
+      if (G.phase !== "reveal" || !isChild) return;
+      if (G.revealDone.indexOf(senderId) >= 0) return;
+      var rname = canonicalPokemon(msg.name);
+      var rsalt = String(msg.salt || "").slice(0, 64);
+      if (!rname) return;
+      verifyCommitment(host.commitments[senderId], rname, rsalt).then(function(verified){
+        if (G.phase !== "reveal" || G.revealDone.indexOf(senderId) >= 0) return;
+        host.reveals[senderId] = { name:rname, verified:verified };
+        G.revealDone.push(senderId);
+        finishRevealIfReady();
+        broadcast();
+      });
+      break;
+
+    case "nextRound":
+      if (senderId !== me.id || G.phase !== "result") return;
+      if (isFinalRound()){
+        G.phase = "finalResult";
+        broadcast();
+        return;
+      }
+      if (connectedPlayers().length < MIN_PLAYERS){
+        G.phase = "lobby"; G.round = 1; G.totalRounds = null;
+        G.activeIds = []; G.childIds = []; resetRoundFields(); broadcast(); return;
+      }
+      G.round += 1;
+      assignParentForRound();
+      if (setupRound()) beginRoundFlow();
+      break;
+
+    case "rematch": // 同じ設定・同じメンバーでスコアをリセットして再戦
+      if (senderId !== me.id || G.phase !== "finalResult") return;
+      if (!startMatch()){
+        G.phase = "lobby"; G.round = 1; G.totalRounds = null;
+        G.activeIds = []; G.childIds = []; resetRoundFields(); broadcast();
+      }
+      break;
+
+    case "backToLobby":
+      if (senderId !== me.id) return;
+      if (parentRevealTimer){ clearTimeout(parentRevealTimer); parentRevealTimer = null; }
+      G.phase = "lobby"; G.activeIds = []; G.childIds = [];
+      G.round = 1; G.totalRounds = null;
+      resetRoundFields();
+      broadcast();
+      break;
+  }
+}
+
+function sendAction(msg){
+  if (me.isHost) handleAction(me.id, msg);
+  else if (me.hostConn && me.hostConn.open) me.hostConn.send(msg);
+  else showBanner("ホストとの接続が切れています。退出して入り直してください。");
+}
+
+/* ============================================================
+   接続
+   ============================================================ */
+var homeRetryAction = null;
+function showHomeError(text, retryAction){
+  $("home-error-text").textContent = text;
+  homeRetryAction = retryAction || null;
+  $("btn-home-retry").hidden = !homeRetryAction;
+  $("home-error").classList.add("show");
+  $("home-info").classList.remove("show");
+}
+$("btn-home-retry").addEventListener("click", function(){
+  var action = homeRetryAction;
+  homeRetryAction = null;
+  if (action) action();
+});
+function setHomeButtonsEnabled(enabled){
+  $("btn-create").disabled = !enabled;
+  $("btn-join").disabled = !enabled;
+}
+/* PeerJS 本体が読み込めていない場合（CDN 障害など）は別 CDN から読み直す。
+   それでも駄目なら、無限に待たずエラー＋再試行ボタンを出す。 */
+var peerLibLoading = false;
+function ensurePeerLoaded(onReady, onFail){
+  if (typeof Peer !== "undefined"){ onReady(); return; }
+  if (peerLibLoading) return;
+  peerLibLoading = true;
+  var done = false;
+  var timer = setTimeout(function(){ finish(false); }, 8000);
+  function finish(ok){
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    peerLibLoading = false;
+    if (ok && typeof Peer !== "undefined") onReady();
+    else onFail();
+  }
+  var script = document.createElement("script");
+  script.src = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
+  script.onload = function(){ finish(true); };
+  script.onerror = function(){ finish(false); };
+  document.head.appendChild(script);
+}
+function showHomeInfo(text){
+  var el = $("home-info"); el.textContent = text; el.classList.add("show");
+  $("home-error").classList.remove("show");
+}
+function showBanner(text){
+  var el = $("game-banner"); el.textContent = text; el.classList.add("show");
+}
+function enterGameScreen(){
+  $("hero").hidden = true;
+  $("screen-home").hidden = true;
+  $("screen-game").hidden = false;
+  $("room-code-text").textContent = me.roomCode;
+  window.scrollTo(0, 0);
+}
+function resetMyRoundSecrets(){
+  me.mySecret = ""; me.mySalt = ""; me.secretSent = false;
+  me.myAnswer = null; me.myAnswerQ = -1; me.revealSent = false;
+  ui.confirmGuess = null; ui.confirmFinal = null; ui.confirmContinue = false;
+  ui.error = ""; ui.showHints = false; ui.drafts = {}; ui.seenVerdicts = {}; ui.overlayQueue = [];
+}
+var lastSeenRoundPhase = "";
+/* 状態を受け取るたび（ホスト・ゲスト共通）の副作用：秘密リセットと判定演出 */
+function noteState(state){
+  var key = state.round + ":" + state.phase;
+  if (state.phase === "secret" && lastSeenRoundPhase !== key) resetMyRoundSecrets();
+  if (state.phase === "lobby" || state.phase === "finalResult"){
+    ui.confirmGuess = null; ui.confirmFinal = null; ui.confirmContinue = false;
+    if (state.phase === "lobby") ui.seenVerdicts = {};
+  }
+  lastSeenRoundPhase = key;
+  checkVerdictOverlays(state);
+}
+function onStateReceived(state){
+  me.state = state;
+  noteState(state);
+  render();
+}
+
+function createRoom(attempt, netRetry){
+  attempt = attempt || 0;
+  netRetry = netRetry || 0;
+  if (typeof Peer === "undefined"){
+    showHomeInfo("通信ライブラリを読み込んでいます…");
+    setHomeButtonsEnabled(false);
+    ensurePeerLoaded(
+      function(){ createRoom(attempt, netRetry); },
+      function(){
+        setHomeButtonsEnabled(true);
+        showHomeError("通信ライブラリの読み込みに失敗しました。ネットワークを確認して、もう一度お試しください。",
+          function(){ createRoom(0, 0); });
+      }
+    );
+    return;
+  }
+  var code = randomCode();
+  showHomeInfo(netRetry > 0
+    ? "接続に時間がかかっています。もう一度試しています…（" + (netRetry + 1) + "回目）"
+    : "部屋を作成しています…");
+  setHomeButtonsEnabled(false);
+  me.isHost = false;
+  var peer = new Peer(PEER_PREFIX + code);
+  me.peer = peer;
+  var opened = false;
+  var settled = false;
+  /* シグナリングサーバー（0.peerjs.com）への WebSocket が応答しない場合、
+     PeerJS は open も error も発火しないことがある。タイムアウトなしだと
+     「部屋を作成しています…」のまま無限に止まるため、必ず打ち切る。 */
+  var timer = setTimeout(function(){ failCreate("timeout"); }, 10000);
+
+  function failCreate(kind){
+    if (settled || opened) return;
+    settled = true;
+    clearTimeout(timer);
+    try { peer.destroy(); } catch(e){}
+    if (me.peer === peer) me.peer = null;
+    var retryable = (kind === "timeout" || kind === "network" || kind === "server-error" ||
+                     kind === "socket-error" || kind === "socket-closed");
+    /* 接続コード自体は動いていた頃と同一のため、失敗は一時的な
+       ネットワーク／サーバー側の不調が濃厚。間隔を空けて最大3回まで試す。 */
+    if (retryable && netRetry < 2){
+      showHomeInfo("接続に時間がかかっています。もう一度試しています…");
+      setTimeout(function(){ createRoom(0, netRetry + 1); }, 800 * (netRetry + 1));
+      return;
+    }
+    setHomeButtonsEnabled(true);
+    var detail = kind === "timeout"
+      ? "通信サーバーから応答がありませんでした。"
+      : "通信サーバーに接続できませんでした。";
+    showHomeError("部屋の作成に失敗しました。" + detail +
+      "ネットワークを確認して、もう一度お試しください。何度も失敗する場合は、別のネットワークやブラウザでお試しください。（エラー種別: " + kind + "）",
+      function(){ createRoom(0, 0); });
+  }
+
+  peer.on("open", function(id){
+    if (settled || me.peer !== peer){
+      try { peer.destroy(); } catch(e){}
+      return;
+    }
+    opened = true;
+    settled = true;
+    clearTimeout(timer);
+    me.isHost = true; me.id = id; me.roomCode = code;
+    G = newPublicState();
+    G.players.push({ id:id, name:me.name, connected:true, isHost:true });
+    G.parentId = id;
+    G.scores[id] = 0;
+    enterGameScreen();
+    broadcast();
+  });
+  peer.on("connection", function(conn){
+    conn.on("data", function(msg){ onGuestMessage(conn, msg); });
+    conn.on("close", function(){ onGuestDisconnect(conn); });
+    conn.on("error", function(){ onGuestDisconnect(conn); });
+  });
+  peer.on("error", function(err){
+    var type = (err && err.type) || "unknown";
+    if (opened){
+      showBanner("通信エラーが発生しました。参加者がつながらない場合は部屋を作り直してください。");
+      return;
+    }
+    if (type === "unavailable-id" && attempt < 5 && !settled){
+      settled = true;
+      clearTimeout(timer);
+      try { peer.destroy(); } catch(e){}
+      createRoom(attempt + 1, netRetry);
+      return;
+    }
+    failCreate(type);
+  });
+  peer.on("disconnected", function(){
+    if (opened){
+      if (me.isHost && peer && !peer.destroyed){ try { peer.reconnect(); } catch(e){} }
+    } else {
+      /* open 前の切断。error が先に来ていれば settled で無視される。 */
+      failCreate("network");
+    }
+  });
+}
+function onGuestMessage(conn, msg){
+  if (!msg || !msg.type) return;
+  if (msg.type === "join"){
+    var name = String(msg.name || "").trim().slice(0, 12) || "ゲスト";
+    if (G.phase !== "lobby"){
+      conn.send({ type:"reject", reason:"ゲームがすでに始まっています。" });
+      setTimeout(function(){ try { conn.close(); } catch(e){} }, 300);
+      return;
+    }
+    if (connectedPlayers().length >= MAX_PLAYERS){
+      conn.send({ type:"reject", reason:"部屋が満員です（最大5人）。" });
+      setTimeout(function(){ try { conn.close(); } catch(e){} }, 300);
+      return;
+    }
+    var pid = conn.peer;
+    var existing = playerById(G, pid);
+    if (!existing){
+      G.players.push({ id:pid, name:name, connected:true, isHost:false });
+      if (G.scores[pid] == null) G.scores[pid] = 0;
+    } else {
+      existing.name = name; existing.connected = true;
+    }
+    host.conns[pid] = conn;
+    conn.send({ type:"welcome", yourId:pid, roomCode:me.roomCode });
+    broadcast();
+    return;
+  }
+  if (host.conns[conn.peer] === conn) handleAction(conn.peer, msg);
+}
+function onGuestDisconnect(conn){
+  var pid = conn.peer;
+  if (host.conns[pid] !== conn) return;
+  delete host.conns[pid];
+  var p = playerById(G, pid);
+  if (!p || !p.connected) return;
+  p.connected = false;
+  if (G.phase === "lobby" && G.parentId === pid) G.parentId = me.id;
+  var isChild = G.childIds.indexOf(pid) >= 0;
+  if (isChild){
+    if (isDecided(G, pid) && G.decided[pid].correct === null){
+      // 判定返答前に切断 → 親の回答を正解扱い
+      setVerdict(pid, true, true);
+      advance();
+    } else if (G.phase === "question" && G.currentQ && !isResolved(G, pid) &&
+               G.currentQ.answeredBy.indexOf(pid) < 0){
+      // 切断した子は「回答なし」として自動で進める
+      host.pendingAnswers[pid] = "none";
+      G.currentQ.answeredBy.push(pid);
+      advance();
+    }
+    if (G.phase === "reveal"){
+      // 公開前に切断 → 正解扱いで自動確定
+      settleDisconnectedReveals();
+      finishRevealIfReady();
+    }
+  }
+  broadcast();
+}
+
+function joinRoom(code){
+  if (typeof Peer === "undefined"){
+    showHomeInfo("通信ライブラリを読み込んでいます…");
+    setHomeButtonsEnabled(false);
+    ensurePeerLoaded(
+      function(){ joinRoom(code); },
+      function(){
+        setHomeButtonsEnabled(true);
+        showHomeError("通信ライブラリの読み込みに失敗しました。ネットワークを確認して、もう一度お試しください。",
+          function(){ joinRoom(code); });
+      }
+    );
+    return;
+  }
+  showHomeInfo("接続しています…");
+  setHomeButtonsEnabled(false);
+  var peer = new Peer();
+  me.peer = peer; me.isHost = false; me.roomCode = code;
+  var settled = false;
+  var welcomed = false;
+  function failJoin(message){
+    if (settled) return;
+    settled = true;
+    clearTimeout(timeout);
+    setHomeButtonsEnabled(true);
+    if (me.peer === peer) me.peer = null;
+    showHomeError(message, function(){ joinRoom(code); });
+    try { peer.destroy(); } catch(e){}
+  }
+  var timeout = setTimeout(function(){
+    failJoin("接続できませんでした。部屋コードとネットワークを確認して、もう一度お試しください。（エラー種別: timeout）");
+  }, 15000);
+
+  peer.on("open", function(){
+    if (settled) return;
+    var conn = peer.connect(PEER_PREFIX + code, { reliable:true });
+    me.hostConn = conn;
+    conn.on("open", function(){ conn.send({ type:"join", name:me.name }); });
+    conn.on("data", function(msg){
+      if (!msg || !msg.type) return;
+      if (msg.type === "welcome"){
+        settled = true; welcomed = true; clearTimeout(timeout);
+        me.id = msg.yourId;
+        enterGameScreen();
+      } else if (msg.type === "reject"){
+        settled = true; clearTimeout(timeout);
+        setHomeButtonsEnabled(true);
+        showHomeError(msg.reason || "入室できませんでした。");
+        try { peer.destroy(); } catch(e){}
+      } else if (msg.type === "state"){
+        onStateReceived(msg.state);
+      } else if (msg.type === "checkGuess"){
+        // 自分の秘密と自動照合して、○/×だけを返す。名前は送らないし、手動操作もない。
+        var correct = !!me.mySecret && canonicalPokemon(me.mySecret) === canonicalPokemon(msg.guess);
+        sendAction({ type:"verdict", correct:correct });
+      }
+    });
+    conn.on("close", function(){
+      if (welcomed) showBanner("ホストとの接続が切れました。退出して入り直してください。");
+      else failJoin("ホストとの接続が切れました。もう一度お試しください。");
+    });
+    conn.on("error", function(){
+      if (!welcomed) failJoin("ホストに接続できませんでした。部屋コードを確認して、もう一度お試しください。");
+    });
+  });
+  peer.on("error", function(err){
+    var type = (err && err.type) || "unknown";
+    if (welcomed){
+      showBanner("通信エラーが発生しました。つながらない場合は退出して入り直してください。");
+      return;
+    }
+    if (type === "peer-unavailable"){
+      failJoin("部屋コード「" + code + "」の部屋が見つかりません。コードを確認してください。");
+    } else {
+      failJoin("接続に失敗しました。通信サーバーに接続できませんでした。もう一度お試しください。（エラー種別: " + type + "）");
+    }
+  });
+  peer.on("disconnected", function(){
+    if (!welcomed) failJoin("通信サーバーとの接続が切れました。もう一度お試しください。（エラー種別: network）");
+  });
+}
+
+/* ============================================================
+   判定演出（オーバーレイ＋効果音）
+   ============================================================ */
+var audioCtx = null;
+document.addEventListener("pointerdown", function(){
+  try {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)){
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  } catch(e){}
+});
+function playTone(freq, start, dur, type, gain){
+  if (!audioCtx) return;
+  try {
+    var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = type || "sine"; osc.frequency.value = freq;
+    g.gain.setValueAtTime(gain || 0.08, audioCtx.currentTime + start);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + start + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + start);
+    osc.stop(audioCtx.currentTime + start + dur);
+  } catch(e){}
+}
+function playVerdictSound(correct){
+  if (correct){
+    playTone(880, 0, 0.16); playTone(1174.66, 0.12, 0.18); playTone(1567.98, 0.24, 0.3);
+  } else {
+    playTone(233.08, 0, 0.22, "triangle", 0.07); playTone(174.61, 0.18, 0.32, "triangle", 0.07);
+  }
+}
+/* 音量ボタン（個人設定。選択はこのブラウザに保存され、同期はされない） */
+function updateSoundButton(){
+  var btn = $("btn-sound");
+  if (!btn) return;
+  btn.classList.toggle("off", !personalSound);
+  btn.setAttribute("aria-pressed", personalSound ? "true" : "false");
+  btn.setAttribute("aria-label", personalSound ? "効果音をオフにする" : "効果音をオンにする");
+  btn.title = personalSound ? "効果音 ON" : "効果音 OFF";
+}
+$("btn-sound").addEventListener("click", function(){
+  personalSound = !personalSound;
+  try { localStorage.setItem(SOUND_STORAGE_KEY, personalSound ? "on" : "off"); } catch(e){}
+  updateSoundButton();
+  if (personalSound) playTone(880, 0, 0.15);
+});
+updateSoundButton();
+function confettiHtml(count){
+  var html = '<div class="confetti" aria-hidden="true">';
+  for (var i=0;i<count;i++){
+    var left = (i * 37 + 13) % 100;
+    var delay = ((i * 53) % 70) / 100;
+    var dur = 1.6 + ((i * 29) % 90) / 100;
+    html += '<i style="left:' + left + '%;background:' + CONFETTI_COLORS[i % CONFETTI_COLORS.length] +
+      ';animation-delay:' + delay + 's;animation-duration:' + dur + 's"></i>';
+  }
+  return html + '</div>';
+}
+function checkVerdictOverlays(state){
+  if (!state || state.phase === "lobby" || state.phase === "finalResult") return;
+  state.childIds.forEach(function(cid){
+    var d = state.decided[cid];
+    var key = cid + ":" + (d ? d.stage : "") + ":" + (d ? d.guess : "");
+    if (d && d.correct !== null && !(key in ui.seenVerdicts)){
+      ui.seenVerdicts[key] = d.correct;
+      ui.overlayQueue.push({
+        childId:cid, guess:d.guess, correct:d.correct, stage:d.stage,
+        points:pointsForStage(d.stage, state),
+        childName:playerName(state, cid), parentName:playerName(state, state.parentId)
+      });
+    }
+  });
+  showNextOverlay();
+}
+function showNextOverlay(){
+  if (ui.overlayCurrent || !ui.overlayQueue.length) return;
+  var o = ui.overlayQueue.shift();
+  ui.overlayCurrent = o;
+  var pts = o.correct ? o.points : 1;
+  var html;
+  if (o.correct){
+    html = '<div class="overlay" id="verdict-overlay" role="alertdialog" aria-label="正解">' +
+      '<div class="overlay-card"><div class="rays"></div>' + confettiHtml(42) +
+      '<div class="overlay-inner"><p class="overlay-verdict ok">正解！</p>' +
+      spriteImgHtml(o.guess, "overlay-sprite") +
+      '<p class="overlay-name">' + esc(o.guess) + '</p>' +
+      '<p class="overlay-sub">' + esc(o.childName) + 'さんのポケモン' +
+      (o.stage === "half" ? '（折り返し）' : '') + '</p>' +
+      '<div><span class="overlay-pts">' + esc(o.parentName) + ' +' + pts + 'pt</span></div>' +
+      '<p class="overlay-tap">タップで閉じる</p></div></div></div>';
+  } else {
+    html = '<div class="overlay" id="verdict-overlay" role="alertdialog" aria-label="はずれ">' +
+      '<div class="overlay-card wrong"><div class="overlay-inner">' +
+      '<p class="overlay-verdict ng">はずれ…</p>' +
+      spriteImgHtml(o.guess, "overlay-sprite gray") +
+      '<p class="overlay-name">' + esc(o.guess) + ' ×</p>' +
+      '<p class="overlay-sub">' + esc(o.childName) + 'さんのポケモンではありませんでした</p>' +
+      '<div><span class="overlay-pts child">' + esc(o.childName) + ' +1pt</span></div>' +
+      '<p class="overlay-tap">タップで閉じる</p></div></div></div>';
+  }
+  $("overlay-root").innerHTML = html;
+  if (personalSound) playVerdictSound(o.correct);
+  ui.overlayTimer = setTimeout(dismissOverlay, o.correct ? 3200 : 2600);
+}
+function dismissOverlay(){
+  if (ui.overlayTimer){ clearTimeout(ui.overlayTimer); ui.overlayTimer = null; }
+  ui.overlayCurrent = null;
+  $("overlay-root").innerHTML = "";
+  showNextOverlay();
+}
+$("overlay-root").addEventListener("click", dismissOverlay);
+/* 画像が読めないときは隠して名前表示にフォールバック */
+document.addEventListener("error", function(e){
+  if (e.target && e.target.tagName === "IMG"){
+    e.target.style.display = "none";
+    var box = e.target.parentElement;
+    var fb = box && box.querySelector ? box.querySelector(".sprite-fallback") : null;
+    if (fb) fb.hidden = false;
+  }
+}, true);
+
+/* ============================================================
+   描画
+   ============================================================ */
+function pokemonInputHtml(id, placeholder){
+  return '<div class="suggest-wrap">' +
+    '<input type="text" id="' + id + '" data-pokemon-input="1" maxlength="20" placeholder="' + placeholder + '" autocomplete="off" value="' + esc(ui.drafts[id] || "") + '">' +
+    '<div class="suggest-list" hidden></div></div>';
+}
+function memberStatusHtml(s, p){
+  var child = s.childIds.indexOf(p.id) >= 0;
+  if (!child) return "";
+  if (s.phase === "secret"){
+    return s.secretDone.indexOf(p.id) >= 0
+      ? '<span class="st st-done">●</span>' : '<span class="st st-wait">○</span>';
+  }
+  if (s.phase === "question" && s.currentQ && !isResolved(s, p.id)){
+    return s.currentQ.answeredBy.indexOf(p.id) >= 0
+      ? '<span class="st st-done">●</span>' : '<span class="st st-wait">○</span>';
+  }
+  if (isDecided(s, p.id)){
+    var c = s.decided[p.id].correct;
+    if (c === true) return '<span class="st st-done">○</span>';
+    if (c === false) return '<span class="st st-ng">×</span>';
+    return '<span class="st st-wait">…</span>';
+  }
+  if (s.phase === "reveal"){
+    return s.revealDone.indexOf(p.id) >= 0
+      ? '<span class="st st-done">●</span>' : '<span class="st st-wait">○</span>';
+  }
+  return "";
+}
+function renderMembers(s){
+  $("members").hidden = s.phase === "lobby" || s.phase === "parentReveal" || s.phase === "finalResult";
+  $("members").innerHTML = s.players.map(function(p){
+    return '<span class="member' + (p.connected ? "" : " off") + '">' + avatarHtml(s, p.id) +
+      esc(p.name) +
+      (s.parentId === p.id && s.phase !== "lobby" ? '<span class="tag-parent">親</span>' : '') +
+      memberStatusHtml(s, p) +
+      '<span class="score">' + (s.scores[p.id] || 0) + '点</span></span>';
+  }).join("");
+}
+function progressHtml(s){
+  var set = settingsOf(s);
+  var total = totalQuestions(s), half = halfwayPoint(s);
+  var done = s.questions.length;
+  var dots = '<div class="progress-dots">';
+  for (var i=1;i<=total;i++){
+    var milestone = i === total || (set.halfwayEnabled && i === half);
+    var cls = (milestone ? "milestone " : "") +
+      (i <= done ? "done" : (i === done + 1 && s.phase === "question" ? "now" : ""));
+    dots += '<i class="' + cls + '">' + (milestone ? "★" : "") + '</i>';
+  }
+  dots += '</div>';
+  var label = "";
+  if (s.phase === "question"){
+    if (set.halfwayEnabled && done < half) label = '<span class="star">★</span> 折り返し回答まであと' + (half - done) + '問';
+    else label = '<span class="star">★</span> 最終回答まであと' + (total - done) + '問';
+  } else if (s.phase === "halfway"){
+    label = '<span class="star">★</span> 折り返し回答（正解で+' + set.halfwayPoints + 'pt）';
+  } else if (s.phase === "final"){
+    label = '<span class="star">★</span> 最終回答（正解で+1pt）';
+  }
+  return '<div class="progress-wrap">' + dots +
+    (label ? '<span class="progress-label">' + label + '</span>' : '') + '</div>';
+}
+function decidedLinesHtml(s){
+  var ids = s.childIds.filter(function(id){ return isDecided(s, id); });
+  if (!ids.length) return "";
+  var html = '<div>';
+  ids.forEach(function(id){
+    var d = s.decided[id];
+    if (d.prevGuess){
+      html += '<div class="decided-line">' + avatarHtml(s, id) + esc(playerName(s, id)) +
+        markHtml(false) + '<span>' + esc(d.prevGuess) + '</span>' +
+        '<span class="small">折り返し</span>' +
+        '<span class="pts-badge child">' + esc(playerName(s, id)) + ' +1pt</span></div>';
+    }
+    var extra = "";
+    if (d.correct === null) extra = '<span class="small">判定中…</span>';
+    else if (d.correct) extra = '<span class="pts-badge">親 +' + pointsForStage(d.stage, s) + 'pt</span>';
+    else extra = '<span class="pts-badge child">' + esc(playerName(s, id)) + ' +1pt</span>' +
+      (d.retry ? '<span class="pts-badge">最終で再挑戦可</span>' : '');
+    html += '<div class="decided-line">' + avatarHtml(s, id) + esc(playerName(s, id)) +
+      markHtml(d.correct) + '<span>' + esc(d.guess) + '</span>' + extra + '</div>';
+  });
+  return html + '</div>';
+}
+function hostToolsHtml(s){
+  return "";
+}
+function waitingHtml(text){
+  return '<div class="waiting"><p class="big">' + esc(text) + '</p>' +
+    '<div><span class="pulse-dot"></span><span class="pulse-dot"></span><span class="pulse-dot"></span></div></div>';
+}
+/* 自分のポケモン情報カード。子本人の画面だけに表示し、送信はしない */
+function statBarColor(v){
+  if (v < 50) return "#ef3e4a";
+  if (v < 80) return "#f07d18";
+  if (v < 110) return "#e3b800";
+  if (v < 140) return "#22a55b";
+  return "#00a99d";
+}
+function myPokemonCardHtml(){
+  var name = me.mySecret;
+  var info = POKEMON_INFO[dexOf(name) - 1];
+  if (!name || !info) return "";
+  var total = info.stats.reduce(function(a, b){ return a + b; }, 0);
+  var stats = info.stats.map(function(v, i){
+    return '<div class="stat-row"><span class="slabel">' + STAT_LABELS[i] + '</span>' +
+      '<span class="sval">' + v + '</span>' +
+      '<span class="stat-bar"><i style="width:' + Math.min(100, Math.round(v / 255 * 100)) +
+      '%;background:' + statBarColor(v) + '"></i></span></div>';
+  }).join("");
+  return '<div class="my-pokemon">' +
+    '<div class="sprite-box">' + spriteImgHtml(name, "") +
+    '<span class="sprite-fallback" hidden>' + esc(name) + '</span></div>' +
+    '<div class="info"><div class="mp-label">あなたのポケモン</div>' +
+    '<div class="mp-head"><span class="mp-name">' + esc(name) + '</span>' + typeChipsHtml(name) + '</div>' +
+    '<div class="mp-gen">' + esc(generationLabel(name)) + '</div>' +
+    '<div class="stat-grid">' + stats + '</div>' +
+    '<div class="stat-total">種族値 合計 <b>' + total + '</b></div>' +
+    '</div></div>';
+}
+function secretPreviewHtml(value){
+  var canon = canonicalPokemon(value);
+  if (!canon) return "";
+  return spriteImgHtml(canon, "") +
+    '<div><div class="pv-name">' + esc(canon) + '</div>' +
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;">' +
+    typeChipsHtml(canon) + '<span class="small">' + esc(generationLabel(canon)) + '</span></div></div>';
+}
+
+function rankingHtml(s, title){
+  var ranked = s.players.slice().sort(function(a, b){
+    return (s.scores[b.id] || 0) - (s.scores[a.id] || 0);
+  });
+  var rank = 0, prevScore = null;
+  return '<div class="ranking"><h3>' + esc(title) + '</h3>' + ranked.map(function(p, i){
+    var score = s.scores[p.id] || 0;
+    if (score !== prevScore){ rank = i + 1; prevScore = score; }
+    return '<div class="rank-row"><span class="rank-badge' + (rank <= 3 ? " r" + rank : "") + '">' + rank + '</span>' +
+      avatarHtml(s, p.id) + '<span>' + esc(p.name) + '</span>' +
+      (p.id === me.id ? '<span class="small">あなた</span>' : '') +
+      (!p.connected ? '<span class="tag-off">切断</span>' : '') +
+      '<span class="rscore">' + score + '点</span></div>';
+  }).join("") + '</div>';
+}
+function settingsSummaryHtml(s){
+  var set = settingsOf(s);
+  var chips = [
+    roundsLabel(s),
+    "親" + parentModeLabel(s),
+    set.halfwayEnabled ? "折り返しあり+" + set.halfwayPoints + "pt" : "折り返しなし"
+  ];
+  if (set.halfwayEnabled) chips.push("失敗：" + riskLabel(s));
+  if (set.parentMode === "random" && !set.avoidRepeatParent) chips.push("連続親あり");
+  return '<div class="summary-chips">' + chips.map(function(c){
+    return '<span class="summary-chip">' + esc(c) + '</span>';
+  }).join("") + '</div>';
+}
+function settingRowHtml(s, label, key, options, disabled){
+  var current = settingsOf(s)[key];
+  return '<div class="setting-row' + (disabled ? " is-disabled" : "") + '">' +
+    '<span class="setting-label">' + esc(label) + '</span>' +
+    '<span class="segmented">' + options.map(function(o){
+      var on = String(current) === String(o[0]);
+      return '<button data-action="set-setting" data-key="' + key + '" data-value="' + esc(String(o[0])) +
+        '" class="' + (on ? "on" : "") + '"' + ((!me.isHost || disabled) ? " disabled" : "") + '>' +
+        esc(o[1]) + '</button>';
+    }).join("") + '</span></div>';
+}
+function settingsHtml(s){
+  var set = settingsOf(s);
+  return '<div class="settings"><h3>設定</h3>' +
+    settingRowHtml(s, "ラウンド数", "rounds",
+      [["1","1回"],["3","3回"],["5","5回"],["7","7回"],["10","10回"]], false) +
+    settingRowHtml(s, "親の決め方", "parentMode",
+      [["order","順番"],["random","ランダム"]], false) +
+    settingRowHtml(s, "2連続で親にならない", "avoidRepeatParent",
+      [[true,"ON"],[false,"OFF"]], false) +
+    settingRowHtml(s, "折り返し回答", "halfwayEnabled",
+      [[true,"あり"],[false,"なし"]], false) +
+    settingRowHtml(s, "折り返し正解", "halfwayPoints",
+      [[2,"+2pt"],[3,"+3pt"]], !set.halfwayEnabled) +
+    settingRowHtml(s, "折り返し失敗", "halfwayRisk",
+      [["locked","回答権はく奪"],["retryFinal","はく奪されない"]],
+      !set.halfwayEnabled) +
+    '</div>';
+}
+
+function phaseHtml(s){
+  var iAmParent = me.id === s.parentId;
+  var iAmChild = s.childIds.indexOf(me.id) >= 0;
+  var parentName = playerName(s, s.parentId);
+
+  if (s.phase === "lobby"){
+    var count = s.players.filter(function(p){ return p.connected; }).length;
+    var html = '<h2 class="phase-title">メンバー（' + count + '人）</h2>' +
+      '<ul class="player-list">' + s.players.map(function(p){
+        return '<li class="player-row" style="' + (p.connected ? "" : "opacity:.5;") + '">' +
+          avatarHtml(s, p.id) + '<span class="pname">' + esc(p.name) + '</span>' +
+          (p.id === me.id ? '<span class="small">あなた</span>' : '') +
+          (!p.connected ? '<span class="tag-off">切断</span>' : '') +
+          '</li>';
+      }).join("") + '</ul>';
+    html += settingsSummaryHtml(s) + settingsHtml(s);
+    if (me.isHost){
+      html += '<button class="btn btn-red btn-block" style="margin-top:22px;" data-action="start" ' +
+        (count >= MIN_PLAYERS ? "" : "disabled") + '>' +
+        (count >= MIN_PLAYERS ? "試合開始" : "あと" + (MIN_PLAYERS - count) + "人で開始できます") + '</button>';
+    } else {
+      html += waitingHtml("開始を待っています");
+    }
+    return html;
+  }
+
+  if (s.phase === "parentReveal"){
+    var htmlR = '<div class="parent-reveal">' + confettiHtml(30) +
+      '<div class="pr-label">親は…</div>' +
+      '<div class="pr-name">' + esc(parentName) + 'さん！</div>' +
+      '<div class="pr-sub">' + (iAmParent ? 'あなたは親です。質問でポケモンを推理してください' : 'あなたは子です。ポケモンを決めて、質問に正確に答えてください') + '</div></div>';
+    if (me.isHost){
+      htmlR += '<button class="btn btn-red btn-block" data-action="begin-secret">はじめる</button>';
+    } else {
+      htmlR += waitingHtml("まもなく開始");
+    }
+    return htmlR;
+  }
+
+  if (s.phase === "secret"){
+    var html2 = "";
+    if (iAmChild && !me.secretSent){
+      html2 += '<p class="role-guide child">あなたは子です。ポケモンを決めて、質問に正確に答えてください</p>' +
+        '<h2 class="phase-title">あなたのポケモン</h2>' +
+        '<div class="form-row"><div class="grow">' + pokemonInputHtml("secret-input", "例：ピカチュウ") + '</div>' +
+        '<button class="btn btn-red" data-action="commit-secret">決定</button></div>' +
+        '<div class="secret-preview" id="secret-preview"' +
+        (secretPreviewHtml(ui.drafts["secret-input"] || "") ? "" : " hidden") + '>' +
+        secretPreviewHtml(ui.drafts["secret-input"] || "") + '</div>' +
+        (ui.error ? '<p class="error-text">' + esc(ui.error) + '</p>' : '') +
+        '<p class="small" style="margin-top:14px;">正式名称のみ。ひらがなで打つと候補が出ます</p>';
+    } else if (iAmChild){
+      html2 += myPokemonCardHtml() + waitingHtml("全員の入力待ち");
+    } else {
+      html2 += (iAmParent ? '<p class="role-guide">あなたは親です。質問でポケモンを推理してください</p>' : '') + waitingHtml(iAmParent ? "子がポケモンを決めています" : "入力中");
+    }
+    return html2 + hostToolsHtml(s);
+  }
+
+  if (s.phase === "question"){
+    var qnum = Math.min(s.questions.length + 1, totalQuestions(s));
+    var html3 = (iAmParent ? '<p class="role-guide">あなたは親です。質問でポケモンを推理してください</p>' : (iAmChild ? '<p class="role-guide child">あなたは子です。質問に正確に答えてください</p>' : '')) + '<div class="q-head"><h2 class="phase-title">Q' + qnum + ' / ' + totalQuestions(s) + '</h2></div>' +
+      progressHtml(s);
+    if (iAmChild && me.mySecret) html3 += myPokemonCardHtml();
+    if (s.currentQ){
+      html3 += '<div class="question-banner"><div class="qnum">Q' + qnum + '</div>' +
+        '<div class="qtext">' + esc(s.currentQ.text) + '</div></div>';
+      if (iAmChild && !isResolved(s, me.id)){
+        var answered = s.currentQ.answeredBy.indexOf(me.id) >= 0;
+        html3 += '<div class="answers">' + ANSWERS.map(function(a){
+          var chosen = answered && me.myAnswer === a.key && me.myAnswerQ === qnum;
+          return '<button class="ans-btn ' + a.cls + (chosen ? " chosen" : "") +
+            '" data-action="answer" data-key="' + a.key + '"' + (answered ? " disabled" : "") + '>' +
+            esc(a.label) + '</button>';
+        }).join("") + '</div>';
+      } else if (!iAmParent){
+        html3 += decidedLinesHtml(s);
+      }
+    } else if (undecidedIds(s).length && s.questions.length < totalQuestions(s)){
+      if (iAmParent){
+        html3 += '<div class="form-row"><div class="grow">' +
+          '<input type="text" id="question-input" maxlength="120" placeholder="例：進化しますか？" autocomplete="off"></div>' +
+          '<button class="btn btn-red" data-action="ask">質問</button></div>' +
+          '<button class="btn-quiet" data-action="toggle-hints">ヒント</button>';
+        if (ui.showHints){
+          html3 += '<div class="hint-list">' + HINTS.map(function(h){
+            return '<button data-action="hint" data-text="' + esc(h) + '">' + esc(h) + '</button>';
+          }).join("") + '</div>';
+        }
+        html3 += decidedLinesHtml(s);
+      } else {
+        html3 += waitingHtml(parentName + "さんの質問待ち");
+        if (!iAmChild || isResolved(s, me.id)) html3 += decidedLinesHtml(s);
+      }
+    } else {
+      html3 += waitingHtml("判定中");
+      if (!iAmParent) html3 += decidedLinesHtml(s);
+    }
+    return html3 + hostToolsHtml(s);
+  }
+
+  if (s.phase === "halfway"){
+    var setH = settingsOf(s);
+    var htmlH = '<h2 class="phase-title">折り返し回答</h2>' + progressHtml(s);
+    if (iAmChild && me.mySecret) htmlH += myPokemonCardHtml();
+    htmlH += decidedLinesHtml(s);
+    var restH = halfwayTargetIds(s);
+    var riskText = setH.halfwayRisk === "retryFinal"
+      ? "間違えても回答権は失わず、最終回答で再挑戦可（その子に+1pt）"
+      : "間違えたら回答権をはく奪され、その子は確定で外れ（その子に+1pt）";
+    if (iAmParent && ui.confirmGuess && !isDecided(s, ui.confirmGuess.childId)){
+      htmlH += '<div class="confirm-box" style="margin-top:18px;">' +
+        '<p class="big">' + esc(playerName(s, ui.confirmGuess.childId)) + 'さんは ' + esc(ui.confirmGuess.guess) + '？</p>' +
+        '<p class="small">正解なら+' + setH.halfwayPoints + 'pt。' + riskText + '</p>' +
+        '<div class="confirm-btns"><button class="btn btn-red" data-action="confirm-guess">回答する</button>' +
+        '<button class="btn btn-ghost" data-action="cancel-guess">やめる</button></div></div>';
+    } else if (iAmParent && ui.confirmContinue){
+      htmlH += '<div class="confirm-box" style="margin-top:18px;">' +
+        '<p class="big">入力中の回答があります</p>' +
+        '<p class="small">送信せずに質問を続けますか？</p>' +
+        '<div class="confirm-btns"><button class="btn btn-red" data-action="confirm-continue">質問を続ける</button>' +
+        '<button class="btn btn-ghost" data-action="cancel-continue">戻る</button></div></div>';
+    } else if (iAmParent && restH.length){
+      htmlH += '<div class="stage-banner"><span class="star">★</span>' +
+        '<span>今当てれば +' + setH.halfwayPoints + 'pt。' + riskText + '</span></div>' +
+        '<div class="guess-rows">' + restH.map(function(cid){
+          return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid) +
+            '<span>' + esc(playerName(s, cid)) + '</span></div>' +
+            '<div class="grow">' + pokemonInputHtml("guess-" + cid, "ポケモン名（空欄でもOK）") + '</div>' +
+            '<button class="btn btn-yellow" data-action="guess" data-id="' + esc(cid) + '">回答</button></div>';
+        }).join("") + '</div>' +
+        (ui.error ? '<p class="error-text">' + esc(ui.error) + '</p>' : '') +
+        '<button class="btn btn-blue btn-block" style="margin-top:22px;" data-action="continue-questions">残りは質問を続ける</button>';
+    } else {
+      htmlH += waitingHtml(restH.length ? parentName + "さんの折り返し回答待ち" : "判定中");
+    }
+    return htmlH + hostToolsHtml(s);
+  }
+
+  if (s.phase === "final"){
+    var html4 = '<h2 class="phase-title">最終回答</h2>' + progressHtml(s);
+    if (iAmChild && me.mySecret) html4 += myPokemonCardHtml();
+    html4 += decidedLinesHtml(s);
+    var rest = undecidedIds(s);
+    if (iAmParent && rest.length && ui.confirmFinal){
+      html4 += '<div class="confirm-box" style="margin-top:18px;">' +
+        rest.map(function(cid){
+          return '<p class="big">' + esc(playerName(s, cid)) + 'さんは ' + esc(ui.confirmFinal[cid]) + '？</p>';
+        }).join("") +
+        '<p class="small">正解なら+1pt。回答は1回だけ</p>' +
+        '<div class="confirm-btns"><button class="btn btn-red" data-action="confirm-final">回答する</button>' +
+        '<button class="btn btn-ghost" data-action="cancel-final">やめる</button></div></div>';
+    } else if (iAmParent && rest.length){
+      html4 += '<div class="guess-rows">' + rest.map(function(cid){
+        return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid) +
+          '<span>' + esc(playerName(s, cid)) + '</span></div>' +
+          '<div class="grow">' + pokemonInputHtml("final-" + cid, "ポケモン名") + '</div></div>';
+      }).join("") + '</div>' +
+      (ui.error ? '<p class="error-text">' + esc(ui.error) + '</p>' : '') +
+      '<button class="btn btn-red btn-block" style="margin-top:20px;" data-action="submit-final">回答する</button>';
+    } else {
+      html4 += waitingHtml(rest.length ? parentName + "さんの回答待ち" : "判定中");
+    }
+    return html4 + hostToolsHtml(s);
+  }
+
+  if (s.phase === "reveal"){
+    var html5 = '<h2 class="phase-title">答え合わせ</h2>' + decidedLinesHtml(s);
+    if (iAmChild && me.mySecret) html5 += myPokemonCardHtml();
+    html5 += waitingHtml("公開中");
+    return html5 + hostToolsHtml(s);
+  }
+
+  if (s.phase === "result" && s.results){
+    var correctCount = s.results.filter(function(r){ return r.correct; }).length;
+    var html6 = '<div class="result-wrap">' +
+      (correctCount > 0 ? confettiHtml(36) : '') +
+      '<h2 class="result-title">結果発表</h2>' +
+      '<p class="result-sub">親 ' + esc(parentName) + 'さん：' + s.results.length + '人中 ' + correctCount + '人 正解</p>' +
+      '<div class="result-lines">' + s.results.map(function(r){
+        var spriteName = r.answer || r.guess;
+        var note = "";
+        if (r.disconnected) note = '<span class="result-note">切断のため正解扱い</span>';
+        else if (r.corrected) note = '<span class="result-note">判定を修正しました</span>';
+        else if (!r.verified) note = '<span class="result-note">最初の入力と不一致</span>';
+        var pts = (r.parentPoints > 0
+            ? '<span class="pts-badge">親 +' + r.parentPoints + 'pt</span>' : '') +
+          (r.childPoints > 0
+            ? '<span class="pts-badge child">' + esc(playerName(s, r.childId)) + ' +' + r.childPoints + 'pt</span>' : '');
+        return '<div class="result-line">' + spriteImgHtml(spriteName, "sprite-thumb") +
+          avatarHtml(s, r.childId) +
+          '<span class="rname">' + esc(playerName(s, r.childId)) + '</span>' + markHtml(r.correct) +
+          '<span class="answer-name">' + esc(r.answer || r.guess) + '</span>' +
+          (r.correct ? '' : '<span class="guess-name">（親：' + esc(r.guess) + '）</span>') +
+          (r.prevGuess ? '<span class="guess-name">（折り返し：' + esc(r.prevGuess) + ' ×）</span>' : '') +
+          pts + note + '</div>';
+      }).join("") + '</div>';
+    html6 += rankingHtml(s, "累計順位") + '</div>';
+    if (me.isHost){
+      var connectedCount = s.players.filter(function(p){ return p.connected; }).length;
+      var finalRound = !!s.totalRounds && s.round >= s.totalRounds;
+      html6 += '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;">' +
+        '<button class="btn btn-red" data-action="next-round" ' +
+        (!finalRound && connectedCount < MIN_PLAYERS ? "disabled" : "") + '>' +
+        (finalRound ? "最終結果へ"
+          : (settingsOf(s).parentMode === "random" ? "次のラウンド（親を抽選）" : "次のラウンド（親交代）")) +
+        '</button>' +
+        '<button class="btn btn-ghost" data-action="back-lobby">ロビーへ</button></div>';
+    } else {
+      html6 += waitingHtml("次のラウンド待ち");
+    }
+    return html6;
+  }
+
+  if (s.phase === "finalResult"){
+    var maxScore = Math.max.apply(null, s.players.map(function(p){ return s.scores[p.id] || 0; }));
+    var winners = s.players.filter(function(p){ return (s.scores[p.id] || 0) === maxScore; });
+    var htmlF = '<div class="result-wrap">' + confettiHtml(48) +
+      '<h2 class="result-title">最終結果</h2>' +
+      '<p class="winner-label">' + (winners.length > 1 ? "同率優勝" : "優勝") + '</p>' +
+      '<p class="winner-name">' + winners.map(function(p){ return esc(p.name); }).join("・") + 'さん！</p>' +
+      '<p class="result-sub">' + maxScore + '点</p>' +
+      rankingHtml(s, "最終順位") + '</div>';
+    if (me.isHost){
+      var connectedF = s.players.filter(function(p){ return p.connected; }).length;
+      htmlF += '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;">' +
+        '<button class="btn btn-red" data-action="rematch" ' + (connectedF >= MIN_PLAYERS ? "" : "disabled") + '>もう一度遊ぶ</button>' +
+        '<button class="btn btn-ghost" data-action="back-lobby">ロビーに戻る</button></div>';
+    } else {
+      htmlF += waitingHtml("ホストの選択待ち");
+    }
+    return htmlF;
+  }
+
+  return waitingHtml("読み込み中");
+}
+
+function renderHistory(s){
+  var panel = $("history-panel");
+  if (s.phase !== "question" && s.phase !== "halfway" && s.phase !== "final"){
+    panel.hidden = true; return;
+  }
+  var rows = s.questions.slice();
+  if (s.currentQ) rows.push({ text:s.currentQ.text, answers:{}, pending:true, answeredBy:s.currentQ.answeredBy });
+  if (!rows.length){ panel.hidden = true; return; }
+  panel.hidden = false;
+  var head = '<tr><th>質問</th>' + s.childIds.map(function(cid){
+    var suffix = "";
+    if (isDecided(s, cid)){
+      var c = s.decided[cid].correct;
+      suffix = c === true ? " ○" : (c === false ? " ×" : " …");
+    }
+    return '<th>' + esc(playerName(s, cid)) + suffix + '</th>';
+  }).join("") + '</tr>';
+  var body = rows.map(function(q, i){
+    return '<tr><td class="qcell"><span class="qnum">Q' + (i + 1) + '</span>' + esc(q.text) + '</td>' +
+      s.childIds.map(function(cid){
+        var cell;
+        if (q.answers[cid]) cell = chipHtml(q.answers[cid]);
+        else if (q.pending && !isResolved(s, cid)){
+          cell = q.answeredBy.indexOf(cid) >= 0
+            ? '<span class="cell-dot done">●</span>' : '<span class="cell-dot">○</span>';
+        } else cell = '<span class="cell-dot">—</span>';
+        return '<td class="acell" data-name="' + esc(playerName(s, cid)) + '">' + cell + '</td>';
+      }).join("") + '</tr>';
+  }).join("");
+  $("history-body").innerHTML = '<table class="history"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
+}
+
+function render(){
+  var s = me.state;
+  if (!s) return;
+  // 入力中の値を・フォーカスを保持する
+  var saved = {}, activeId = null, selStart = null;
+  document.querySelectorAll("#phase-panel input[type='text']").forEach(function(el){
+    if (el.id) saved[el.id] = el.value;
+  });
+  if (document.activeElement && document.activeElement.id &&
+      document.querySelector("#phase-panel #" + CSS.escape(document.activeElement.id))){
+    activeId = document.activeElement.id;
+    try { selStart = document.activeElement.selectionStart; } catch(e){}
+  }
+  $("round-pill").textContent = roundLabel(s);
+  renderMembers(s);
+  $("phase-panel").innerHTML = phaseHtml(s);
+  Object.keys(saved).forEach(function(id){
+    var el = $(id);
+    if (el) el.value = saved[id];
+  });
+  if (activeId && $(activeId)){
+    var el2 = $(activeId);
+    el2.focus();
+    if (selStart !== null) { try { el2.setSelectionRange(selStart, selStart); } catch(e){} }
+    if (ui.suggestFor === activeId) updateSuggest(el2);
+  }
+  renderHistory(s);
+  maybeAutoReveal(s);
+}
+function maybeAutoReveal(s){
+  if (s.phase !== "reveal") return;
+  if (s.childIds.indexOf(me.id) < 0) return;
+  if (me.revealSent || s.revealDone.indexOf(me.id) >= 0) return;
+  if (!me.mySecret) return;
+  me.revealSent = true;
+  sendAction({ type:"reveal", name:me.mySecret, salt:me.mySalt });
+}
+
+/* ============================================================
+   操作（確定はボタンのクリック／タップのみ。Enterでは確定しない）
+   ============================================================ */
+function readName(){
+  var name = $("my-name").value.trim().slice(0, 12);
+  if (!name){ showHomeError("名前を入力してください。"); $("my-name").focus(); return null; }
+  me.name = name;
+  return name;
+}
+$("btn-create").addEventListener("click", function(){ if (readName()) createRoom(0); });
+$("btn-join").addEventListener("click", function(){
+  if (!readName()) return;
+  var code = $("join-code").value.trim().toUpperCase();
+  if (code.length !== 6){ showHomeError("部屋コードは6文字です。"); return; }
+  joinRoom(code);
+});
+$("btn-copy-code").addEventListener("click", function(){
+  function done(){
+    $("btn-copy-code").textContent = "コピー済み";
+    setTimeout(function(){ $("btn-copy-code").textContent = "コピー"; }, 1800);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(me.roomCode).then(done).catch(function(){});
+  }
+});
+$("btn-leave").addEventListener("click", function(){
+  if (!window.confirm("退出しますか？\nゲーム中の場合は、途中退出として扱われます。")) return;
+  try { if (me.peer) me.peer.destroy(); } catch(e){}
+  location.reload();
+});
+
+/* 候補サジェスト（黒文字・名前だけ・選択はクリック／タップのみ） */
+function updateSuggest(input){
+  var wrap = input.closest(".suggest-wrap");
+  if (!wrap) return;
+  var list = wrap.querySelector(".suggest-list");
+  var value = input.value.trim();
+  var matches = value ? searchPokemon(value) : [];
+  if (!matches.length || (matches.length === 1 && matches[0] === value)){
+    list.hidden = true; list.innerHTML = "";
+    if (ui.suggestFor === input.id) ui.suggestFor = null;
+    return;
+  }
+  ui.suggestFor = input.id;
+  list.innerHTML = matches.map(function(name){
+    return '<button type="button" data-suggest="' + esc(name) + '" data-target="' + esc(input.id) + '">' +
+      esc(name) + '</button>';
+  }).join("");
+  list.hidden = false;
+}
+function hideSuggests(){
+  document.querySelectorAll(".suggest-list").forEach(function(el){ el.hidden = true; });
+  ui.suggestFor = null;
+}
+function updateSecretPreview(){
+  var input = $("secret-input"), box = $("secret-preview");
+  if (!input || !box) return;
+  var html = secretPreviewHtml(input.value);
+  box.innerHTML = html;
+  box.hidden = !html;
+}
+$("phase-panel").addEventListener("input", function(e){
+  if (e.target.hasAttribute && e.target.hasAttribute("data-pokemon-input")){
+    ui.error = "";
+    if (e.target.id) ui.drafts[e.target.id] = e.target.value;
+    updateSuggest(e.target);
+    if (e.target.id === "secret-input") updateSecretPreview();
+  }
+});
+document.addEventListener("click", function(e){
+  if (!e.target.closest(".suggest-wrap")) hideSuggests();
+});
+$("phase-panel").addEventListener("keydown", function(e){
+  if (e.key === "Escape") hideSuggests();
+  /* Enterでは確定・送信しない（誤操作防止） */
+});
+
+$("phase-panel").addEventListener("click", function(e){
+  var suggestBtn = e.target.closest("[data-suggest]");
+  if (suggestBtn){
+    var input = $(suggestBtn.getAttribute("data-target"));
+    if (input){
+      input.value = suggestBtn.getAttribute("data-suggest");
+      ui.drafts[input.id] = input.value;
+      ui.error = "";
+      hideSuggests();
+      if (input.id === "secret-input") updateSecretPreview();
+      input.focus();
+    }
+    return;
+  }
+  var btn = e.target.closest("[data-action]");
+  if (!btn || btn.disabled) return;
+  var action = btn.getAttribute("data-action");
+  var s = me.state;
+
+  if (action === "set-setting"){
+    var setKey = btn.getAttribute("data-key");
+    var rawValue = btn.getAttribute("data-value");
+    var setValue = rawValue;
+    if (setKey === "halfwayPoints") setValue = Number(rawValue);
+    else if (setKey === "avoidRepeatParent" || setKey === "halfwayEnabled"){
+      setValue = rawValue === "true";
+    }
+    sendAction({ type:"setSetting", key:setKey, value:setValue });
+  } else if (action === "start"){
+    sendAction({ type:"start" });
+  } else if (action === "begin-secret"){
+    sendAction({ type:"beginSecret" });
+  } else if (action === "commit-secret"){
+    var secretInput = $("secret-input");
+    var canon = canonicalPokemon(secretInput.value);
+    if (!canon){
+      ui.error = "正式名称を選んでください";
+      render();
+      var el = $("secret-input");
+      if (el){ el.focus(); updateSuggest(el); }
+      return;
+    }
+    btn.disabled = true;
+    me.mySecret = canon;
+    me.mySalt = randomSalt();
+    makeCommitment(canon, me.mySalt).then(function(commitment){
+      me.secretSent = true;
+      ui.error = ""; delete ui.drafts["secret-input"];
+      sendAction({ type:"commit", commitment:commitment }); // 名前・saltは送らない
+      render();
+    });
+  } else if (action === "toggle-hints"){
+    ui.showHints = !ui.showHints;
+    render();
+  } else if (action === "hint"){
+    ui.showHints = false;
+    render();
+    var qi = $("question-input");
+    if (qi){ qi.value = btn.getAttribute("data-text"); qi.focus(); }
+  } else if (action === "ask"){
+    var q = $("question-input");
+    var text = q.value.trim();
+    if (!text){ q.focus(); return; }
+    q.value = "";
+    ui.showHints = false;
+    sendAction({ type:"question", text:text });
+  } else if (action === "answer"){
+    me.myAnswer = btn.getAttribute("data-key");
+    me.myAnswerQ = s ? s.questions.length + 1 : -1;
+    sendAction({ type:"answer", answer:me.myAnswer });
+    render();
+  } else if (action === "guess"){
+    var cid = btn.getAttribute("data-id");
+    var guessInput = $("guess-" + cid);
+    var guess = canonicalPokemon(guessInput ? guessInput.value : "");
+    if (!guess){
+      ui.error = "正式名称を選んでください";
+      render();
+      var gel = $("guess-" + cid);
+      if (gel){ gel.focus(); updateSuggest(gel); }
+      return;
+    }
+    ui.error = "";
+    ui.confirmGuess = { childId:cid, guess:guess };
+    hideSuggests();
+    render();
+  } else if (action === "confirm-guess"){
+    var cg = ui.confirmGuess;
+    ui.confirmGuess = null;
+    if (cg){ delete ui.drafts["guess-" + cg.childId]; sendAction({ type:"guess", childId:cg.childId, guess:cg.guess }); }
+    render();
+  } else if (action === "cancel-guess"){
+    ui.confirmGuess = null;
+    render();
+  } else if (action === "continue-questions"){
+    var hasDraft = halfwayTargetIds(s).some(function(cid2){
+      var el2 = $("guess-" + cid2);
+      return el2 && el2.value.trim() !== "";
+    });
+    if (hasDraft){
+      ui.confirmContinue = true;
+      hideSuggests();
+      render();
+    } else {
+      sendAction({ type:"continueQuestions" });
+    }
+  } else if (action === "confirm-continue"){
+    ui.confirmContinue = false;
+    ui.drafts = {};
+    sendAction({ type:"continueQuestions" });
+    render();
+  } else if (action === "cancel-continue"){
+    ui.confirmContinue = false;
+    render();
+  } else if (action === "submit-final"){
+    var guesses = {}, badId = null;
+    undecidedIds(s).forEach(function(cid3){
+      var el3 = $("final-" + cid3);
+      var g = canonicalPokemon(el3 ? el3.value : "");
+      guesses[cid3] = g;
+      if (!g && !badId) badId = cid3;
+    });
+    if (badId){
+      ui.error = "正式名称を選んでください";
+      render();
+      var bel = $("final-" + badId);
+      if (bel){ bel.focus(); updateSuggest(bel); }
+      return;
+    }
+    ui.error = "";
+    ui.confirmFinal = guesses;
+    hideSuggests();
+    render();
+  } else if (action === "confirm-final"){
+    var cf = ui.confirmFinal;
+    ui.confirmFinal = null;
+    if (cf){ ui.drafts = {}; sendAction({ type:"finalGuesses", guesses:cf }); }
+    render();
+  } else if (action === "cancel-final"){
+    ui.confirmFinal = null;
+    render();
+  } else if (action === "reveal"){
+    me.revealSent = true;
+    sendAction({ type:"reveal", name:me.mySecret, salt:me.mySalt });
+    render();
+  } else if (action === "next-round"){
+    resetMyRoundSecrets();
+    sendAction({ type:"nextRound" });
+  } else if (action === "rematch"){
+    resetMyRoundSecrets();
+    sendAction({ type:"rematch" });
+  } else if (action === "back-lobby"){
+    resetMyRoundSecrets();
+    sendAction({ type:"backToLobby" });
+  }
+});
+</script>
+</body>
+</html>
