@@ -258,7 +258,7 @@
   table.reveal td .with{display:block;margin-top:3px;height:15px;line-height:15px;font-size:11px;font-weight:900;color:rgba(16,27,60,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   table.reveal thead th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   table.reveal td.flip.matched{background:#fff;
-    animation:cellFlip .45s both, matchIn .5s both, matchFinal .7s forwards;
+    animation:cellFlip .45s both, matchIn .3s both, matchFinal .7s forwards;
     animation-delay:var(--flip-delay), var(--cell-match-delay), var(--match-delay)}
   table.reveal td.matched .with{animation:fadeUp .5s both;animation-delay:calc(var(--match-delay) + 180ms)}
   @keyframes matchIn{0%{background:#fff}100%{background:var(--match-bg-early)}}
@@ -524,7 +524,6 @@ var GENRES = [
     { name:"都道府県", words:["東京都","大阪府","京都府","北海道","沖縄県","神奈川県","愛知県","福岡県","千葉県","埼玉県","兵庫県","静岡県","広島県","宮城県","長野県","新潟県","岐阜県","群馬県","栃木県","茨城県","岡山県","熊本県","鹿児島県","山口県","愛媛県","長崎県","滋賀県","奈良県","青森県","岩手県","大分県","石川県","山形県","宮崎県","富山県","秋田県","香川県","和歌山県","佐賀県","山梨県","福井県","徳島県","高知県","島根県","鳥取県","三重県","福島県"] },
     { name:"山", words:["富士山","高尾山","筑波山","浅間山","白山","立山","槍ヶ岳","穂高岳","御嶽山","阿蘇山","桜島","雲仙岳","霧島山","大山"] },
     { name:"日本の島", words:["北海道","本州","四国","九州","沖縄本島","佐渡島","淡路島","小豆島","屋久島","種子島","奄美大島","石垣島","宮古島","西表島","利尻島","対馬"] },
-    { name:"橋", words:["明石海峡大橋","レインボーブリッジ","瀬戸大橋","角島大橋","東京ゲートブリッジ","横浜ベイブリッジ","関門橋","大鳴門橋","錦帯橋","眼鏡橋","渡月橋","日本橋","勝鬨橋","二重橋"] }
   ]},
   { id:"history", name:"歴史・世界", topics:[
     { name:"日本の歴史上の人物", words:["織田信長","豊臣秀吉","徳川家康","坂本龍馬","西郷隆盛","聖徳太子","源頼朝","足利尊氏","武田信玄","上杉謙信","伊達政宗","真田幸村","宮本武蔵","紫式部","清少納言","福沢諭吉","夏目漱石","野口英世","渋沢栄一","卑弥呼"] },
@@ -556,7 +555,7 @@ try {
     localStorage.setItem("dasen-player-id", me.id);
   }
 } catch(e){ me.id = "p-" + Math.random().toString(36).slice(2,12); }
-var ui = { myVote:null, myOrder:null, poolWords:[], orderKey:"", submitted:false, lastPhaseKey:"", rouletteDoneKey:"", roulettePlayingKey:"" };
+var ui = { myVote:null, myOrder:null, poolWords:[], orderKey:"", submitted:false, lastPhaseKey:"", rouletteDoneKey:"", roulettePlayingKey:"", revealCardKey:"" };
 var host = { conns:{}, connPid:{}, votes:{}, submissions:{}, usedTopics:{}, repQueue:[], timer:null,
              wordRank:{}, cpuTimers:{} };
 var G = null; // 公開状態（全員に配信。投票先と提出前の打線は含まない）
@@ -622,12 +621,18 @@ function clearRevealTimers(){
 }
 var REVEAL_ROW_MS = 800, REVEAL_COL_MS = 70;
 function revealTotalMs(){ return 9 * REVEAL_ROW_MS; }
-function scheduleRevealSounds(playerCount){
+function revealElapsedMs(state){
+  if (!state || !state.reveal || !state.reveal.startedAt) return 0;
+  var e = Date.now() - state.reveal.startedAt;
+  return Math.max(0, Math.min(e, revealTotalMs() + 3000));
+}
+function scheduleRevealSounds(playerCount, elapsed){
   clearRevealTimers();
+  elapsed = elapsed || 0;
   for (var r=0; r<9; r++){
     for (var col=0; col<playerCount; col++){
       (function(row, delay){
-        revealTimers.push(setTimeout(function(){ soundFlip(row); }, delay));
+        if (delay >= elapsed) revealTimers.push(setTimeout(function(){ soundFlip(row); }, delay - elapsed));
       })(r, r * REVEAL_ROW_MS + col * REVEAL_COL_MS);
     }
   }
@@ -903,7 +908,7 @@ function hostReveal(){
   if (G.mode !== "allmatch"){
     ids.forEach(function(id){ G.scores[id] = (G.scores[id]||0) + roundScores[id]; });
   }
-  G.reveal = { orders:orders, roundScores:roundScores, perfectIds:perfectIds, matchRows:matchRows, clear:clear };
+  G.reveal = { orders:orders, roundScores:roundScores, perfectIds:perfectIds, matchRows:matchRows, clear:clear, startedAt:Date.now() };
   G.phase = "reveal";
   broadcast();
 }
@@ -1252,10 +1257,10 @@ function render(){
     clearRevealTimers();
     if (state.phase==="voteResult") soundReveal();
     if (state.phase==="reveal"){
-      scheduleRevealSounds(state.players.length);
+      scheduleRevealSounds(state.players.length, revealElapsedMs(state));
       if (state.reveal && (state.reveal.perfectIds.length || state.reveal.clear)){
-        var perfectDelay = revealTotalMs()+500;
-        revealTimers.push(setTimeout(soundPerfect, perfectDelay));
+        var perfectDelay = revealTotalMs()+500-revealElapsedMs(state);
+        if (perfectDelay > 0) revealTimers.push(setTimeout(soundPerfect, perfectDelay));
       }
     }
   }
@@ -1268,11 +1273,23 @@ function render(){
   } else {
     ui.voteCardKey = "";
   }
+  if (state.phase!=="reveal") ui.revealCardKey = "";
   if (state.phase==="lobby") card.innerHTML = lobbyHtml(state);
   else if (state.phase==="vote") card.innerHTML = voteHtml(state);
   else if (state.phase==="voteResult") card.innerHTML = voteResultPhaseHtml(state);
   else if (state.phase==="arrange" || state.phase==="guess") card.innerHTML = arrangeHtml(state);
-  else if (state.phase==="reveal") card.innerHTML = revealHtml(state);
+  else if (state.phase==="reveal"){
+    /* 誰かが退出・切断しても発表アニメーションを最初からやり直さない。
+       表の中身が変わらない限り再描画せず、変わった場合も経過時間分だけ
+       アニメーションを進めた状態で描く（revealHtml内の遅延調整） */
+    var revealKey = [state.mode, state.round, state.topicName, state.repId || "",
+      state.players.map(function(p){ return p.id + ":" + p.name; }).join(","),
+      (state.positions || []).join(",")].join("|");
+    if (ui.revealCardKey !== revealKey || !card.querySelector("table.reveal")){
+      ui.revealCardKey = revealKey;
+      card.innerHTML = revealHtml(state);
+    }
+  }
   else if (state.phase==="final") card.innerHTML = finalHtml(state);
   bindPhaseEvents(state);
   if (state.phase==="voteResult" && state.roulette) startRoulette(state);
@@ -1370,7 +1387,7 @@ function playerStatus(state, p){
 function sidePanelHtml(state){
   var isResult = state.phase==="reveal" || state.phase==="final";
   /* 発表中は結果（順位・獲得点・ベスト記録）を先バレさせない */
-  var resultDelay = state.phase==="reveal" ? revealTotalMs()+500 : 0;
+  var resultDelay = state.phase==="reveal" ? revealTotalMs()+500-revealElapsedMs(state) : 0;
   var later = state.phase==="reveal" ? ' match-later" style="animation-delay:'+resultDelay+'ms' : '';
   var players = state.players.slice();
   if (state.phase==="final" && state.mode!=="allmatch"){
@@ -1567,8 +1584,9 @@ function revealHtml(state){
     ids = [state.repId].concat(ids.filter(function(id){ return id!==state.repId; }));
   }
   var html = topicChipHtml(state);
+  var elapsed = revealElapsedMs(state);
   var flipTotal0 = revealTotalMs();
-  var bannerDelay = flipTotal0 + 500;
+  var bannerDelay = flipTotal0 + 500 - elapsed;
   var bannerLater = ' match-later" style="animation-delay:'+bannerDelay+'ms';
   if (state.mode==="allmatch"){
     if (reveal.clear){
@@ -1593,7 +1611,7 @@ function revealHtml(state){
     return MATCH_COLORS[Math.min(groupSize-2, MATCH_COLORS.length-1)];
   }
   var flipTotal = revealTotalMs();
-  var matchDelay = flipTotal + 500;
+  var matchDelay = flipTotal + 500 - elapsed;
   html += '<div id="reveal-zone"><div class="table-wrap"><table class="reveal"><thead><tr><th>打順</th>';
   ids.forEach(function(id){
     var label = playerName(state,id) + (id===me.id ? "（自）" : "");
@@ -1621,7 +1639,7 @@ function revealHtml(state){
         /* グループの2人目がめくれた時点で一致が確定する */
         var memberCols = groups[w].map(function(id){ return ids.indexOf(id); })
           .sort(function(a,b){ return a-b; });
-        var confirmDelay = r * REVEAL_ROW_MS + memberCols[1] * REVEAL_COL_MS + 450;
+        var confirmDelay = r * REVEAL_ROW_MS + memberCols[1] * REVEAL_COL_MS + 180;
         groupStyle[w] = { color:matchColor(groups[w].length), confirmDelay:confirmDelay };
       }
     });
@@ -1642,14 +1660,14 @@ function revealHtml(state){
           units += withText.charCodeAt(ci) < 128 ? 0.55 : 1;
         var fitUnits = ids.length>=6 ? 10.5 : ids.length===5 ? 12.5 : 15;
         var withSize = Math.max(7, Math.min(11, 11 * fitUnits / units));
-        var cellMatchDelay = Math.max(delay + 450, gs.confirmDelay);
+        var cellMatchDelay = Math.max(delay + 180, gs.confirmDelay);
         html += '<td class="flip matched" style="--match-bg:'+gs.color
           + ';--match-bg-early:#c7e8ff'
-          + ';--flip-delay:'+delay+'ms;--cell-match-delay:'+cellMatchDelay+'ms;--match-delay:'+matchDelay+'ms">'
+          + ';--flip-delay:'+(delay-elapsed)+'ms;--cell-match-delay:'+(cellMatchDelay-elapsed)+'ms;--match-delay:'+matchDelay+'ms">'
           + cellWordHtml(word, ids.length)
           + '<span class="with" style="font-size:'+withSize+'px">'+withText+'</span></td>';
       } else {
-        html += '<td class="flip miss" style="--flip-delay:'+delay+'ms;--match-delay:'+matchDelay+'ms">'+cellWordHtml(word, ids.length)
+        html += '<td class="flip miss" style="--flip-delay:'+(delay-elapsed)+'ms;--match-delay:'+matchDelay+'ms">'+cellWordHtml(word, ids.length)
           + '<span class="with"></span></td>';
       }
     });
@@ -1661,7 +1679,7 @@ function revealHtml(state){
 function revealSideHtml(state){
   var reveal = state.reveal;
   var ids = state.players.map(function(p){ return p.id; });
-  var matchDelay = revealTotalMs() + 500;
+  var matchDelay = revealTotalMs() + 500 - revealElapsedMs(state);
   var html = "";
   if (reveal.orders[me.id]){
     var myChips = [];
