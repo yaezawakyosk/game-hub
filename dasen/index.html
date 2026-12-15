@@ -1045,6 +1045,22 @@ function setupHostPeer(peer){
     });
   });
 }
+/* シグナリングサーバーとの接続が切れると、部屋コードが見つからなくなる。
+   切れたら自動で再接続を繰り返して、部屋を登録し直す。 */
+function keepPeerConnected(peer){
+  function tryReconnect(){
+    if (peer.destroyed || !peer.disconnected) return;
+    try { peer.reconnect(); } catch(e){}
+  }
+  peer.on("disconnected", function(){
+    /* destroy() でも disconnected は発火する。即再接続すると破棄中の
+       部屋が復活してしまうので、少し待って destroyed を確認してから戻す */
+    setTimeout(tryReconnect, 600);
+  });
+  /* 別タブ・別アプリから戻った瞬間に部屋を登録し直す */
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) tryReconnect(); });
+  window.addEventListener("focus", tryReconnect);
+}
 function createRoom(){
   var name = $("name-input").value.trim();
   if (!name){ showHomeError("なまえを入力してください。"); return; }
@@ -1054,6 +1070,7 @@ function createRoom(){
     var code = randomCode();
     var peer = new Peer(PEER_PREFIX + code);
     me.peer = peer;
+    keepPeerConnected(peer);
     var settled = false;
     var timeout = setTimeout(function(){
       if (settled) return; settled = true;
@@ -1068,16 +1085,18 @@ function createRoom(){
       G.players = [{ id:me.id, name:me.name, connected:true }];
       G.scores[me.id] = 0;
       me.state = G;
+      createRetries = 0;
       showHomeError("");
       enterGame();
     });
     setupHostPeer(peer);
     peer.on("error", function(err){
+      var type = err && err.type;
       if (!settled){
         settled = true; clearTimeout(timeout);
-        if (err && err.type === "unavailable-id") createRoomRetry();
+        if (type === "unavailable-id" || type === "network" || type === "socket-closed" || type === "socket-error" || type === "server-error") createRoomRetry();
         else showHomeError("部屋の作成に失敗しました。もう一度お試しください。");
-      } else {
+      } else if (type !== "network" && type !== "socket-closed" && type !== "socket-error" && type !== "unavailable-id") {
         showBanner("通信エラーが発生しました。参加者がつながらない場合は部屋を作り直してください。");
       }
     });
@@ -1093,8 +1112,10 @@ function becomeHost(attempt){
   attempt = attempt || 0;
   if (!me.backup){ showBanner("ホストとの接続が切れました。部屋を作り直してください。"); return; }
   var peer = new Peer(PEER_PREFIX + me.roomCode);
+  keepPeerConnected(peer);
   var opened = false;
   peer.on("open", function(){
+    if (opened) return;
     opened = true;
     me.peer = peer;
     me.isHost = true;
@@ -1125,6 +1146,11 @@ function becomeHost(attempt){
   });
 }
 function connectToHost(onWelcome, onFail){
+  if (!me.peer || me.peer.destroyed) return null;
+  if (me.peer.disconnected){
+    setTimeout(function(){ if (!me.isHost) connectToHost(onWelcome, onFail); }, 2000);
+    return null;
+  }
   var conn = me.peer.connect(PEER_PREFIX + me.roomCode, { reliable:true });
   me.hostConn = conn;
   var welcomed = false;
@@ -1165,7 +1191,8 @@ function connectToHost(onWelcome, onFail){
   });
   return conn;
 }
-function joinRoom(){
+function joinRoom(attempt){
+  attempt = attempt || 0;
   var name = $("name-input").value.trim();
   var code = $("join-code").value.trim().toUpperCase();
   if (!name){ showHomeError("なまえを入力してください。"); return; }
@@ -1175,7 +1202,9 @@ function joinRoom(){
   ensurePeerLoaded(function(){
     var peer = new Peer();
     me.peer = peer; me.isHost = false; me.roomCode = code;
+    keepPeerConnected(peer);
     var settled = false;
+    var connectStarted = false;
     function fail(text){
       if (settled) return; settled = true;
       showHomeError(text);
@@ -1185,6 +1214,8 @@ function joinRoom(){
       if (!settled) fail("接続できませんでした。部屋コードとネットワークを確認して、もう一度お試しください。");
     }, 12000);
     peer.on("open", function(){
+      if (connectStarted) return;
+      connectStarted = true;
       connectToHost(function(){
         settled = true; clearTimeout(timeout);
         showHomeError("");
@@ -1197,7 +1228,13 @@ function joinRoom(){
     peer.on("error", function(err){
       if (!settled){
         clearTimeout(timeout);
-        if (err && err.type === "peer-unavailable")
+        if (err && (err.type === "peer-unavailable" || err.type === "network" || err.type === "socket-closed" || err.type === "socket-error") && attempt < 5){
+          /* ホストが再接続中で一時的に見つからないことがあるので、少し待って再試行する */
+          settled = true;
+          try { peer.destroy(); } catch(e){}
+          showHomeError("接続しています…（再試行中）");
+          setTimeout(function(){ joinRoom(attempt + 1); }, 2000);
+        } else if (err && err.type === "peer-unavailable")
           fail("部屋コード「"+code+"」の部屋が見つかりません。コードを確認してください。");
         else fail("接続できませんでした。もう一度お試しください。");
       }

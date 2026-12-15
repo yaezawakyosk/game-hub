@@ -1111,6 +1111,22 @@ function randomCode(){
   for(let i=0;i<6;i++) code += chars[Math.floor(Math.random()*chars.length)];
   return code;
 }
+/* シグナリングサーバーとの接続が切れると、部屋コードが見つからなくなる。
+   切れたら自動で再接続を繰り返して、部屋を登録し直す。 */
+function keepPeerConnected(peer){
+  const tryReconnect = ()=>{
+    if(peer.destroyed || !peer.disconnected) return;
+    try{ peer.reconnect(); }catch(e){}
+  };
+  peer.on("disconnected", ()=>{
+    /* destroy() でも disconnected は発火する。即再接続すると破棄中の
+       部屋が復活してしまうので、少し待って destroyed を確認してから戻す */
+    setTimeout(tryReconnect, 600);
+  });
+  /* 別タブ・別アプリから戻った瞬間に部屋を登録し直す */
+  document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) tryReconnect(); });
+  window.addEventListener("focus", tryReconnect);
+}
 let peerLibLoading = false;
 function ensurePeerLoaded(onReady, onFail){
   if(typeof Peer !== "undefined"){ onReady(); return; }
@@ -1264,11 +1280,13 @@ function createRoom(attempt){
     const code = randomCode();
     const peer = new Peer(PEER_PREFIX + code);
     online.peer = peer;
+    keepPeerConnected(peer);
     let opened = false;
     const openTimer = setTimeout(()=>{
       if(!opened){ try{peer.destroy();}catch(e){} cleanupPeer(); resetToTitle("部屋を作れませんでした。通信環境を確認して、もう一度試してください。"); }
     }, 12000);
     peer.on("open", ()=>{
+      if(opened) return; /* 再接続で open が再発火しても部屋を作り直さない */
       opened = true; clearTimeout(openTimer);
       online.role = "host"; online.hostId = online.myId; online.roomCode = code; online.phase = "lobby";
       settings = readSettings();
@@ -1277,7 +1295,9 @@ function createRoom(attempt){
     });
     setupHostPeer(peer);
     peer.on("error", err=>{
-      if(err && err.type === "unavailable-id" && attempt < 5){
+      const type = err && err.type;
+      if(opened && (type === "network" || type === "socket-closed" || type === "socket-error" || type === "unavailable-id")) return;
+      if((type === "unavailable-id" || type === "network" || type === "socket-closed" || type === "socket-error" || type === "server-error") && attempt < 5){
         clearTimeout(openTimer);
         try{peer.destroy();}catch(e){}
         online.peer = null;
@@ -1291,7 +1311,6 @@ function createRoom(attempt){
         showOnlineError("接続エラーが発生しました（" + (err && err.type ? err.type : "") + "）。");
       }
     });
-    peer.on("disconnected", ()=>{ try{ peer.reconnect(); }catch(e){} });
   }, ()=>{
     $("createBtn").disabled = false; $("joinBtn").disabled = false;
     showOnlineError("オンライン接続の読み込みに失敗しました。通信環境を確認して、もう一度試してください。");
@@ -1338,8 +1357,10 @@ function becomeHost(attempt){
   attempt = attempt || 0;
   if(!online.backup){ cleanupPeer(); resetToTitle("ホストとの接続が切れました。入り直してください。"); return; }
   const peer = new Peer(PEER_PREFIX + online.roomCode);
+  keepPeerConnected(peer);
   let opened = false;
   peer.on("open", ()=>{
+    if(opened) return;
     opened = true;
     online.peer = peer;
     online.role = "host";
@@ -1384,6 +1405,11 @@ function becomeHost(attempt){
   });
 }
 function connectToHost(name, onWelcome, onFail){
+  if(!online.peer || online.peer.destroyed || online.leaving) return null;
+  if(online.peer.disconnected){
+    setTimeout(()=>{ if(online.role !== "host" && !online.leaving) connectToHost(name, onWelcome, onFail); }, 2000);
+    return null;
+  }
   const conn = online.peer.connect(PEER_PREFIX + online.roomCode, {reliable:true});
   online.hostConn = conn;
   let welcomed = false;
@@ -1423,7 +1449,8 @@ function connectToHost(name, onWelcome, onFail){
   });
   return conn;
 }
-function joinRoom(){
+function joinRoom(attempt){
+  attempt = attempt || 0;
   const name = myName();
   if(!name){ showOnlineError("名前を入力してください。"); $("playerName").focus(); return; }
   const code = $("joinCode").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
@@ -1433,11 +1460,15 @@ function joinRoom(){
   ensurePeerLoaded(()=>{
     const peer = new Peer();
     online.peer = peer;
+    keepPeerConnected(peer);
     let welcomed = false;
+    let connectStarted = false;
     online.joinTimer = setTimeout(()=>{
       if(!welcomed){ cleanupPeer(); resetToTitle("部屋に入れませんでした。コードが正しいか、ホストが部屋を開いているか確認してください。"); }
     }, 15000);
     peer.on("open", ()=>{
+      if(connectStarted) return;
+      connectStarted = true;
       connectToHost(name, msg=>{
         welcomed = true; clearTimeout(online.joinTimer);
         online.phase = "lobby";
@@ -1448,13 +1479,19 @@ function joinRoom(){
     });
     peer.on("error", err=>{
       if(online.leaving) return;
-      if(err && err.type === "peer-unavailable"){
+      const type = err && err.type;
+      if(welcomed && (type === "network" || type === "socket-closed" || type === "socket-error" || type === "unavailable-id")) return;
+      if((type === "peer-unavailable" || type === "network" || type === "socket-closed" || type === "socket-error") && attempt < 5){
+        /* ホストが再接続中で一時的に見つからないことがあるので、少し待って再試行する */
+        cleanupPeer();
+        showOnlineError("接続しています…（再試行中）");
+        setTimeout(()=>joinRoom(attempt + 1), 2000);
+      } else if(type === "peer-unavailable"){
         cleanupPeer(); resetToTitle("その部屋コードの部屋が見つかりません。コードを確認してください。");
       } else if(!welcomed){
         cleanupPeer(); resetToTitle("接続エラーが発生しました（" + (err && err.type ? err.type : "") + "）。もう一度試してください。");
       }
     });
-    peer.on("disconnected", ()=>{ try{ peer.reconnect(); }catch(e){} });
   }, ()=>{
     $("createBtn").disabled = false; $("joinBtn").disabled = false;
     showOnlineError("オンライン接続の読み込みに失敗しました。通信環境を確認して、もう一度試してください。");
