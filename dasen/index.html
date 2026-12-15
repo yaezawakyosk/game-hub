@@ -1060,6 +1060,11 @@ function keepPeerConnected(peer){
   /* 別タブ・別アプリから戻った瞬間に部屋を登録し直す */
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) tryReconnect(); });
   window.addEventListener("focus", tryReconnect);
+  /* 切断イベントを取りこぼしても、定期チェックで登録し直す */
+  var watchdog = setInterval(function(){
+    if (peer.destroyed){ clearInterval(watchdog); return; }
+    tryReconnect();
+  }, 3000);
 }
 function createRoom(){
   var name = $("name-input").value.trim();
@@ -1228,7 +1233,7 @@ function joinRoom(attempt){
     peer.on("error", function(err){
       if (!settled){
         clearTimeout(timeout);
-        if (err && (err.type === "peer-unavailable" || err.type === "network" || err.type === "socket-closed" || err.type === "socket-error") && attempt < 5){
+        if (err && (err.type === "peer-unavailable" || err.type === "network" || err.type === "socket-closed" || err.type === "socket-error") && attempt < 15){
           /* ホストが再接続中で一時的に見つからないことがあるので、少し待って再試行する */
           settled = true;
           try { peer.destroy(); } catch(e){}

@@ -1704,6 +1704,11 @@ function keepPeerConnected(peer){
   /* 別タブ・別アプリから戻った瞬間に部屋を登録し直す */
   document.addEventListener("visibilitychange", function(){ if (!document.hidden) tryReconnect(); });
   window.addEventListener("focus", tryReconnect);
+  /* 切断イベントを取りこぼしても、定期チェックで登録し直す */
+  var watchdog = setInterval(function(){
+    if (peer.destroyed){ clearInterval(watchdog); return; }
+    tryReconnect();
+  }, 3000);
 }
 function createRoom(attempt, netRetry){
   attempt = attempt || 0;
@@ -2036,7 +2041,7 @@ function joinRoom(code, attempt){
       showBanner("通信エラーが発生しました。つながらない場合は退出して入り直してください。");
       return;
     }
-    if ((type === "peer-unavailable" || type === "network" || type === "socket-closed" || type === "socket-error") && attempt < 5){
+    if ((type === "peer-unavailable" || type === "network" || type === "socket-closed" || type === "socket-error") && attempt < 15){
       /* ホストが再接続中で一時的に見つからないことがあるので、少し待って再試行する */
       if (settled) return;
       settled = true;

@@ -1126,6 +1126,11 @@ function keepPeerConnected(peer){
   /* 別タブ・別アプリから戻った瞬間に部屋を登録し直す */
   document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) tryReconnect(); });
   window.addEventListener("focus", tryReconnect);
+  /* 切断イベントを取りこぼしても、定期チェックで登録し直す */
+  const watchdog = setInterval(()=>{
+    if(peer.destroyed){ clearInterval(watchdog); return; }
+    tryReconnect();
+  }, 3000);
 }
 let peerLibLoading = false;
 function ensurePeerLoaded(onReady, onFail){
@@ -1455,6 +1460,7 @@ function joinRoom(attempt){
   if(!name){ showOnlineError("名前を入力してください。"); $("playerName").focus(); return; }
   const code = $("joinCode").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
   if(code.length !== 6){ showOnlineError("部屋コードは6文字です。ホストに確認してください。"); $("joinCode").focus(); return; }
+  online.roomCode = code;
   showOnlineError("");
   $("createBtn").disabled = true; $("joinBtn").disabled = true;
   ensurePeerLoaded(()=>{
@@ -1481,7 +1487,7 @@ function joinRoom(attempt){
       if(online.leaving) return;
       const type = err && err.type;
       if(welcomed && (type === "network" || type === "socket-closed" || type === "socket-error" || type === "unavailable-id")) return;
-      if((type === "peer-unavailable" || type === "network" || type === "socket-closed" || type === "socket-error") && attempt < 5){
+      if((type === "peer-unavailable" || type === "network" || type === "socket-closed" || type === "socket-error") && attempt < 15){
         /* ホストが再接続中で一時的に見つからないことがあるので、少し待って再試行する */
         cleanupPeer();
         showOnlineError("接続しています…（再試行中）");
