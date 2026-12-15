@@ -127,6 +127,16 @@
   .title-text{text-shadow:0 1px 0 #2a75bb,0 2px 0 #2a75bb,0 3px 0 #2568a8,0 4px 0 #1d4e89,0 5px 0 #1d4e89,0 6px 0 #163a66,0 7px 0 #163a66,0 12px 22px rgba(0,0,0,.55)}
 
   .title-text{color:#aebadd;text-shadow:none}
+
+  .play{padding:12px 38px}
+  .play::before{display:none}
+  .chips{flex-wrap:wrap}
+  .chip{padding:5px 10px}
+  .desc{font-size:15px;white-space:nowrap}
+  @media(max-width:560px){.desc{font-size:13.5px}}
+
+  .chips{flex-wrap:nowrap;gap:5px}
+  .chip{font-size:11px;padding:4px 8px;letter-spacing:0}
 </style>
 </head>
 <body>
@@ -134,29 +144,29 @@
   <h1><span class="title-text">ゲーム置き場</span></h1>
   <div class="grid">
     <a class="card" href="poketap/">
-      <div class="chips"><span class="chip main">クイズ</span><span class="chip">オンライン対戦</span><span class="chip">2人〜</span></div>
+      <div class="chips"><span class="chip main">クイズ</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
       <div class="logo"><span class="y">Poke</span><span class="p">Tap</span><span class="b">!</span></div>
       
-      <p class="desc">ポケモン早押しクイズ。問題文が流れる途中でボールをタップして、テキスト入力で答えよう。</p>
-      <span class="play">遊ぶ</span>
+      <p class="desc">ポケモン早押しクイズ<br>誰よりも先にこたえよう！</p>
+      <span class="play">Play</span>
       
     </a>
     <a class="card" href="poketen/">
-      <div class="chips"><span class="chip main">クイズ</span><span class="chip">オンライン対戦</span><span class="chip">2〜5人</span></div>
+      <div class="chips"><span class="chip main">クイズ</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
       <div class="logo"><span class="y">POKE</span><span class="p">TEN</span></div>
       
-      <p class="desc">そのポケモン、10個の質問で当てられる？ 部屋コードを共有して友達と対戦しよう。</p>
-      <span class="play">遊ぶ</span>
+      <p class="desc">そのポケモン、誰？<br>10個の質問でポケモン推理！</p>
+      <span class="play">Play</span>
       
     </a>
-    <div class="card soon">
-      <div class="chips"><span class="chip">準備中</span></div>
-      <div class="logo">???</div>
+    <a class="card" href="dasen/">
+      <div class="chips"><span class="chip main">パーティー</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
+      <div class="logo" style="font-family:'Zen Maru Gothic','M PLUS Rounded 1c',sans-serif">打線<span class="y">組んだ</span></div>
       
-      <p class="desc">次のゲームはここに追加されます。</p>
-      <span class="play">Coming Soon</span>
+      <p class="desc">お題に沿ったワード9つで打線を組み<br>みんなと一致させられるか？</p>
+      <span class="play">Play</span>
       
-    </div>
+    </a>
   </div>
   <footer>Fan-made games. Not affiliated with Nintendo / Creatures Inc. / GAME FREAK inc.</footer>
 </main>
