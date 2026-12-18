@@ -239,6 +239,21 @@
   @media(prefers-reduced-motion:reduce){
     #buzz:not(:disabled)::after,.logo-ball,.logo-ball::before,.logo-ball::after{animation:none}
   }
+  /* 問題文を全部表示した後の締切カウントダウン：問題文と重ならない右下に固定 */
+  #graceCountdown{position:fixed;right:18px;bottom:24px;z-index:26;display:none;flex-direction:column;align-items:center;gap:1px;min-width:96px;padding:10px 14px 12px;border-radius:20px;background:rgba(11,18,34,.94);border:2px solid rgba(255,210,63,.75);box-shadow:0 14px 32px rgba(0,0,0,.5);pointer-events:none;text-align:center}
+  #graceCountdown .graceLabel{font-size:12px;font-weight:800;letter-spacing:.08em;color:#c9d4f2}
+  #graceCountdown .graceNum{font-family:"Fredoka","M PLUS Rounded 1c",sans-serif;font-size:38px;font-weight:700;line-height:1.05;color:var(--accent)}
+  #graceCountdown .graceNum small{font-size:16px;margin-left:2px}
+  #graceCountdown .graceBar{width:100%;height:6px;margin-top:6px;border-radius:999px;background:rgba(255,255,255,.16);overflow:hidden}
+  #graceCountdown .graceBar>div{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ef476f,#ff9f1c,#ffd23f)}
+  #graceCountdown.urgent{border-color:rgba(239,71,111,.9)}
+  #graceCountdown.urgent .graceNum{color:#ff8fab}
+  @media(max-width:560px){
+    #graceCountdown{right:8px;bottom:16px;min-width:72px;padding:8px 10px 10px;border-radius:16px}
+    #graceCountdown .graceLabel{font-size:10px}
+    #graceCountdown .graceNum{font-size:29px}
+    #graceCountdown .graceNum small{font-size:13px}
+  }
 
   /* ===== online lobby ===== */
   .nameRow{margin-bottom:16px}
@@ -408,6 +423,7 @@
   <button class="primary" id="next"><span>次の問題へ</span><span class="keycap">Space</span></button>
 </div>
 <div id="autoNext"></div>
+<div id="graceCountdown" aria-live="off"><span class="graceLabel">回答はあと</span><span class="graceNum"><span id="graceNum">5</span><small>秒</small></span><span class="graceBar"><div id="graceBarFill"></div></span></div>
 <div id="judge"><div class="mark"></div><div><div class="word"></div><div class="detail"></div></div></div>
 <div id="champion"><div class="trophy">🏆</div><div class="word">チャンピオン</div><div class="name"></div><div class="score"></div><button class="primary" id="championClose">結果を見る</button></div>
 
@@ -1099,7 +1115,9 @@ try{
 }catch(e){ online.myId = "p-" + Math.random().toString(36).slice(2,12); }
 let eventSeq = 0, lastJudgeEvent = null, lastSeEvent = null;
 let seenJudgeSeq = 0, seenSeSeq = 0;
+const GRACE_MS = 5000; /* 問題文を全部表示してから締め切るまでの猶予 */
 let answerEndsAt = 0, autoNextRemain = 0, statusText = "";
+let graceEndsAt = 0, graceCountTimer = null;
 let guestBuzzSent = false, guestAnswerSent = false, guestFinishedShown = false, wasAnsweringMe = false;
 let coinAward = null; /* ゲーム終了時のコイン配布（全員同額） */
 
@@ -1220,6 +1238,7 @@ function snapshot(){
     buzzLockRemainMs:Math.max(0, buzzLockUntil - Date.now()),
     answerRemainMs:state === "answering" ? Math.max(0, answerEndsAt - Date.now()) : 0,
     statusText:statusText, autoNextRemain:autoNextRemain,
+    graceRemainMs:state === "grace" ? Math.max(0, graceEndsAt - Date.now()) : 0,
     resultAnswer:(state === "done" || state === "finished") && currentItem ? currentItem.a : "",
     history:history, judgeEvent:lastJudgeEvent, seEvent:lastSeEvent, coinAward:coinAward
   };
@@ -1235,7 +1254,7 @@ function hostBackup(){
     state:state, history:history, lockedIds:Array.from(lockedIds),
     answeringId:answeringId, eventSeq:eventSeq, statusText:statusText,
     phase:online.phase, counter:online.counter, hostId:online.hostId,
-    answerEndsAt:answerEndsAt, autoNextRemain:autoNextRemain, coinAward:coinAward
+    answerEndsAt:answerEndsAt, autoNextRemain:autoNextRemain, graceEndsAt:graceEndsAt, coinAward:coinAward
   };
 }
 function broadcastState(){
@@ -1384,6 +1403,33 @@ function createRoom(attempt){
     showOnlineError("オンライン接続の読み込みに失敗しました。通信環境を確認して、もう一度試してください。");
   });
 }
+function renderGraceCountdown(){
+  const remain = graceEndsAt - Date.now();
+  const el = $("graceCountdown");
+  if(remain <= 0 || state !== "grace"){ hideGraceCountdown(); return; }
+  el.style.display = "flex";
+  el.classList.toggle("urgent", remain <= 2000);
+  $("graceNum").textContent = String(Math.ceil(remain / 1000));
+  $("graceBarFill").style.width = Math.max(0, Math.min(100, remain / GRACE_MS * 100)) + "%";
+}
+function showGraceCountdown(remainMs){
+  graceEndsAt = Date.now() + remainMs;
+  renderGraceCountdown();
+  if(!graceCountTimer) graceCountTimer = setInterval(renderGraceCountdown, 100);
+}
+function hideGraceCountdown(){
+  clearInterval(graceCountTimer); graceCountTimer = null;
+  graceEndsAt = 0;
+  const el = $("graceCountdown");
+  if(el) el.style.display = "none";
+}
+function startGrace(){
+  state = "grace";
+  setStatus("問題文を最後まで表示しました。5秒以内に回答できます。");
+  showGraceCountdown(GRACE_MS);
+  clearTimeout(graceTimer);
+  graceTimer = setTimeout(()=>endQuestion(null, "スルー"), GRACE_MS);
+}
 function resumeAnswerTimerIfNeeded(){
   if(online.role !== "host" || state !== "answering" || !answeringId) return;
   const player = players.find(p=>p.id === answeringId);
@@ -1411,7 +1457,7 @@ function resumeHostTimers(){
   } else if(state === "revealing"){
     revealTimer = setInterval(revealTick, 1000 / settings.speed);
   } else if(state === "grace"){
-    graceTimer = setTimeout(()=>endQuestion(null, "スルー"), 3000);
+    startGrace();
   } else if(state === "answering"){
     const ap = players.find(p=>p.id === answeringId);
     if(ap && ap.connected === false) wrongAnswer(ap, ap.name + " が接続切れのため不正解");
@@ -1726,6 +1772,8 @@ function applyState(s){
     badge.textContent = autoNextRemain + "秒後に" + (qNum >= gameTotal ? "結果へ" : "次の問題へ");
     badge.style.display = "block";
   } else badge.style.display = "none";
+  if(state === "grace" && s.graceRemainMs > 0) showGraceCountdown(s.graceRemainMs);
+  else hideGraceCountdown();
   $("next").style.display = "none";
   $("buzz").style.display = state === "done" ? "none" : "flex";
   if(state !== "revealing" && state !== "grace") guestBuzzSent = false;
@@ -1806,6 +1854,7 @@ function startOnlineGame(){
 }
 function clearAllTimers(){
   clearInterval(revealTimer); clearInterval(answerTimer); clearTimeout(graceTimer);
+  hideGraceCountdown();
   clearTimeout(autoNextTimer); clearInterval(autoNextCount); clearTimeout(buzzLockTimer);
 }
 function renderQuestion(){
@@ -1841,9 +1890,7 @@ function revealTick(){
   renderQuestion();
   if(revealed >= currentItem.q.length){
     clearInterval(revealTimer);
-    state = "grace";
-    setStatus("問題文を最後まで表示しました。3秒以内に回答できます。");
-    graceTimer = setTimeout(()=>endQuestion(null, "スルー"), 3000);
+    startGrace();
   }
   broadcastState();
 }
@@ -1876,6 +1923,7 @@ function resumeReveal(){
 }
 function stopReveal(){
   clearInterval(revealTimer); clearTimeout(graceTimer);
+  hideGraceCountdown();
 }
 function buzz(){
   if(online.role === "guest"){
