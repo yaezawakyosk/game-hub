@@ -1194,7 +1194,18 @@ hud();
     if(back) back.href="../?demo=1";
     var badge=document.createElement("div");
     badge.textContent="デモログイン中（確認用）";
-    badge.style.cssText="position:fixed;left:12px;bottom:12px;z-index:998;background:rgba(20,14,40,.92);color:#ffe9a8;border:1px solid #c9a24a;border-radius:999px;padding:7px 14px;font-weight:800;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.45);pointer-events:none";
+    badge.style.cssText="position:fixed;left:12px;bottom:12px;z-index:998;background:rgba(20,14,40,.92);color:#ffe9a8;border:1px solid #c9a24a;border-radius:999px;padding:7px 14px;font-weight:800;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:flex;align-items:center;gap:10px";
+    var reset=document.createElement("button");
+    reset.type="button";
+    reset.textContent="リセット";
+    reset.style.cssText="background:#ff5d7a;color:#fff;border:none;border-radius:999px;padding:4px 12px;font-weight:800;font-size:12px;cursor:pointer";
+    reset.onclick=function(){
+      if(!confirm("デモの所持・コイン・天井・装備を初期状態に戻しますか？")) return;
+      try{ localStorage.removeItem("deco-gacha-v1"); }catch(e){}
+      try{ localStorage.removeItem("deco-equip-v1"); }catch(e){}
+      location.reload();
+    };
+    badge.appendChild(reset);
     if(document.body) document.body.appendChild(badge);
     else document.addEventListener("DOMContentLoaded",function(){ document.body.appendChild(badge); });
     return;
