@@ -6,7 +6,7 @@
 <title>ゲーム置き場</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Fredoka:wght@500;600;700&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh;color:#f5f7ff;font-family:"M PLUS Rounded 1c",system-ui,sans-serif;background:
@@ -137,12 +137,137 @@
 
   .chips{flex-wrap:nowrap;gap:5px}
   .chip{font-size:11px;padding:4px 8px;letter-spacing:0}
+  .card.hitokotoba::before{background:radial-gradient(420px 220px at 85% -10%,rgba(255,255,255,.16),transparent 62%),radial-gradient(360px 200px at 0% 110%,rgba(239,71,111,.22),transparent 62%)}
+  .logo.kotoba{display:flex;align-items:center;gap:5px;white-space:nowrap;font-family:"M PLUS Rounded 1c","Zen Maru Gothic",sans-serif;margin-bottom:6px;filter:none}
+  .logo.kotoba .kch{position:relative;display:inline-grid;place-items:center;width:47px;height:43px;border-radius:18px;
+    font-size:30px;font-weight:800;line-height:1;color:#33304d;
+    background:linear-gradient(180deg,var(--c) 62%,var(--cd));
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.7),0 5px 0 rgba(11,18,34,.7),0 12px 20px rgba(0,0,0,.35);
+    transition:transform .18s ease}
+  .logo.kotoba .kch::after{content:"";position:absolute;left:50%;bottom:-4px;width:11px;height:11px;margin-left:-5.5px;background:var(--cd);
+    border-radius:0 0 3px 0;transform:rotate(45deg);z-index:-1}
+  .card:hover .logo.kotoba .kch{transform:translateY(-4px) rotate(var(--r))}
+  .logo.kotoba .k1{--c:#ffb3cd;--cd:#f0a8c1;--r:-4deg;transform:rotate(-4deg)}
+  .logo.kotoba .k2{--c:#ffd98a;--cd:#f0cc81;--r:3deg;transform:rotate(3deg) translateY(3px);transition-delay:.04s}
+  .logo.kotoba .k3{--c:#a8ecc4;--cd:#9edeb8;--r:-3deg;transform:rotate(-3deg);transition-delay:.08s}
+  .logo.kotoba .k4{--c:#a5dcff;--cd:#9bcef0;--r:4deg;transform:rotate(4deg) translateY(3px);transition-delay:.12s}
+  .logo.kotoba .k5{--c:#d3bfff;--cd:#c6b3f0;--r:-4deg;transform:rotate(-4deg);transition-delay:.16s}
+  @media(max-width:560px){.logo.kotoba{gap:3px}.logo.kotoba .kch{width:40px;height:37px;font-size:26px;border-radius:15px}}
+
+  .logo.poketen{white-space:nowrap;
+    font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:44px;letter-spacing:.03em;
+    color:#fff;filter:none;text-shadow:none}
+  .logo.poketen .hl{color:#ffc928}
+
+  .logo.dasen{white-space:nowrap;
+    font-family:"Zen Maru Gothic","M PLUS Rounded 1c",sans-serif;font-weight:900;font-size:44px;letter-spacing:.03em;
+    color:#fff;filter:none;text-shadow:none}
+  .logo.dasen .hl{color:#ffc928}
+  .logo.hilo{white-space:nowrap;width:fit-content;max-width:100%;
+    font-family:"Baloo 2","M PLUS Rounded 1c",sans-serif;font-weight:800;
+    font-size:min(42px,11vw);letter-spacing:.01em;line-height:1.05;filter:none;text-shadow:none}
+  .logo.hilo .y{color:#ffd95e;text-shadow:
+    0 -1px 0 #fff3b0,
+    1px 1px 0 #d4a017,2px 2px 0 #96690a,
+    0 0 8px rgba(255,217,94,.3),3px 6px 10px rgba(0,0,0,.5)}
+  .logo.hilo .hi{color:#101114;text-shadow:
+    1.5px 0 0 #f4ecd2,-1.5px 0 0 #f4ecd2,0 1.5px 0 #f4ecd2,0 -1.5px 0 #f4ecd2,
+    1px 1px 0 #f4ecd2,-1px -1px 0 #f4ecd2,1px -1px 0 #f4ecd2,-1px 1px 0 #f4ecd2,
+    2px 2px 0 #a8945f,3px 6px 10px rgba(0,0,0,.5)}
+  .logo.hilo .lo{color:#ffffff;text-shadow:
+    0 -1px 0 #ffffff,
+    1px 1px 0 #cfc4a2,2px 2px 0 #8f7f57,
+    0 0 8px rgba(255,255,255,.25),3px 6px 10px rgba(0,0,0,.5)}
+  .logo.hilo .hyphen{margin:0 .04em;color:#ffd95e;text-shadow:
+    0 -1px 0 #fff3b0,1px 1px 0 #d4a017,2px 2px 0 #96690a,3px 5px 9px rgba(0,0,0,.45)}
+
+  .section{margin-top:46px}
+  .section:first-of-type{margin-top:46px}
+  .section-title{display:flex;align-items:center;gap:16px;margin:0 0 20px;font-size:22px;font-weight:800;letter-spacing:.08em;color:#f5f7ff;white-space:nowrap}
+  .section-title::before{content:"";width:10px;height:26px;border-radius:999px;background:linear-gradient(180deg,#ffd23f,#ef476f)}
+  .section-title::after{content:"";flex:1;height:2px;border-radius:999px;background:linear-gradient(90deg,rgba(255,255,255,.35),rgba(255,255,255,0))}
+  .section .grid{margin-top:0;grid-template-columns:repeat(3,1fr)}
+  @media(max-width:900px){.section .grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:620px){.section .grid{grid-template-columns:1fr}.section-title{font-size:20px}}
+
+  .hubbar{position:fixed;top:14px;right:16px;z-index:50;display:flex;align-items:center;gap:10px;background:rgba(11,18,34,.72);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 8px 6px 12px;backdrop-filter:blur(6px)}
+  .hubbar .self{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}
+  .gachabtn{display:inline-block;padding:10px 20px;border-radius:999px;font-weight:800;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);box-shadow:0 4px 0 #a86e00;text-decoration:none}
+  .gachabtn:active{transform:translateY(2px);box-shadow:0 2px 0 #a86e00}
+  .loginbtn{display:inline-block;padding:10px 18px;border-radius:999px;font-weight:800;color:#eaf0ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.35);cursor:pointer}
+  .logoutbtn{padding:6px 12px;border-radius:999px;font-weight:800;font-size:12px;color:#c9d4f2;background:transparent;border:1px solid rgba(255,255,255,.3);cursor:pointer}
+  .loginmodal{position:fixed;inset:0;z-index:100;display:none;place-items:center;background:rgba(4,8,20,.72)}
+  .loginmodal.open{display:grid}
+  .loginbox{width:min(92vw,360px);background:linear-gradient(160deg,#24365e,#131f3a);border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .loginbox h3{margin:0 0 14px;font-size:20px}
+  .loginbox label{display:block;font-weight:800;font-size:13px;margin:10px 0 4px;color:#c9d4f2}
+  .loginbox input{width:100%;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font-size:16px}
+  .loginbox .row{display:flex;gap:10px;margin-top:18px;align-items:center}
+  .loginbox .row button{flex:1;height:46px;margin:0;padding:0 12px;border-radius:999px;font-weight:800;font-size:15px;border:0;cursor:pointer;align-self:center}
+  .loginbox .main{background:rgba(255,255,255,.12);color:#eaf0ff}
+  .loginbox .sub{background:rgba(255,255,255,.12);color:#eaf0ff}
+  .loginbox .msg{min-height:20px;margin-top:12px;font-weight:700;font-size:13px;color:#ffd7dd}
+  .loginbox .close{margin-top:10px;width:100%;background:transparent;border:0;color:#c9d4f2;font-weight:800;cursor:pointer}
 </style>
+<link rel="stylesheet" href="shared/deco.css">
+<script src="shared/deco.js"></script>
+<script src="shared/hub-avatar.js"></script>
+<script src="account.js"></script>
 </head>
 <body>
+<div class="hubbar"><span class="self" id="hubSelf"></span><span id="hubAuth"></span><a class="gachabtn" href="gacha/" id="gachaBtn">ガチャ</a></div>
+<div class="loginmodal" id="loginModal">
+  <div class="loginbox">
+    <h3>ログイン / アカウント作成</h3>
+    <label for="loginName">名前（アカウント名）</label>
+    <input type="text" id="loginName" maxlength="12" autocomplete="username">
+    <label for="loginPass">パスワード</label>
+    <input type="password" id="loginPass" autocomplete="current-password">
+    <div class="row"><button class="main" id="doLogin">ログイン</button><button class="sub" id="doSignup">アカウント作成</button></div>
+    <div class="msg" id="loginMsg"></div>
+    <button class="close" id="loginClose">閉じる</button>
+  </div>
+</div>
+<script>
+(function(){
+  var selfEl=document.getElementById("hubSelf"), authEl=document.getElementById("hubAuth");
+  var modal=document.getElementById("loginModal"), msg=document.getElementById("loginMsg");
+  function esc(s){return String(s).replace(/[<>&"]/g,"");}
+  function render(){
+    var name=HubAvatar.accountName();
+    selfEl.innerHTML = HubAvatar.selfHTML(56) + "<span>" + esc(HubAvatar.myName()) + "</span>";
+    var gbtn=document.querySelector(".gachabtn");
+    if(gbtn){ if(name){ gbtn.style.opacity=""; gbtn.style.pointerEvents=""; gbtn.removeAttribute("title"); } else { gbtn.style.opacity=".4"; gbtn.style.pointerEvents=""; gbtn.title="ログインすると使えます"; } }
+    if(name){
+      authEl.innerHTML = '<button class="logoutbtn" id="doLogout">ログアウト</button>';
+      document.getElementById("doLogout").onclick=function(){ GameHubAccount.signOut().then(render).catch(render); };
+    }else{
+      authEl.innerHTML = '<button class="loginbtn" id="openLogin">ログイン</button>';
+      document.getElementById("openLogin").onclick=function(){ msg.textContent=""; modal.classList.add("open"); };
+    }
+  }
+  function cred(){ return { name: document.getElementById("loginName").value.trim(), pass: document.getElementById("loginPass").value }; }
+  function busy(b){ document.getElementById("doLogin").disabled=b; document.getElementById("doSignup").disabled=b; }
+  document.getElementById("doLogin").onclick=function(){ var c=cred(); busy(true); msg.textContent="";
+    GameHubAccount.signIn(c.name,c.pass).then(function(){ busy(false); modal.classList.remove("open"); render(); })
+    .catch(function(e){ busy(false); msg.textContent=(e&&e.message)||"ログインに失敗しました"; }); };
+  document.getElementById("doSignup").onclick=function(){ var c=cred(); busy(true); msg.textContent="";
+    GameHubAccount.signUp(c.name,c.pass).then(function(){ busy(false); modal.classList.remove("open"); render(); })
+    .catch(function(e){ busy(false); msg.textContent=(e&&e.message)||"アカウント作成に失敗しました"; }); };
+  document.getElementById("loginClose").onclick=function(){ modal.classList.remove("open"); };
+  modal.addEventListener("click",function(e){ if(e.target===modal) modal.classList.remove("open"); });
+  render();
+  document.getElementById("gachaBtn").addEventListener("click",function(e){
+    if(!HubAvatar.accountName()){ e.preventDefault(); HubAvatar.toast("ログインしてください"); msg.textContent=""; modal.classList.add("open"); }
+  });
+  if(window.GameHubAccount){ GameHubAccount.onChange(render); GameHubAccount.init().then(render).catch(function(){}); }
+})();
+</script>
 <main>
   <h1><span class="title-text">ゲーム置き場</span></h1>
-  <div class="grid">
+  <section class="section">
+    <h2 class="section-title">マルチプレイ</h2>
+    <div class="grid">
     <a class="card" href="poketap/">
       <div class="chips"><span class="chip main">クイズ</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
       <div class="logo"><span class="y">Poke</span><span class="p">Tap</span><span class="b">!</span></div>
@@ -153,7 +278,7 @@
     </a>
     <a class="card" href="poketen/">
       <div class="chips"><span class="chip main">クイズ</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
-      <div class="logo"><span class="y">POKE</span><span class="p">TEN</span></div>
+      <div class="logo poketen">POKE<span class="hl">TEN</span></div>
       
       <p class="desc">そのポケモン、誰？<br>10個の質問でポケモン推理！</p>
       <span class="play">Play</span>
@@ -161,13 +286,31 @@
     </a>
     <a class="card" href="dasen/">
       <div class="chips"><span class="chip main">パーティー</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
-      <div class="logo" style="font-family:'Zen Maru Gothic','M PLUS Rounded 1c',sans-serif">打線<span class="y">組んだ</span></div>
+      <div class="logo dasen">打線<span class="hl">組んだ</span></div>
       
       <p class="desc">お題に沿ったワード9つで打線を組み<br>みんなと一致させられるか？</p>
       <span class="play">Play</span>
       
     </a>
-  </div>
+    <a class="card hitokotoba" href="hitokotoba/">
+      <div class="chips"><span class="chip main">協力</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
+      <div class="logo kotoba" aria-label="ヒトコトバ"><span class="kch k1">ヒ</span><span class="kch k2">ト</span><span class="kch k3">コ</span><span class="kch k4">ト</span><span class="kch k5">バ</span></div>
+      <p class="desc">みんなで1文字ずつヒントを出して<br>被ったら消える協力ワード当て！</p>
+      <span class="play">Play</span>
+    </a>
+    </div>
+  </section>
+  <section class="section">
+    <h2 class="section-title">シングルプレイ</h2>
+    <div class="grid">
+    <a class="card" href="hilo/">
+      <div class="chips"><span class="chip main">クイズ</span><span class="chip">オフライン</span><span class="chip">1人</span></div>
+      <div class="logo hilo" aria-label="PokeHi-Lo"><span class="y">Poke</span><span class="hi">Hi</span><span class="hyphen">-</span><span class="lo">Lo</span></div>
+      <p class="desc">どっちの種族値が高い？<br>ポケモン2匹でハイロー勝負！</p>
+      <span class="play">Play</span>
+    </a>
+    </div>
+  </section>
   <footer>Fan-made games. Not affiliated with Nintendo / Creatures Inc. / GAME FREAK inc.</footer>
 </main>
 </body>

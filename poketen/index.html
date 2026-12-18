@@ -9,7 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../shared/peerjs.min.js"></script>
+<script src="../shared/room-peer.js"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -275,6 +276,7 @@
   .guess-row .gname span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .guess-row .grow{ flex:1; min-width:0; }
   .guess-row .btn{ min-height:56px; }
+  .confirm-box .guess-row{ margin-top:12px; }
   .decided-line{ display:flex; align-items:center; gap:10px; font-size:17px; font-weight:700; padding:8px 2px; flex-wrap:wrap; }
   .decided-line .mark{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:24px; width:32px; text-align:center; }
   .mark-ok{ color:var(--green); } .mark-ng{ color:var(--red); } .mark-wait{ color:var(--gray); }
@@ -514,6 +516,9 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
+<link rel="stylesheet" href="../shared/deco.css">
+<script src="../shared/deco.js"></script>
+<script src="../shared/hub-avatar.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -595,10 +600,11 @@
 
 var PEER_PREFIX = "poke-akinator-v5-";
 var MAX_PLAYERS = 6, MIN_PLAYERS = 2;
-var TOTAL_QUESTIONS = 10;   // 質問数は10問固定（折り返しはQ5後）
+var TOTAL_QUESTIONS = 10;   // 質問数の初期値（設定で10/15/20、折り返しは半分経過後）
 function defaultSettings(){
   return {
     rounds:"3",               // "1" | "3" | "5" | "7" | "10"
+    questions:"10",           // "10" | "15" | "20"
     parentMode:"random",      // "order" | "random"
     avoidRepeatParent:true,   // 2連続で親にならない（ランダム時に直前の親を除外）
     halfwayEnabled:true,
@@ -608,6 +614,7 @@ function defaultSettings(){
 }
 var SETTING_VALUES = {
   rounds:["1","3","5","7","10"],
+  questions:["10","15","20"],
   parentMode:["order","random"],
   avoidRepeatParent:[true,false],
   halfwayEnabled:[true,false],
@@ -965,6 +972,15 @@ function spriteUrl(name){
     ? "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/" + dex + ".png"
     : "";
 }
+/* 進化前・進化後の有無: a=進化前のみ b=進化後のみ c=両方 -=なし */
+var EVOLUTION_FLAGS = "bcabcabcabcabcabcabababacababcabcacabacabcbcababababababcbabcabcabcabcababcabababcbbababababcabbababababaaabbabccb-bcbabacbacc--ba--baaabbaba-a---bca--bcabcabcababababaababbbbcbabcaacaaabcabbabbaaabab-abbabbababa--bbcbabcbba-a-baabacb-babbb-a---bca---bcabcabcababcbcacabcabcabababcabababcabaabcababbba--bcababa----cbabababa-ba-bcababa----babababababa--babc-a-bbabcabaa--bcabca----------bcabcabcabcabababcababababaaba-bababaababaaababbababbb--bcabbabababa-babbaaaaaaaaaaaaaaaaaaa----------------bcabcabcababcababababababcababcababa-bcabca--bcabcabababbcaba-baba-bababababababcabcababcaba-bababa-bababcabcababcabcaba-ba-ba-babc-baba--bcaba------------bcabcabcababcabcababcababa-babcabababababababababaa---bca-babababa------bcabcabcabcababcaba-baba-babababababababca---baba-ba--------bca----bcaa----------ba---babcabcabcababcabcababababababcabaaba-babababababcabcaaaaaaaba--ba----ba----bbca---ba------aaaaaa-bcabcabcababababcabababca-bcabaababababababa-babababcaba-baba--baba-ba---aaaaa------------bcaba----------cba----aa------";
+function evolutionLabel(name){
+  var f = EVOLUTION_FLAGS[dexOf(name) - 1];
+  if (f === "c") return "進化前あり・進化後あり";
+  if (f === "a") return "進化前あり・進化後なし";
+  if (f === "b") return "進化前なし・進化後あり";
+  return "進化前なし・進化後なし";
+}
 function generationLabel(name){
   var dex = dexOf(name);
   for (var i=0;i<GENERATIONS.length;i++) if (dex <= GENERATIONS[i][0]) return GENERATIONS[i][1];
@@ -1037,7 +1053,8 @@ try {
 var ui = {
   confirmGuess:null, confirmFinal:null, confirmContinue:false,
   error:"", showHints:false, suggestFor:null, drafts:{},
-  seenVerdicts:{}, overlayQueue:[], overlayCurrent:null, overlayTimer:null
+  seenVerdicts:{}, overlayQueue:[], overlayCurrent:null, overlayTimer:null,
+  myChildGuesses:{}
 };
 
 /* 効果音は個人設定。自分のブラウザだけに効き、他のプレイヤーには同期しない */
@@ -1051,7 +1068,8 @@ var host = {
   connPid:{},         // conn.peer -> playerId
   commitments:{},     // childId -> commitment（非公開）
   pendingAnswers:{},  // childId -> answer（全員そろうまで非公開）
-  reveals:{}          // childId -> {name, verified, disconnected}
+  reveals:{},         // childId -> {name, verified, disconnected}
+  childGuesses:{}     // guesserId -> {targetId:ポケモン名}（他の子の予想。結果発表まで非公開）
 };
 var G = null; // 公開状態（配信対象。秘密の名前は含まない）
 var parentRevealTimer = null;
@@ -1136,8 +1154,8 @@ function playerColor(state, id){
   return PLAYER_COLORS[idx % PLAYER_COLORS.length];
 }
 function avatarHtml(state, id){
-  var name = playerName(state, id);
-  return '<span class="avatar" style="background:' + playerColor(state,id) + '">' + esc(name ? name.charAt(0) : "?") + '</span>';
+  var p = playerById(state, id);
+  return HubAvatar.html(p, 56, playerColor(state, id));
 }
 function chipHtml(key){
   var d = answerDef(key);
@@ -1164,8 +1182,8 @@ function settingsOf(state){
   });
   return d;
 }
-function totalQuestions(state){ return TOTAL_QUESTIONS; }
-function halfwayPoint(state){ return TOTAL_QUESTIONS / 2; }
+function totalQuestions(state){ return parseInt(settingsOf(state).questions,10) || TOTAL_QUESTIONS; }
+function halfwayPoint(state){ return Math.floor(totalQuestions(state) / 2); }
 function roundsLabel(state){ return settingsOf(state).rounds + "ラウンド"; }
 function parentModeLabel(state){
   return settingsOf(state).parentMode === "order" ? "順番" : "ランダム";
@@ -1208,7 +1226,7 @@ function broadcast(){
   if (succ && host.conns[succ] && host.conns[succ].open){
     try {
       host.conns[succ].send({ type:"backup", state:snapshot, priv:{
-        commitments:host.commitments, pendingAnswers:host.pendingAnswers, reveals:host.reveals
+        commitments:host.commitments, pendingAnswers:host.pendingAnswers, reveals:host.reveals, childGuesses:host.childGuesses
       }});
     } catch(e){}
   }
@@ -1224,7 +1242,7 @@ function connectedPlayers(){ return G.players.filter(function(p){ return p.conne
 function resetRoundFields(){
   G.secretDone = []; G.questions = []; G.currentQ = null;
   G.decided = {}; G.revealDone = []; G.results = null;
-  host.commitments = {}; host.pendingAnswers = {}; host.reveals = {};
+  host.commitments = {}; host.pendingAnswers = {}; host.reveals = {}; host.childGuesses = {};
 }
 function setupRound(){
   var active = connectedPlayers();
@@ -1272,6 +1290,7 @@ function isFinalRound(){
 }
 /* 試合開始（ロビーからの開始・再戦共通）。スコアをリセットし設定を適用する */
 function startMatch(){
+  if (G.players.some(function(p){ return p.gachaOpen; })) return false;
   var active = connectedPlayers();
   if (active.length < MIN_PLAYERS) return false;
   G.players = active;
@@ -1435,13 +1454,21 @@ function finishRevealIfReady(){
       stage:d.stage, verified:!!rev.verified,
       prevGuess:d.prevGuess || "",
       corrected:corrected, disconnected:!!rev.disconnected || !!d.disconnected,
-      parentPoints:parentPoints, childPoints:childPoints
+      parentPoints:parentPoints, childPoints:childPoints,
+      childGuesses:Object.keys(host.childGuesses).filter(function(gid){
+        return host.childGuesses[gid] && host.childGuesses[gid][cid];
+      }).map(function(gid){
+        var gname = host.childGuesses[gid][cid];
+        return { guesserId:gid, guess:gname,
+          correct:!rev.disconnected && canonicalPokemon(rev.name) === gname };
+      })
     };
   });
   G.phase = "result";
 }
 
 function handleAction(senderId, msg){
+  if (msg.type === "gacha"){ var gp = playerById(G, senderId); if (gp){ gp.gachaOpen = !!msg.open; broadcast(); } return; }
   if (!me.isHost || !G || !msg || !msg.type) return;
   var sender = playerById(G, senderId);
   if (!sender || !sender.connected) return;
@@ -1519,7 +1546,16 @@ function handleAction(senderId, msg){
       broadcast();
       break;
 
-    case "finalGuesses": // Q10終了後、未確定の全員分を一括回答
+    case "childGuess": // 最終回答待ちに、他の子のポケモンを予想する（暇つぶし）
+      if (G.phase !== "final" || !isChild) return;
+      if (msg.targetId === senderId || undecidedIds(G).indexOf(msg.targetId) < 0) return;
+      var cg = canonicalPokemon(msg.guess);
+      if (!cg) return;
+      if (!host.childGuesses[senderId]) host.childGuesses[senderId] = {};
+      host.childGuesses[senderId][msg.targetId] = cg;
+      break;
+
+    case "finalGuesses": // 質問終了後、未確定の全員分を一括回答
       if (G.phase !== "final" || !isParent) return;
       if (!msg.guesses || typeof msg.guesses !== "object") return;
       var targets = undecidedIds(G);
@@ -1618,15 +1654,20 @@ function showHomeError(text, retryAction){
   $("btn-home-retry").hidden = !homeRetryAction;
   $("home-error").classList.add("show");
   $("home-info").classList.remove("show");
+  try { $("home-error").scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(e){}
 }
 $("btn-home-retry").addEventListener("click", function(){
   var action = homeRetryAction;
   homeRetryAction = null;
   if (action) action();
 });
-function setHomeButtonsEnabled(enabled){
-  $("btn-create").disabled = !enabled;
-  $("btn-join").disabled = !enabled;
+function setHomeButtonsEnabled(enabled, busy){
+  var c = $("btn-create"), j = $("btn-join");
+  if (!c.dataset.label) c.dataset.label = c.textContent;
+  if (!j.dataset.label) j.dataset.label = j.textContent;
+  c.disabled = !enabled; j.disabled = !enabled;
+  c.textContent = (!enabled && busy === "create") ? "作成中…" : c.dataset.label;
+  j.textContent = (!enabled && busy === "join") ? "接続中…" : j.dataset.label;
 }
 /* PeerJS 本体が読み込めていない場合（CDN 障害など）は別 CDN から読み直す。
    それでも駄目なら、無限に待たずエラー＋再試行ボタンを出す。 */
@@ -1654,6 +1695,7 @@ function ensurePeerLoaded(onReady, onFail){
 function showHomeInfo(text){
   var el = $("home-info"); el.textContent = text; el.classList.add("show");
   $("home-error").classList.remove("show");
+  try { el.scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(e){}
 }
 function showBanner(text){
   var el = $("game-banner"); el.textContent = text; el.classList.add("show");
@@ -1669,13 +1711,16 @@ function resetMyRoundSecrets(){
   me.mySecret = ""; me.mySalt = ""; me.secretSent = false;
   me.myAnswer = null; me.myAnswerQ = -1; me.revealSent = false;
   ui.confirmGuess = null; ui.confirmFinal = null; ui.confirmContinue = false;
-  ui.error = ""; ui.showHints = false; ui.drafts = {}; ui.seenVerdicts = {}; ui.overlayQueue = [];
+  ui.error = ""; ui.myChildGuesses = {}; ui.showHints = false; ui.drafts = {}; ui.seenVerdicts = {}; ui.overlayQueue = [];
 }
 var lastSeenRoundPhase = "";
 /* 状態を受け取るたび（ホスト・ゲスト共通）の副作用：秘密リセットと判定演出 */
 function noteState(state){
   var key = state.round + ":" + state.phase;
   if (state.phase === "secret" && lastSeenRoundPhase !== key) resetMyRoundSecrets();
+  var miniKey = key + ":" + (state.history ? state.history.length : 0);
+  if (window.__miniKey && window.__miniKey !== miniKey && window.closeMiniGame) window.closeMiniGame();
+  window.__miniKey = miniKey;
   if (state.phase === "lobby" || state.phase === "finalResult"){
     ui.confirmGuess = null; ui.confirmFinal = null; ui.confirmContinue = false;
     if (state.phase === "lobby") ui.seenVerdicts = {};
@@ -1715,7 +1760,7 @@ function createRoom(attempt, netRetry){
   netRetry = netRetry || 0;
   if (typeof Peer === "undefined"){
     showHomeInfo("通信ライブラリを読み込んでいます…");
-    setHomeButtonsEnabled(false);
+    setHomeButtonsEnabled(false, "create");
     ensurePeerLoaded(
       function(){ createRoom(attempt, netRetry); },
       function(){
@@ -1730,9 +1775,16 @@ function createRoom(attempt, netRetry){
   showHomeInfo(netRetry > 0
     ? "接続に時間がかかっています。もう一度試しています…（" + (netRetry + 1) + "回目）"
     : "部屋を作成しています…");
-  setHomeButtonsEnabled(false);
+  setHomeButtonsEnabled(false, "create");
   me.isHost = false;
-  var peer = new Peer(PEER_PREFIX + code);
+  var peer;
+  try { peer = new Peer(PEER_PREFIX + code); }
+  catch(e){
+    setHomeButtonsEnabled(true);
+    showHomeError("部屋を作れませんでした。このブラウザではオンライン接続が使えない可能性があります。別のブラウザでお試しください。",
+      function(){ createRoom(0, 0); });
+    return;
+  }
   me.peer = peer;
   keepPeerConnected(peer);
   var opened = false;
@@ -1777,7 +1829,7 @@ function createRoom(attempt, netRetry){
     clearTimeout(timer);
     me.isHost = true; me.roomCode = code;
     G = newPublicState();
-    G.players.push({ id:me.id, name:me.name, connected:true, isHost:true });
+    G.players.push({ id:me.id, name:me.name, connected:true, isHost:true, deco:HubAvatar.myDeco() });
     G.parentId = me.id;
     G.scores[me.id] = 0;
     enterGameScreen();
@@ -1832,10 +1884,10 @@ function onGuestMessage(conn, msg){
       return;
     }
     if (!existing){
-      G.players.push({ id:pid, name:name, connected:true, isHost:false });
+      G.players.push({ id:pid, name:name, connected:true, isHost:false, deco:msg.deco||null });
       if (G.scores[pid] == null) G.scores[pid] = 0;
     } else {
-      existing.name = name; existing.connected = true;
+      existing.name = name; existing.connected = true; if (msg.deco) existing.deco = msg.deco;
     }
     host.conns[pid] = conn;
     host.connPid[conn.peer] = pid;
@@ -1850,11 +1902,11 @@ function onGuestMessage(conn, msg){
   if (senderId && host.conns[senderId] === conn) handleAction(senderId, msg);
 }
 /* 接続切れの人を追い出して進行を再開する（ホストのみ） */
-function hostKickPlayer(id){
+function hostKickPlayer(id, skipConfirm){
   if (!me.isHost || id === me.id) return;
   var p = playerById(G, id);
   if (!p) return;
-  if (!confirm(p.name + " を部屋から追い出しますか？")) return;
+  if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
   try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
   delete host.conns[id];
   var wasParent = G.parentId === id;
@@ -1896,22 +1948,17 @@ function onGuestDisconnect(conn){
   delete host.connPid[conn.peer];
   if (!pid || host.conns[pid] !== conn) return;
   delete host.conns[pid];
-  var p = playerById(G, pid);
-  if (!p || !p.connected) return;
-  p.connected = false;
-  if (G.phase === "lobby"){
-    G.players = G.players.filter(function(x){ return x.id !== pid; });
-    if (G.parentId === pid) G.parentId = me.id;
-  }
-  /* 切断した人は接続切れ表示のまま、再接続するまで行動できない */
-  broadcast();
+  /* 退出・切断した人は完全に退出扱い（消える） */
+  hostKickPlayer(pid, true);
 }
 
 /* ホストが切断したら後継者が部屋コードを引き継ぐ */
 function becomeHost(attempt){
   attempt = attempt || 0;
   if (!me.backup){ showBanner("ホストとの接続が切れました。退出して入り直してください。"); return; }
-  var peer = new Peer(PEER_PREFIX + me.roomCode);
+  var peer;
+  try { peer = new Peer(PEER_PREFIX + me.roomCode); }
+  catch(e){ showBanner("ホストを引き継げませんでした。退出して入り直してください。"); return; }
   keepPeerConnected(peer);
   var opened = false;
   peer.on("open", function(){
@@ -1924,6 +1971,7 @@ function becomeHost(attempt){
     host.commitments = me.backup.priv.commitments || {};
     host.pendingAnswers = me.backup.priv.pendingAnswers || {};
     host.reveals = me.backup.priv.reveals || {};
+    host.childGuesses = me.backup.priv.childGuesses || {};
     host.conns = {}; host.connPid = {};
     G.players.forEach(function(p){
       if (p.isHost && p.id !== me.id) p.connected = false;
@@ -1950,7 +1998,7 @@ function connectToHost(onWelcome, onFail){
   var conn = me.peer.connect(PEER_PREFIX + me.roomCode, { reliable:true });
   me.hostConn = conn;
   var welcomed = false;
-  conn.on("open", function(){ conn.send({ type:"join", name:me.name, playerId:me.id }); });
+  conn.on("open", function(){ conn.send({ type:"join", name:me.name, playerId:me.id, deco:HubAvatar.myDeco() }); });
   conn.on("data", function(msg){
     if (!msg || !msg.type) return;
     if (msg.type === "welcome"){
@@ -1989,7 +2037,7 @@ function joinRoom(code, attempt){
   attempt = attempt || 0;
   if (typeof Peer === "undefined"){
     showHomeInfo("通信ライブラリを読み込んでいます…");
-    setHomeButtonsEnabled(false);
+    setHomeButtonsEnabled(false, "join");
     ensurePeerLoaded(
       function(){ joinRoom(code); },
       function(){
@@ -2001,8 +2049,15 @@ function joinRoom(code, attempt){
     return;
   }
   showHomeInfo("接続しています…");
-  setHomeButtonsEnabled(false);
-  var peer = new Peer();
+  setHomeButtonsEnabled(false, "join");
+  var peer;
+  try { peer = new Peer(); }
+  catch(e){
+    setHomeButtonsEnabled(true);
+    showHomeError("接続できませんでした。このブラウザではオンライン接続が使えない可能性があります。別のブラウザでお試しください。",
+      function(){ joinRoom(code); });
+    return;
+  }
   me.peer = peer; me.isHost = false; me.roomCode = code;
   keepPeerConnected(peer);
   var settled = false;
@@ -2041,7 +2096,7 @@ function joinRoom(code, attempt){
       showBanner("通信エラーが発生しました。つながらない場合は退出して入り直してください。");
       return;
     }
-    if ((type === "peer-unavailable" || type === "network" || type === "socket-closed" || type === "socket-error") && attempt < 15){
+    if ((type === "peer-unavailable" || type === "network" || type === "socket-closed" || type === "socket-error") && attempt < 5){
       /* ホストが再接続中で一時的に見つからないことがあるので、少し待って再試行する */
       if (settled) return;
       settled = true;
@@ -2078,16 +2133,39 @@ function joinRoom(code, attempt){
    判定演出（オーバーレイ＋効果音）
    ============================================================ */
 var audioCtx = null;
-document.addEventListener("pointerdown", function(){
+
+var soundToastTimer = null;
+function showSoundToast(on){
+  var el = document.getElementById("sound-toast");
+  if (!el){
+    el = document.createElement("div");
+    el.id = "sound-toast";
+    el.setAttribute("role", "status");
+    el.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(8px);z-index:9999;background:rgba(15,23,42,.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;letter-spacing:.04em;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;";
+    document.body.appendChild(el);
+  }
+  el.textContent = on ? "効果音 ON" : "効果音 OFF";
+  el.style.opacity = "1";
+  el.style.transform = "translateX(-50%) translateY(0)";
+  clearTimeout(soundToastTimer);
+  soundToastTimer = setTimeout(function(){
+    el.style.opacity = "0";
+    el.style.transform = "translateX(-50%) translateY(8px)";
+  }, 1400);
+}
+function unlockAudio(){
   try {
-    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)){
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext))
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   } catch(e){}
-});
+}
+document.addEventListener("pointerdown", unlockAudio, { once:true });
+document.addEventListener("pointerdown", unlockAudio);
+
 function playTone(freq, start, dur, type, gain){
   if (!audioCtx) return;
+  if (audioCtx.state === "suspended") audioCtx.resume();
   try {
     var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = type || "sine"; osc.frequency.value = freq;
@@ -2118,7 +2196,8 @@ $("btn-sound").addEventListener("click", function(){
   personalSound = !personalSound;
   try { localStorage.setItem(SOUND_STORAGE_KEY, personalSound ? "on" : "off"); } catch(e){}
   updateSoundButton();
-  if (personalSound) playTone(880, 0, 0.15);
+  showSoundToast(personalSound);
+  if (personalSound){ unlockAudio(); playTone(880, 0, 0.15); }
 });
 updateSoundButton();
 function confettiHtml(count){
@@ -2317,7 +2396,7 @@ function myPokemonCardHtml(){
     '<span class="sprite-fallback" hidden>' + esc(name) + '</span></div>' +
     '<div class="info"><div class="mp-label">あなたのポケモン</div>' +
     '<div class="mp-head"><span class="mp-name">' + esc(name) + '</span>' + typeChipsHtml(name) + '</div>' +
-    '<div class="mp-gen">' + esc(generationLabel(name)) + '</div>' +
+    '<div class="mp-gen">' + esc(generationLabel(name)) + '／' + esc(evolutionLabel(name)) + '</div>' +
     '<div class="stat-grid">' + stats + '</div>' +
     '<div class="stat-total">種族値 合計 <b>' + total + '</b></div>' +
     '</div></div>';
@@ -2328,7 +2407,7 @@ function secretPreviewHtml(value){
   return spriteImgHtml(canon, "") +
     '<div><div class="pv-name">' + esc(canon) + '</div>' +
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;">' +
-    typeChipsHtml(canon) + '<span class="small">' + esc(generationLabel(canon)) + '</span></div></div>';
+    typeChipsHtml(canon) + '<span class="small">' + esc(generationLabel(canon)) + '／' + esc(evolutionLabel(canon)) + '</span></div></div>';
 }
 
 function rankingHtml(s, title){
@@ -2350,6 +2429,7 @@ function settingsSummaryHtml(s){
   var set = settingsOf(s);
   var chips = [
     roundsLabel(s),
+    "質問" + set.questions + "回",
     "親" + parentModeLabel(s),
     set.halfwayEnabled ? "折り返しあり+" + set.halfwayPoints + "pt" : "折り返しなし"
   ];
@@ -2375,6 +2455,8 @@ function settingsHtml(s){
   return '<div class="settings"><h3>設定</h3>' +
     settingRowHtml(s, "ラウンド数", "rounds",
       [["1","1回"],["3","3回"],["5","5回"],["7","7回"],["10","10回"]], false) +
+    settingRowHtml(s, "質問回数", "questions",
+      [["10","10回"],["15","15回"],["20","20回"]], false) +
     settingRowHtml(s, "親の決め方", "parentMode",
       [["order","順番"],["random","ランダム"]], false) +
     settingRowHtml(s, "2連続で親にならない", "avoidRepeatParent",
@@ -2402,13 +2484,14 @@ function phaseHtml(s){
           avatarHtml(s, p.id) + '<span class="pname">' + esc(p.name) + '</span>' +
           (p.id === me.id ? '<span class="small">あなた</span>' : '') +
           (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
+          (p.gachaOpen ? '<span class="tag-off">ガチャ中</span>' : '') +
           '</li>';
       }).join("") + '</ul>';
     html += settingsHtml(s);
     if (me.isHost){
       html += '<button class="btn btn-green btn-block" style="margin-top:22px;min-height:60px;font-size:19px" data-action="start" ' +
-        (count >= MIN_PLAYERS ? "" : "disabled") + '>' +
-        (count >= MIN_PLAYERS ? "ゲーム開始（" + count + "人）" : "あと" + (MIN_PLAYERS - count) + "人必要です（2人から開始できます）") + '</button>';
+        ((count >= MIN_PLAYERS && !s.players.some(function(p){ return p.gachaOpen; })) ? "" : "disabled") + '>' +
+        (s.players.some(function(p){ return p.gachaOpen; }) ? "ガチャを開いている人がいます" : (count >= MIN_PLAYERS ? "ゲーム開始（" + count + "人）" : "あと" + (MIN_PLAYERS - count) + "人必要です（2人から開始できます）")) + '</button>';
     } else {
       html += waitingHtml("開始を待っています");
     }
@@ -2551,6 +2634,23 @@ function phaseHtml(s){
       '<button class="btn btn-red btn-block" style="margin-top:20px;" data-action="submit-final">回答する</button>';
     } else {
       html4 += waitingHtml(rest.length ? parentName + "さんの回答待ち" : "判定中");
+      var otherRest = rest.filter(function(cid){ return cid !== me.id; });
+      if (iAmChild && otherRest.length){
+        html4 += '<div class="confirm-box" style="margin-top:18px;">' +
+          '<p class="big">他の子のポケモン予想</p>' +
+          '<p class="small">待ってる間に予想してみよう。結果発表で公開されます（点は付きません）</p>' +
+          otherRest.map(function(cid){
+            var mine = ui.myChildGuesses[cid];
+            return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid) +
+              '<span>' + esc(playerName(s, cid)) + '</span></div>' +
+              '<div class="grow">' + pokemonInputHtml("childguess-" + cid, "ポケモン名") + '</div>' +
+              '<button class="btn btn-yellow" data-action="child-guess" data-id="' + esc(cid) + '">' +
+              (mine ? "変更" : "予想") + '</button></div>' +
+              (mine ? '<p class="small">予想中：' + esc(mine) + '</p>' : '');
+          }).join("") +
+          (ui.error ? '<p class="error-text">' + esc(ui.error) + '</p>' : '') +
+          '</div>';
+      }
     }
     return html4 + hostToolsHtml(s);
   }
@@ -2574,6 +2674,10 @@ function phaseHtml(s){
         if (r.disconnected) note = '<span class="result-note">切断のため正解扱い</span>';
         else if (r.corrected) note = '<span class="result-note">判定を修正しました</span>';
         else if (!r.verified) note = '<span class="result-note">最初の入力と不一致</span>';
+        (r.childGuesses || []).forEach(function(cg){
+          note += '<span class="result-note">' + esc(playerName(s, cg.guesserId)) + 'の予想：' +
+            esc(cg.guess) + (cg.correct ? " 的中！" : "") + '</span>';
+        });
         var pts = (r.parentPoints > 0
             ? '<span class="pts-badge">親 +' + r.parentPoints + 'pt</span>' : '') +
           (r.childPoints > 0
@@ -2628,7 +2732,7 @@ function phaseHtml(s){
 
 function renderHistory(s){
   var panel = $("history-panel");
-  if (s.phase !== "question" && s.phase !== "halfway" && s.phase !== "final"){
+  if (s.phase !== "question" && s.phase !== "halfway" && s.phase !== "final" && s.phase !== "result" && s.phase !== "finalResult"){
     panel.hidden = true; return;
   }
   var rows = s.questions.slice();
@@ -2704,10 +2808,12 @@ function maybeAutoReveal(s){
    ============================================================ */
 function readName(){
   var name = $("my-name").value.trim().slice(0, 12);
-  if (!name){ showHomeError("名前を入力してください。"); $("my-name").focus(); return null; }
+  if (!name){ showHomeError("名前を入力してください。"); $("my-name").style.boxShadow = "0 0 0 3px rgba(239,71,111,.85)"; $("my-name").focus(); return null; }
   me.name = name;
+  try { localStorage.setItem("poketen-name", name); } catch(e){}
   return name;
 }
+$("my-name").addEventListener("input", function(){ $("my-name").style.boxShadow = ""; });
 $("btn-create").addEventListener("click", function(){ if (readName()) createRoom(0); });
 $("btn-join").addEventListener("click", function(){
   if (!readName()) return;
@@ -2917,6 +3023,15 @@ $("phase-panel").addEventListener("click", function(e){
   } else if (action === "cancel-final"){
     ui.confirmFinal = null;
     render();
+  } else if (action === "child-guess"){
+    var targetId = btn.getAttribute("data-id");
+    var input = $("childguess-" + targetId);
+    var canon = canonicalPokemon(input ? input.value : "");
+    if (!canon){ ui.error = "ポケモン名を確認してください。"; render(); return; }
+    ui.error = "";
+    ui.myChildGuesses[targetId] = canon;
+    sendAction({ type:"childGuess", targetId:targetId, guess:canon });
+    render();
   } else if (action === "reveal"){
     me.revealSent = true;
     sendAction({ type:"reveal", name:me.mySecret, salt:me.mySalt });
@@ -2931,6 +3046,56 @@ $("phase-panel").addEventListener("click", function(e){
     resetMyRoundSecrets();
     sendAction({ type:"backToLobby" });
   }
+});
+</script>
+<style>
+#mini-btn{position:fixed;left:14px;bottom:14px;z-index:900;display:none;padding:11px 18px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#mini-btn:focus{outline:none}
+#mini-overlay{position:fixed;inset:0;z-index:950;display:none;background:#101827;padding:0}
+#mini-overlay.open{display:flex;flex-direction:column;align-items:center;gap:10px}
+#mini-frame{flex:1;width:100%;height:100%;border:0;background:#101827}
+#mini-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:951;padding:11px 26px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer}
+#mini-close:focus{outline:none}
+</style>
+<button id="mini-btn" type="button">暇つぶし</button>
+<div id="mini-overlay">
+  <iframe id="mini-frame" title="暇つぶしミニゲーム"></iframe>
+  <button id="mini-close" type="button">閉じる</button>
+</div>
+<script>
+(function(){
+  var btn=document.getElementById("mini-btn"), ov=document.getElementById("mini-overlay"),
+      frame=document.getElementById("mini-frame");
+  window.closeMiniGame=function(){
+    if(!ov.classList.contains("open")) return;
+    ov.classList.remove("open");
+    /* Pause the game inside the frame too, so it does not keep
+       falling (or keep voicing) behind the POKETEN screen. */
+    try{ frame.contentWindow.postMessage({type:"poketen-minigame-pause"},"*"); }catch(e){}
+    if(document.activeElement===frame) frame.blur();
+  };
+  btn.addEventListener("click",function(){
+    if(!frame.getAttribute("src")) frame.setAttribute("src","minigame.html");
+    ov.classList.add("open"); btn.blur();
+  });
+  document.getElementById("mini-close").addEventListener("click",function(){
+    window.closeMiniGame(); this.blur();
+  });
+  setInterval(function(){
+    var st=(typeof me!=="undefined")?me.state:null;
+    btn.style.display=(st&&st.phase&&st.phase!=="lobby")?"block":"none";
+  },500);
+})();
+</script>
+<script>HubAvatar.applyLoginName("my-name");</script>
+<script>
+HubAvatar.mountBar({
+  isStarted: function(){ return !!(me.roomCode && typeof G!=="undefined" && G && G.phase!=="lobby" && G.phase!=="final" && G.phase!=="finalResult"); },
+  onPresence: function(open){
+    if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; broadcast(); } }
+    else if (me.roomCode) sendAction({type:"gacha", open:open});
+  },
+  onLeave: function(){ try{ if(me.peer) me.peer.destroy(); }catch(e){} }
 });
 </script>
 </body>

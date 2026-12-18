@@ -9,7 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../shared/peerjs.min.js"></script>
+<script src="../shared/room-peer.js"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -364,6 +365,12 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
+<link rel="stylesheet" href="../shared/deco.css">
+<script src="../shared/deco.js"></script>
+<script src="../shared/hub-avatar.js"></script>
+<link rel="stylesheet" href="../shared/deco.css">
+<script src="../shared/deco.js"></script>
+<script src="../shared/hub-avatar.js"></script>
 </head>
 <body>
 <button class="sound-toggle" id="sound-toggle" type="button" aria-label="効果音のオン・オフ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -537,7 +544,7 @@ var GENRES = [
 
 var MODES = [
   { id:"point",    name:"ポイントマッチ", desc:"全員で打線を組み、他の人と一致した分だけポイント。誰かと完全に一致したら得点2倍。" },
-  { id:"guess",    name:"打順予想",       desc:"監督役の1人が打線を組み、他の全員でその打順を予想する。一致した数だけポイント、パーフェクトは2倍。" },
+  { id:"guess",    name:"打順予想",       desc:"監督役の1人が打線を組み、他の全員でその打順を予想する。監督と一致した打順ごとに2ポイント、パーフェクトは2倍。" },
   { id:"allmatch", name:"全員一致",       desc:"全員の打線が完全に揃ったらクリア。ポイントなしの協力モード。一発勝負。" }
 ];
 var PLAYER_COLORS = ["#ef3e4a","#2f7de1","#1f9d63","#f07d18","#8b5cf6","#e75480"];
@@ -587,9 +594,9 @@ function playerColor(state,id){
   if (state) for (var i=0;i<state.players.length;i++) if (state.players[i].id===id) idx=i;
   return PLAYER_COLORS[idx % PLAYER_COLORS.length];
 }
-function avatarHtml(state,id){
-  var name=playerName(state,id);
-  return '<span class="avatar" style="background:'+playerColor(state,id)+'">'+esc(name?name.charAt(0):"?")+'</span>';
+function avatarHtml(state, id){
+  var p = playerById(state, id);
+  return HubAvatar.html(p, 56, playerColor(state, id));
 }
 function connectedIds(state){
   return state.players.filter(function(p){ return p.connected; }).map(function(p){ return p.id; });
@@ -599,10 +606,39 @@ function connectedIds(state){
 var soundOn = true;
 try { soundOn = localStorage.getItem("dasen-sound") !== "off"; } catch(e){}
 var audioCtx = null;
+
+var soundToastTimer = null;
+function showSoundToast(on){
+  var el = document.getElementById("sound-toast");
+  if (!el){
+    el = document.createElement("div");
+    el.id = "sound-toast";
+    el.setAttribute("role", "status");
+    el.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(8px);z-index:9999;background:rgba(15,23,42,.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;letter-spacing:.04em;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;";
+    document.body.appendChild(el);
+  }
+  el.textContent = on ? "効果音 ON" : "効果音 OFF";
+  el.style.opacity = "1";
+  el.style.transform = "translateX(-50%) translateY(0)";
+  clearTimeout(soundToastTimer);
+  soundToastTimer = setTimeout(function(){
+    el.style.opacity = "0";
+    el.style.transform = "translateX(-50%) translateY(8px)";
+  }, 1400);
+}
+function unlockAudio(){
+  try {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext))
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  } catch(e){}
+}
+document.addEventListener("pointerdown", unlockAudio, { once:true });
 function beep(freq, dur, delay){
   if (!soundOn) return;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
     var t = audioCtx.currentTime + (delay||0);
     var o = audioCtx.createOscillator(), g = audioCtx.createGain();
     o.type="sine"; o.frequency.value=freq;
@@ -677,11 +713,11 @@ function broadcast(){
   render();
 }
 /* 接続切れの人を追い出して進行を再開する（ホストのみ） */
-function hostKickPlayer(id){
+function hostKickPlayer(id, skipConfirm){
   if (!me.isHost || id === me.id) return;
   var p = playerById(G, id);
   if (!p) return;
-  if (!confirm(p.name + " を部屋から追い出しますか？")) return;
+  if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
   try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
   delete host.conns[id];
   if (host.cpuTimers[id]){ clearTimeout(host.cpuTimers[id]); delete host.cpuTimers[id]; }
@@ -743,6 +779,7 @@ function setHostTimer(ms, fn){ clearHostTimer(); host.timer=setTimeout(fn, ms); 
 
 function hostStartGame(){
   if (!me.isHost || G.phase!=="lobby") return;
+  if (G.players.some(function(p){ return p.gachaOpen; })) return;
   var ids = connectedIds(G);
   if (ids.length < 1) return;
   G.scores = {};
@@ -889,12 +926,12 @@ function hostReveal(){
       var m = 0;
       for (var r=0;r<9;r++) if (orders[id][r]===repOrder[r]) m++;
       matchCounts.push(m);
-      if (m===9){ roundScores[id]=18; perfectIds.push(id); }
-      else roundScores[id]=m;
+      if (m===9){ roundScores[id]=36; perfectIds.push(id); }
+      else roundScores[id]=m*2;
     });
     if (matchCounts.length){
       var avg = matchCounts.reduce(function(a,b){return a+b;},0) / matchCounts.length;
-      roundScores[G.repId] = Math.round(avg);
+      roundScores[G.repId] = Math.round(avg*2);
     }
   } else { /* allmatch */
     for (var r2=0;r2<9;r2++){
@@ -933,6 +970,7 @@ function hostBackToLobby(){
   broadcast();
 }
 function hostHandleAction(pid, msg){
+  if (msg.type === "gacha"){ var gp = playerById(G, pid); if (gp){ gp.gachaOpen = !!msg.open; broadcast(); } return; }
   if (!me.isHost || !msg) return;
   if (msg.type==="vote" && G.phase==="vote" && G.genreCandidates.indexOf(msg.genreId)>=0){
     if (host.votes[pid]) return;
@@ -978,6 +1016,7 @@ function showHomeError(text){
   var el = $("home-error");
   el.textContent = text || "";
   el.hidden = !text;
+  if (text) try { el.scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(e){}
 }
 function showBanner(text){
   var el = $("banner");
@@ -988,10 +1027,23 @@ function ensurePeerLoaded(onReady, onFail){
   if (typeof Peer !== "undefined"){ onReady(); return; }
   var script = document.createElement("script");
   var done = false;
-  script.onload = function(){ if (!done){ done=true; (typeof Peer!=="undefined" ? onReady : onFail)(); } };
-  script.onerror = function(){ if (!done){ done=true; onFail(); } };
+  var timer = setTimeout(function(){ if (!done){ done=true; onFail(); } }, 8000);
+  script.onload = function(){ if (!done){ done=true; clearTimeout(timer); (typeof Peer!=="undefined" ? onReady : onFail)(); } };
+  script.onerror = function(){ if (!done){ done=true; clearTimeout(timer); onFail(); } };
   script.src = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
   document.head.appendChild(script);
+}
+function setHomeButtonsEnabled(enabled, busy){
+  var c = $("btn-create"), j = $("btn-join");
+  if (c && !c.dataset.label) c.dataset.label = c.textContent;
+  if (j && !j.dataset.label) j.dataset.label = j.textContent;
+  if (c){ c.disabled = !enabled; c.textContent = (!enabled && busy === "create") ? "作成中…" : c.dataset.label; }
+  if (j){ j.disabled = !enabled; j.textContent = (!enabled && busy === "join") ? "接続中…" : j.dataset.label; }
+}
+function flagNameInput(){
+  var input = $("name-input");
+  input.style.boxShadow = "0 0 0 3px rgba(239,71,111,.85)";
+  input.focus();
 }
 function enterGame(){
   $("screen-home").hidden = true;
@@ -1019,8 +1071,8 @@ function setupHostPeer(peer){
         }
         host.conns[pid] = conn;
         host.connPid[conn.peer] = pid;
-        if (existing){ existing.name = name2; existing.connected = true; }
-        else { G.players.push({ id:pid, name:name2, connected:true }); G.scores[pid] = G.scores[pid] || 0; }
+        if (existing){ existing.name = name2; existing.connected = true; if (msg.deco) existing.deco = msg.deco; }
+        else { G.players.push({ id:pid, name:name2, connected:true, deco:msg.deco||null }); G.scores[pid] = G.scores[pid] || 0; }
         if (host.cpuTimers[pid]){ clearTimeout(host.cpuTimers[pid]); delete host.cpuTimers[pid]; }
         conn.send({ type:"welcome", yourId:pid, roomCode:me.roomCode });
         broadcast();
@@ -1034,12 +1086,8 @@ function setupHostPeer(peer){
       delete host.connPid[conn.peer];
       if (!pid) return;
       if (host.conns[pid] === conn) delete host.conns[pid];
-      var p = playerById(G, pid);
-      if (p) p.connected = false;
-      if (G.phase==="lobby"){
-        G.players = G.players.filter(function(x){ return x.id!==pid; });
-      }
-      broadcast();
+      /* 退出・切断した人は完全に退出扱い（消える） */
+      hostKickPlayer(pid, true);
       /* 切断した人はCPUが代行する */
       scheduleCpuSubstitutes();
     });
@@ -1068,17 +1116,28 @@ function keepPeerConnected(peer){
 }
 function createRoom(){
   var name = $("name-input").value.trim();
-  if (!name){ showHomeError("なまえを入力してください。"); return; }
+  if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
   me.name = name;
-  showHomeError("部屋を作成しています…");
+  try { localStorage.setItem("dasen-name", name); } catch(e){}
+  showHomeError(createRetries > 0
+    ? "接続に時間がかかっています。もう一度試しています…（" + (createRetries + 1) + "回目）"
+    : "部屋を作成しています…");
+  setHomeButtonsEnabled(false, "create");
   ensurePeerLoaded(function(){
     var code = randomCode();
-    var peer = new Peer(PEER_PREFIX + code);
+    var peer;
+    try { peer = new Peer(PEER_PREFIX + code); }
+    catch(e){
+      setHomeButtonsEnabled(true);
+      showHomeError("部屋を作れませんでした。このブラウザではオンライン接続が使えない可能性があります。別のブラウザでお試しください。");
+      return;
+    }
     me.peer = peer;
     keepPeerConnected(peer);
     var settled = false;
     var timeout = setTimeout(function(){
       if (settled) return; settled = true;
+      setHomeButtonsEnabled(true);
       showHomeError("部屋の作成に失敗しました。ネットワークを確認して、もう一度お試しください。");
       try { peer.destroy(); } catch(e){}
     }, 12000);
@@ -1087,7 +1146,7 @@ function createRoom(){
       me.isHost = true; me.roomCode = code;
       G = newPublicState();
       G.hostId = me.id;
-      G.players = [{ id:me.id, name:me.name, connected:true }];
+      G.players = [{ id:me.id, name:me.name, connected:true, deco:HubAvatar.myDeco() }];
       G.scores[me.id] = 0;
       me.state = G;
       createRetries = 0;
@@ -1100,23 +1159,28 @@ function createRoom(){
       if (!settled){
         settled = true; clearTimeout(timeout);
         if (type === "unavailable-id" || type === "network" || type === "socket-closed" || type === "socket-error" || type === "server-error") createRoomRetry();
-        else showHomeError("部屋の作成に失敗しました。もう一度お試しください。");
+        else { setHomeButtonsEnabled(true); showHomeError("部屋の作成に失敗しました。もう一度お試しください。"); }
       } else if (type !== "network" && type !== "socket-closed" && type !== "socket-error" && type !== "unavailable-id") {
         showBanner("通信エラーが発生しました。参加者がつながらない場合は部屋を作り直してください。");
       }
     });
-  }, function(){ showHomeError("通信ライブラリを読み込めませんでした。ネットワークを確認してください。"); });
+  }, function(){ setHomeButtonsEnabled(true); showHomeError("通信ライブラリを読み込めませんでした。ネットワークを確認してください。"); });
 }
 var createRetries = 0;
 function createRoomRetry(){
-  if (++createRetries > 5){ showHomeError("部屋の作成に失敗しました。もう一度お試しください。"); createRetries=0; return; }
+  if (++createRetries > 3){ setHomeButtonsEnabled(true); showHomeError("部屋の作成に失敗しました。ネットワークを確認して、もう一度お試しください。"); createRetries=0; return; }
+  /* 失敗したPeerを残すと古い部屋コードの登録が生き続けるので破棄する */
+  try { if (me.peer) me.peer.destroy(); } catch(e){}
+  me.peer = null;
   createRoom();
 }
 /* ホストが切断したら後継者が部屋コードを引き継ぐ */
 function becomeHost(attempt){
   attempt = attempt || 0;
   if (!me.backup){ showBanner("ホストとの接続が切れました。部屋を作り直してください。"); return; }
-  var peer = new Peer(PEER_PREFIX + me.roomCode);
+  var peer;
+  try { peer = new Peer(PEER_PREFIX + me.roomCode); }
+  catch(e){ showBanner("ホストを引き継げませんでした。部屋を作り直してください。"); return; }
   keepPeerConnected(peer);
   var opened = false;
   peer.on("open", function(){
@@ -1159,7 +1223,7 @@ function connectToHost(onWelcome, onFail){
   var conn = me.peer.connect(PEER_PREFIX + me.roomCode, { reliable:true });
   me.hostConn = conn;
   var welcomed = false;
-  conn.on("open", function(){ conn.send({ type:"hello", name:me.name, playerId:me.id }); });
+  conn.on("open", function(){ conn.send({ type:"hello", name:me.name, playerId:me.id, deco:HubAvatar.myDeco() }); });
   conn.on("data", function(msg){
     if (!msg) return;
     if (msg.type === "welcome"){
@@ -1200,18 +1264,27 @@ function joinRoom(attempt){
   attempt = attempt || 0;
   var name = $("name-input").value.trim();
   var code = $("join-code").value.trim().toUpperCase();
-  if (!name){ showHomeError("なまえを入力してください。"); return; }
+  if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
   if (code.length !== 6){ showHomeError("部屋コードは6文字です。"); return; }
   me.name = name;
+  try { localStorage.setItem("dasen-name", name); } catch(e){}
   showHomeError("接続しています…");
+  setHomeButtonsEnabled(false, "join");
   ensurePeerLoaded(function(){
-    var peer = new Peer();
+    var peer;
+    try { peer = new Peer(); }
+    catch(e){
+      setHomeButtonsEnabled(true);
+      showHomeError("接続できませんでした。このブラウザではオンライン接続が使えない可能性があります。別のブラウザでお試しください。");
+      return;
+    }
     me.peer = peer; me.isHost = false; me.roomCode = code;
     keepPeerConnected(peer);
     var settled = false;
     var connectStarted = false;
     function fail(text){
       if (settled) return; settled = true;
+      setHomeButtonsEnabled(true);
       showHomeError(text);
       try { peer.destroy(); } catch(e){}
     }
@@ -1233,7 +1306,7 @@ function joinRoom(attempt){
     peer.on("error", function(err){
       if (!settled){
         clearTimeout(timeout);
-        if (err && (err.type === "peer-unavailable" || err.type === "network" || err.type === "socket-closed" || err.type === "socket-error") && attempt < 15){
+        if (err && (err.type === "peer-unavailable" || err.type === "network" || err.type === "socket-closed" || err.type === "socket-error") && attempt < 5){
           /* ホストが再接続中で一時的に見つからないことがあるので、少し待って再試行する */
           settled = true;
           try { peer.destroy(); } catch(e){}
@@ -1244,7 +1317,7 @@ function joinRoom(attempt){
         else fail("接続できませんでした。もう一度お試しください。");
       }
     });
-  }, function(){ showHomeError("通信ライブラリを読み込めませんでした。ネットワークを確認してください。"); });
+  }, function(){ setHomeButtonsEnabled(true); showHomeError("通信ライブラリを読み込めませんでした。ネットワークを確認してください。"); });
 }
 </script>
 <script>
@@ -1362,6 +1435,7 @@ function lobbyHtml(state){
         var tag = "";
         if (p.id===state.hostId) tag += '<span class="tag">ホスト</span>';
         if (!p.connected) tag += '<span class="tag">接続切れ</span>';
+        if (p.gachaOpen) tag += '<span class="tag">ガチャ中</span>';
         var kick = (me.isHost && !p.connected && p.id!==me.id)
           ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
         return '<div class="member-row'+(p.connected?"":" off")+'">'
@@ -1398,7 +1472,7 @@ function lobbyHtml(state){
   if (me.isHost){
     var n = connectedIds(state).length;
     html += '<button class="btn btn-green btn-block" id="btn-start" style="min-height:60px;font-size:19px"'
-      + (n<2 ? ' disabled>あと1人必要です（2人から開始できます）' : '>ゲーム開始（'+n+'人）') + '</button>';
+      + (state.players.some(function(p){ return p.gachaOpen; }) ? ' disabled>ガチャを開いている人がいます' : (n<2 ? ' disabled>あと1人必要です（2人から開始できます）' : '>ゲーム開始（'+n+'人）')) + '</button>';
   } else {
     html += '<div class="waiting"><div class="big">待機中…</div><p class="muted">ホストが開始すると始まります。</p></div>';
   }
@@ -1945,6 +2019,7 @@ function endDrag(){
 $("btn-create").addEventListener("click", createRoom);
 $("btn-join").addEventListener("click", joinRoom);
 $("join-code").addEventListener("keydown", function(ev){ if (ev.key==="Enter") joinRoom(); });
+$("name-input").addEventListener("input", function(){ $("name-input").style.boxShadow = ""; });
 $("name-input").addEventListener("keydown", function(ev){ if (ev.key==="Enter") createRoom(); });
 try {
   var savedName = localStorage.getItem("dasen-name");
@@ -1969,9 +2044,21 @@ $("sound-toggle").addEventListener("click", function(){
   soundOn = !soundOn;
   try { localStorage.setItem("dasen-sound", soundOn ? "on" : "off"); } catch(e){}
   updateSoundIcon();
-  if (soundOn) beep(660,.1,0);
+  showSoundToast(soundOn);
+  if (soundOn){ unlockAudio(); beep(660,.1,0); }
 });
 updateSoundIcon();
+</script>
+<script>HubAvatar.applyLoginName("name-input");</script>
+<script>
+HubAvatar.mountBar({
+  isStarted: function(){ return !!(me.roomCode && typeof G!=="undefined" && G && G.phase!=="lobby" && G.phase!=="final" && G.phase!=="finalResult"); },
+  onPresence: function(open){
+    if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; broadcast(); } }
+    else if (me.roomCode) sendAction({type:"gacha", open:open});
+  },
+  onLeave: function(){ try{ if(me.peer) me.peer.destroy(); }catch(e){} }
+});
 </script>
 </body>
 </html>
