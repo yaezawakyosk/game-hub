@@ -93,7 +93,7 @@
     try { return new URLSearchParams(location.search).get('demo') === '1'; } catch (e) { return false; }
   })();
   function demoProfile() {
-    return { id: 'demo', name: 'デモ', coins: 30000, icons: [], selected_icon: null, last_daily_claim: null, demo: true };
+    return { id: 'demo', name: 'デモ', coins: 1000, icons: [], selected_icon: null, last_daily_claim: null, demo: true };
   }
 
   var client = null;
@@ -299,7 +299,7 @@
         // トリガーが未設定でも動くよう、無ければクライアント側で作る
         var name = (state.user.user_metadata && state.user.user_metadata.name) || 'プレイヤー';
         return getClient().from('profiles')
-          .insert({ id: state.user.id, name: name, coins: 300, icons: [], selected_icon: null })
+          .insert({ id: state.user.id, name: name, coins: 1000, icons: [], selected_icon: null })
           .select().single()
           .then(function (res2) {
             if (res2.error) throw res2.error;
