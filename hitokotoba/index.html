@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261218c"></script>
-<script src="../shared/room-peer.js?v=20261218c"></script>
+<script src="../shared/peerjs.min.js?v=20261218d"></script>
+<script src="../shared/room-peer.js?v=20261218d"></script>
 <style>
   *{box-sizing:border-box}
   :root{--navy:#43304d;--ink:#43304d;--line:#f0d7e4;--muted:#8a6d84;
@@ -131,7 +131,6 @@
   .topbar .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .pill{background:#fff;color:var(--ink);box-shadow:0 3px 10px rgba(214,120,160,.25);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:900;white-space:nowrap}
   .pill.correct{background:#fff3c4;color:#8a5a00}
-  .btn-leave{background:#fff;border:2px solid #ffb3cd;color:var(--ink);border-radius:11px;padding:8px 16px;font-weight:900;min-height:40px}
   .banner{display:none;background:#ffe3e8;color:#b02a4a;border-radius:16px;padding:16px 20px;font-weight:700;line-height:1.7;margin-bottom:16px}
   .banner.show{display:block}
   .members{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
@@ -246,12 +245,12 @@
     .hero h1 .ch,.hint-card.flip,.fade-later,.suspense .answer-word,.suspense .suspense-text,.logo-sub{animation-duration:.01s}
   }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261218c">
-<script src="../shared/deco.js?v=20261218c"></script>
-<script src="../shared/hub-avatar.js?v=20261218c"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261218c">
-<script src="../shared/deco.js?v=20261218c"></script>
-<script src="../shared/hub-avatar.js?v=20261218c"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261218d">
+<script src="../shared/deco.js?v=20261218d"></script>
+<script src="../shared/hub-avatar.js?v=20261218d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261218d">
+<script src="../shared/deco.js?v=20261218d"></script>
+<script src="../shared/hub-avatar.js?v=20261218d"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 </head>
 <body>
@@ -303,7 +302,6 @@
       <div class="meta">
         <span class="pill correct" id="meta-correct" hidden></span>
         <span class="pill" id="meta-round"></span>
-        <button class="btn-leave" id="btn-leave">退出</button>
       </div>
     </div>
     <div class="banner" id="banner"></div>
@@ -1211,7 +1209,7 @@ function createRoom(){
   var name = $("name-input").value.trim();
   if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
   me.name = name;
-  try { localStorage.setItem("hitokotoba-name", name); } catch(e){}
+  try { localStorage.setItem("hitokotoba-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
   showHomeError(createRetries > 0
     ? "接続に時間がかかっています。もう一度試しています…（" + (createRetries + 1) + "回目）"
     : "部屋を作成しています…");
@@ -1359,7 +1357,7 @@ function joinRoom(attempt){
   if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
   if (code.length !== 6){ showHomeError("部屋コードは6文字です。"); return; }
   me.name = name;
-  try { localStorage.setItem("hitokotoba-name", name); } catch(e){}
+  try { localStorage.setItem("hitokotoba-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
   showHomeError("接続しています…");
   setHomeButtonsEnabled(false, "join");
   ensurePeerLoaded(function(){
@@ -1733,18 +1731,12 @@ try {
   if (savedName) $("name-input").value = savedName;
 } catch(e){}
 $("name-input").addEventListener("change", function(){
-  try { localStorage.setItem("hitokotoba-name", $("name-input").value.trim()); } catch(e){}
+  try { localStorage.setItem("hitokotoba-name", $("name-input").value.trim()); try { HubAvatar.setName($("name-input").value); } catch(e){} } catch(e){}
 });
 $("btn-copy").addEventListener("click", function(){
   var done = function(){ $("btn-copy").textContent = "コピー済み"; setTimeout(function(){ $("btn-copy").textContent="コピー"; },1500); };
   if (navigator.clipboard && navigator.clipboard.writeText)
     navigator.clipboard.writeText(me.roomCode).then(done).catch(function(){});
-});
-$("btn-leave").addEventListener("click", function(){
-  if (confirm("部屋から退出しますか？")){
-    try { if (me.peer) me.peer.destroy(); } catch(e){}
-    location.reload();
-  }
 });
 function updateSoundIcon(){ $("sound-toggle").classList.toggle("off", !soundOn); }
 $("sound-toggle").addEventListener("click", function(){
@@ -1759,6 +1751,14 @@ updateSoundIcon();
 <script>HubAvatar.applyLoginName("name-input");</script>
 <script>
 HubAvatar.mountBar({
+  getSelf: function(){
+    var st = (typeof G !== "undefined" && G && G.players) ? G : (me.state && me.state.players ? me.state : null);
+    var p = st ? playerById(st, me.id) : null;
+    if (p) return { name: p.name, color: playerColor(st, me.id) };
+    if (me.name) return { name: me.name };
+    var inp = document.getElementById("name-input");
+    return (inp && inp.value.trim()) ? { name: inp.value.trim() } : null;
+  },
   isStarted: function(){ return !!(me.roomCode && typeof G!=="undefined" && G && G.phase!=="lobby" && G.phase!=="final" && G.phase!=="finalResult"); },
   onPresence: function(open){
     if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; broadcast(); } }

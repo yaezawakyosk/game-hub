@@ -5,6 +5,10 @@
    - HubAvatar.myName(): ゲーム側で使っている名前（poketap-name 等）から推定
 */
 window.HubAvatar = (function(){
+  var NAME_KEYS = ["poketap-name","poketen-name","dasen-name","hitokotoba-name","hilo-name"];
+  var currentName = null;   /* このページで使っている名前（入力欄・室内プレイヤーと一致させる） */
+  var currentColor = null;  /* 室内での自分のアバター色 */
+  var loginInputs = [];     /* applyLoginName 済みの入力欄（ログイン状態が後から変わっても追従） */
   function myDeco(){
     try { return (window.Deco && Deco.getEquip) ? Deco.getEquip() : null; } catch(e){ return null; }
   }
@@ -14,28 +18,62 @@ window.HubAvatar = (function(){
   }
   function myName(){
     var an = accountName(); if (an) return an;
-    var keys = ["poketap-name","poketen-name","dasen-name","hitokotoba-name","hilo-name"];
-    try { for (var i=0;i<keys.length;i++){ var v = localStorage.getItem(keys[i]); if (v) return v; } } catch(e){}
+    if (currentName) return currentName;
+    try {
+      var unified = localStorage.getItem("gamehub-name");
+      if (unified) return unified;
+      for (var i=0;i<NAME_KEYS.length;i++){ var v = localStorage.getItem(NAME_KEYS[i]); if (v) return v; }
+    } catch(e){}
     return "ゲスト";
   }
-  /* ログイン中は名前入力をスキップ: 入力欄にアカウント名を入れて隠し、ログイン中表示に置き換える */
+  /* 名前を全ゲーム共通で保存し、右上バーにも即反映する */
+  function setName(name, color){
+    name = String(name == null ? "" : name).trim().slice(0, 12);
+    if (color) currentColor = color;
+    if (!name) return;
+    currentName = name;
+    try {
+      localStorage.setItem("gamehub-name", name);
+      for (var i=0;i<NAME_KEYS.length;i++) localStorage.setItem(NAME_KEYS[i], name);
+    } catch(e){}
+  }
+  function setSelf(name, color){ setName(name, color); }
+  /* ログイン中は名前入力をスキップ: 入力欄にアカウント名を入れて隠し、ログイン中表示に置き換える。
+     未ログインでも全ゲーム共通の名前を入れておき、入力したら右上バーと同期する */
   function applyLoginName(inputId){
     var input = document.getElementById(inputId); if (!input) return false;
+    if (loginInputs.indexOf(inputId) < 0) loginInputs.push(inputId);
+    if (!input.dataset.hubNameSync){
+      input.dataset.hubNameSync = "1";
+      input.addEventListener("input", function(){
+        if (!accountName()) setName(input.value);
+      });
+    }
     var name = accountName();
+    var oldNote = document.getElementById("hubLoginNote-" + inputId);
     if (!name){
-      /* 未ログインでも、他のゲームで使った名前があれば入れておく（空欄のまま
-         「部屋を作る」を押して無反応に見えるのを防ぐ） */
+      if (oldNote) oldNote.remove();
+      var label0 = document.querySelector('label[for="' + inputId + '"]') || input.closest("label");
+      if (label0) label0.style.display = "";
+      input.style.display = "";
+      /* 共通名で上書きする（ゲームごとに古い名前が残って右上と食い違うのを防ぐ） */
       var saved = myName();
-      if (saved && saved !== "ゲスト" && !input.value) input.value = saved;
+      if (saved && saved !== "ゲスト") input.value = saved;
+      if (input.value.trim()) currentName = input.value.trim();
       return false;
     }
     input.value = name;
+    currentName = name;
     var label = document.querySelector('label[for="' + inputId + '"]') || input.closest("label");
+    if (oldNote){
+      oldNote.innerHTML = html({ name: name, deco: myDeco() }, 40, currentColor) + "<span>" + String(name).replace(/[<>&]/g,"") + "（ログイン中）</span>";
+      return true;
+    }
     var note = document.createElement("div");
+    note.id = "hubLoginNote-" + inputId;
     note.style.cssText = "display:flex;align-items:center;gap:8px;font-weight:800;margin:6px 0";
-    note.innerHTML = html({ name: name, deco: myDeco() }, 40) + "<span>" + String(name).replace(/[<>&]/g,"") + "（ログイン中）</span>";
-    if (label && label !== input) { label.style.display = "none"; label.parentNode.insertBefore(note, label); }
-    else if (label) { label.style.display = "none"; label.parentNode.insertBefore(note, label); }
+    note.innerHTML = html({ name: name, deco: myDeco() }, 40, currentColor) + "<span>" + String(name).replace(/[<>&]/g,"") + "（ログイン中）</span>";
+    if (label) { label.style.display = "none"; label.parentNode.insertBefore(note, label); }
     else { input.style.display = "none"; input.parentNode.insertBefore(note, input); }
     return true;
   }
@@ -46,13 +84,14 @@ window.HubAvatar = (function(){
     return '<span style="display:inline-grid;place-items:center;width:'+size+'px;height:'+size+'px;border-radius:50%;background:'+(fallbackColor||"#4361ee")+';color:#fff;font-weight:900">'+String(name).charAt(0)+'</span>';
   }
   function selfHTML(size, fallbackColor){
-    return html({ name: myName(), deco: myDeco() }, size, fallbackColor);
+    return html({ name: myName(), deco: myDeco() }, size, fallbackColor || currentColor);
   }
 
   /* ゲームページ右上の共通バー: アカウント情報 + ガチャボタン + ゲーム置き場へ戻る
      opts.isStarted(): ゲーム開始中なら true（ガチャボタン無効化）
      opts.onPresence(open): 自分がガチャを開いた/閉じた時に呼ばれる
-     opts.onLeave(): ゲーム置き場へ戻る直前に呼ばれる（退出処理） */
+     opts.onLeave(): ゲーム置き場へ戻る直前に呼ばれる（退出処理）
+     opts.getSelf(): 室内の自分 {name, color}（右上バーとリンク） */
 
   function toast(msg){
     var el=document.getElementById('hubToast');
@@ -104,8 +143,8 @@ window.HubAvatar = (function(){
           '<div style="font-size:18px;font-weight:900;margin-bottom:8px">ゲーム置き場へ戻りますか？</div>' +
           '<div style="font-size:13.5px;line-height:1.6;color:#cbd6f5;margin-bottom:18px">部屋やゲームから退出します。</div>' +
           '<div style="display:flex;gap:10px;justify-content:center">' +
-            '<button type="button" id="hubLeaveCancel" style="flex:1;padding:11px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#eaf0ff;font-weight:800;cursor:pointer">キャンセル</button>' +
             '<button type="button" id="hubLeaveOk" style="flex:1;padding:11px 14px;border-radius:999px;border:0;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);color:#2b1d00;font-weight:900;cursor:pointer">戻る</button>' +
+            '<button type="button" id="hubLeaveCancel" style="flex:1;padding:11px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#eaf0ff;font-weight:800;cursor:pointer">キャンセル</button>' +
           '</div>' +
         '</div>';
       document.body.appendChild(ov);
@@ -130,7 +169,15 @@ window.HubAvatar = (function(){
       gbtn.setAttribute("aria-disabled", started ? "true" : "false");
       gbtn.title = started ? "ゲーム中は開けません" : "";
       bar.classList.toggle("started", started);
-      bar.querySelector("#hubBarSelf").innerHTML = selfHTML(32) + "<span class=\"nm\">" + String(myName()).replace(/[<>&]/g,"") + "</span>";
+      /* 室内プレイヤー（名前・色）を右上バーにリンクさせる */
+      var self = null;
+      try { self = (opts.getSelf && opts.getSelf()) || null; } catch(e){}
+      if (self && self.name) setName(self.name, self.color);
+      else if (self && self.color) currentColor = self.color;
+      /* ログイン状態が後から変わったら名前欄も追従させる */
+      for (var li=0; li<loginInputs.length; li++) applyLoginName(loginInputs[li]);
+      var dispName = (self && self.name) || myName();
+      bar.querySelector("#hubBarSelf").innerHTML = html({ name: dispName, deco: myDeco() }, 32, (self && self.color) || currentColor) + "<span class=\"nm\">" + String(dispName).replace(/[<>&]/g,"") + "</span>";
       var ts = 0;
       try { ts = +localStorage.getItem("hub-gacha-presence") || 0; } catch(e){}
       var open = Date.now() - ts < 4000;
@@ -139,5 +186,5 @@ window.HubAvatar = (function(){
     tick();
     setInterval(tick, 1000);
   }
-  return { myDeco: myDeco, myName: myName, accountName: accountName, applyLoginName: applyLoginName, mountBar: mountBar, html: html, selfHTML: selfHTML, toast: toast };
+  return { myDeco: myDeco, myName: myName, setName: setName, setSelf: setSelf, accountName: accountName, applyLoginName: applyLoginName, mountBar: mountBar, html: html, selfHTML: selfHTML, toast: toast };
 })();

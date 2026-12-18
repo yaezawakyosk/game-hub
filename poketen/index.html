@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261218c"></script>
-<script src="../shared/room-peer.js?v=20261218c"></script>
+<script src="../shared/peerjs.min.js?v=20261218d"></script>
+<script src="../shared/room-peer.js?v=20261218d"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -107,7 +107,6 @@
   .room-code .code{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:32px; letter-spacing:.22em; color:var(--yellow); line-height:1; }
   .topbar .meta{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .pill{ background:rgba(255,255,255,.14); color:#fff; border-radius:999px; padding:6px 14px; font-size:13px; font-weight:900; }
-  .btn-leave{ background:transparent; border:2px solid rgba(255,255,255,.45); color:#fff; border-radius:11px; padding:8px 16px; font-weight:900; min-height:40px; }
   /* 効果音ON/OFF（個人設定。自分のブラウザだけに効く）。右上固定（右下はNetlifyバッジと重なるため） */
   .sound-toggle{
     position:fixed; right:16px; z-index:90;
@@ -516,9 +515,9 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261218c">
-<script src="../shared/deco.js?v=20261218c"></script>
-<script src="../shared/hub-avatar.js?v=20261218c"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261218d">
+<script src="../shared/deco.js?v=20261218d"></script>
+<script src="../shared/hub-avatar.js?v=20261218d"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 </head>
 <body>
@@ -572,7 +571,6 @@
       </div>
       <div class="meta">
         <span class="pill" id="round-pill">ラウンド 1</span>
-        <button class="btn-leave" id="btn-leave">退出</button>
       </div>
     </div>
     <div class="members" id="members"></div>
@@ -1642,7 +1640,7 @@ function handleAction(senderId, msg){
 function sendAction(msg){
   if (me.isHost) handleAction(me.id, msg);
   else if (me.hostConn && me.hostConn.open) me.hostConn.send(msg);
-  else showBanner("ホストとの接続が切れています。退出して入り直してください。");
+  else showBanner("ホストとの接続が切れています。ゲーム置き場へ戻って入り直してください。");
 }
 
 /* ============================================================
@@ -1699,7 +1697,8 @@ function showHomeInfo(text){
   try { el.scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(e){}
 }
 function showBanner(text){
-  var el = $("game-banner"); el.textContent = text; el.classList.add("show");
+  var el = $("game-banner"); el.textContent = text || "";
+  el.classList.toggle("show", !!text);
 }
 function enterGameScreen(){
   $("hero").hidden = true;
@@ -1956,10 +1955,10 @@ function onGuestDisconnect(conn){
 /* ホストが切断したら後継者が部屋コードを引き継ぐ */
 function becomeHost(attempt){
   attempt = attempt || 0;
-  if (!me.backup){ showBanner("ホストとの接続が切れました。退出して入り直してください。"); return; }
+  if (!me.backup){ showBanner("ホストとの接続が切れました。ゲーム置き場へ戻って入り直してください。"); return; }
   var peer;
   try { peer = new Peer(PEER_PREFIX + me.roomCode); }
-  catch(e){ showBanner("ホストを引き継げませんでした。退出して入り直してください。"); return; }
+  catch(e){ showBanner("ホストを引き継げませんでした。ゲーム置き場へ戻って入り直してください。"); return; }
   keepPeerConnected(peer);
   var opened = false;
   peer.on("open", function(){
@@ -1987,7 +1986,7 @@ function becomeHost(attempt){
     if (opened) return;
     try { peer.destroy(); } catch(e){}
     if (attempt < 10) setTimeout(function(){ becomeHost(attempt + 1); }, 2000);
-    else showBanner("ホストの引き継ぎに失敗しました。退出して入り直してください。");
+    else showBanner("ホストの引き継ぎに失敗しました。ゲーム置き場へ戻って入り直してください。");
   });
 }
 function connectToHost(onWelcome, onFail){
@@ -2094,7 +2093,7 @@ function joinRoom(code, attempt){
     var type = (err && err.type) || "unknown";
     if (welcomed){
       if (type === "network" || type === "socket-closed" || type === "socket-error" || type === "unavailable-id") return;
-      showBanner("通信エラーが発生しました。つながらない場合は退出して入り直してください。");
+      showBanner("通信エラーが発生しました。つながらない場合はゲーム置き場へ戻って入り直してください。");
       return;
     }
     if ((type === "peer-unavailable" || type === "network" || type === "socket-closed" || type === "socket-error") && attempt < 5){
@@ -2811,7 +2810,7 @@ function readName(){
   var name = $("my-name").value.trim().slice(0, 12);
   if (!name){ showHomeError("名前を入力してください。"); $("my-name").style.boxShadow = "0 0 0 3px rgba(239,71,111,.85)"; $("my-name").focus(); return null; }
   me.name = name;
-  try { localStorage.setItem("poketen-name", name); } catch(e){}
+  try { localStorage.setItem("poketen-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
   return name;
 }
 $("my-name").addEventListener("input", function(){ $("my-name").style.boxShadow = ""; });
@@ -2830,11 +2829,6 @@ $("btn-copy-code").addEventListener("click", function(){
   if (navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(me.roomCode).then(done).catch(function(){});
   }
-});
-$("btn-leave").addEventListener("click", function(){
-  if (!window.confirm("退出しますか？\nゲーム中の場合は、途中退出として扱われます。")) return;
-  try { if (me.peer) me.peer.destroy(); } catch(e){}
-  location.reload();
 });
 
 /* 候補サジェスト（黒文字・名前だけ・選択はクリック／タップのみ） */
@@ -3091,6 +3085,14 @@ $("phase-panel").addEventListener("click", function(e){
 <script>HubAvatar.applyLoginName("my-name");</script>
 <script>
 HubAvatar.mountBar({
+  getSelf: function(){
+    var st = (typeof G !== "undefined" && G && G.players) ? G : (me.state && me.state.players ? me.state : null);
+    var p = st ? playerById(st, me.id) : null;
+    if (p) return { name: p.name, color: playerColor(st, me.id) };
+    if (me.name) return { name: me.name };
+    var inp = document.getElementById("my-name");
+    return (inp && inp.value.trim()) ? { name: inp.value.trim() } : null;
+  },
   isStarted: function(){ return !!(me.roomCode && typeof G!=="undefined" && G && G.phase!=="lobby" && G.phase!=="final" && G.phase!=="finalResult"); },
   onPresence: function(open){
     if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; broadcast(); } }
