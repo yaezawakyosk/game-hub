@@ -4,8 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>きせかえガチャ</title>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219a">
-<script src="../shared/deco.js?v=20261219a"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261219b">
+<script src="../shared/deco.js?v=20261219b"></script>
+<script src="../account.js?v=20261219b"></script>
+<script>/* ログイン中ユーザーのガチャ／装備データを展開（ユーザーごとに分離） */
+try{ if(window.GameHubAccount) GameHubAccount.activateLocalData(); }catch(e){}
+</script>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=M+PLUS+Rounded+1c:wght@700;800&family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--ink:#0e1030;--panel:#1a1d4a;--line:#3b3f7e;--text:#f3f1ff;--mute:#a9abd8;--gold:#ffd66b;--rose:#ff6fae;--disp:"Shippori Mincho B1",serif;--num:"Cinzel",serif}
@@ -514,6 +518,7 @@ h1{font:800 clamp(30px,9vw,42px)/1.2 "M PLUS Rounded 1c",sans-serif;text-align:c
   <button class="pull one" id="b1">単発<small>150 コイン</small></button>
   <button class="pull ten" id="b10"><em>SR以上1体確定</em>10連<small>1500 コイン</small></button>
  </div>
+ <div id="dailyFreeRow" style="margin-top:8px"><button id="bDailyFree" style="width:100%;padding:12px 0;border-radius:12px;background:linear-gradient(#ff8fab,#ef476f);border:2px solid #fff8;color:#fff;font-weight:900;font-size:16px;cursor:pointer;box-shadow:0 4px 0 #0006">毎日無料1回<small id="dailyFreeSub" style="display:block;font-size:11px;font-weight:700">今日の分はまだ引けます</small></button></div>
  <div id="ticketRow" style="display:none;margin-top:8px"><button id="bTicket" style="width:100%;padding:10px 0;border-radius:12px;background:linear-gradient(#7a4d12,#4a2c08);border:1px solid #ffc83d;color:#ffe9b0;font-weight:700;cursor:pointer">10連チケット使用(残り <span id="ticketN">0</span> 枚)</button></div>
  <nav class="menu"><button id="mRate">提供割合</button><button id="mEx">かけら交換</button><button id="mLog">履歴</button><button id="mCode">コード入力</button></nav>
 
@@ -670,10 +675,11 @@ function art(h,px){
 
 // ---- 保存 ----
 const KEY="deco-gacha-v1";
-const fresh=()=>({gems:SETTINGS.startGems,pity:0,shards:0,tickets:0,usedCodes:[],own:{},log:[],total:0,mute:false});
+const fresh=()=>({gems:SETTINGS.startGems,pity:0,shards:0,tickets:0,usedCodes:[],own:{},log:[],total:0,mute:false,lastFreeDate:null,updatedAt:0});
 let S=fresh();
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const todayKey=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const save=()=>{S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{if(window.GameHubAccount)GameHubAccount.queueSyncGachaState()}catch(e){}};
 
 // ---- 音 ----
 let AC,bus,wet,nbuf;
@@ -942,10 +948,12 @@ const GODS='<div class="gods" aria-hidden="true"></div>';
 
 async function summon(n,free){
   if(document.getElementById("loginGuard")) return; try{
+ const dailyFree=free==="daily";
+ if(dailyFree&&S.lastFreeDate===todayKey()){open_("毎日無料1回","<p>今日の無料分は使用済みです。明日また引けます。</p>");return}
  const cost=free?0:n*COST;if(busy)return;
  if(S.gems<cost){open_("コインが足りません","<p>コインが足りません。</p>");return}
  busy=true;window.__summoning=true;skipping=false;$("b1").disabled=$("b10").disabled=true;
- S.gems-=cost;if(free){S.tickets=Math.max(0,(S.tickets||0)-1)}
+ S.gems-=cost;if(dailyFree){S.lastFreeDate=todayKey()}else if(free){S.tickets=Math.max(0,(S.tickets||0)-1)}
  const res=[];for(let i=0;i<n;i++)res.push(rollOne(n==10&&i==9&&!res.some(x=>RANK[x.h.r]>=2)));
  save();hud(true);
  const best=res.reduce((a,x)=>RANK[x.h.r]>RANK[a]?x.h.r:a,"N");
@@ -1122,6 +1130,7 @@ function hud(skipPity){
  $("gems").textContent=S.gems.toString();if(!skipPity){$("shards").textContent=(S.shards||0).toString();$("left").textContent=Math.max(1,PITY-S.pity);$("pbar").style.width=Math.min(100,S.pity/PITY*100)+"%";}
  $("ticketRow").style.display=(S.tickets||0)>0?"block":"none";$("ticketN").textContent=(S.tickets||0).toString();$("mute").textContent=S.mute?"音 OFF":"音 ON";$("mute").setAttribute("aria-pressed",S.mute);
  $("b1").disabled=$("b10").disabled=busy;
+ const df=$("bDailyFree");if(df){const used=S.lastFreeDate===todayKey();df.disabled=busy||used;df.style.filter=used?"grayscale(.8)":"";df.style.opacity=used?".6":"";const sub=$("dailyFreeSub");if(sub)sub.textContent=used?"今日の分は使用済み（明日また引けます）":"今日の分はまだ引けます";}
 }
 function open_(title,html){$("dh").textContent=title;$("db").innerHTML=html;if(!$("dlg").open)$("dlg").showModal()}
 $("dh").style.fontFamily='"M PLUS Rounded 1c",sans-serif';
@@ -1129,8 +1138,8 @@ $("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close()});
 function detail(h){open_(`${h.r}　${h.n}`,`<div style="--c:${COL[h.r]};text-align:center"><div style="max-width:240px;margin:auto">${art(h)}</div><p class="title">${h.t}</p></div>`)}
 document.addEventListener("click",e=>{const c=e.target.closest(".card[data-h]");if(c&&!c.classList.contains("no"))detail(BY[c.dataset.h])});
 $("dx").onclick=()=>$("dlg").close();$("dx2").onclick=()=>$("dlg2").close();$("dlg2").addEventListener("click",e=>{if(e.target===$("dlg2"))$("dlg2").close()});
-$("b1").addEventListener("pointerdown",()=>audio());$("b10").addEventListener("pointerdown",()=>audio());
-$("b1").onclick=()=>summon(1);$("b10").onclick=()=>summon(10);
+$("b1").addEventListener("pointerdown",()=>audio());$("b10").addEventListener("pointerdown",()=>audio());$("bDailyFree").addEventListener("pointerdown",()=>audio());
+$("b1").onclick=()=>summon(1);$("b10").onclick=()=>summon(10);$("bDailyFree").onclick=()=>summon(1,"daily");
 $("mute").onclick=()=>{S.mute=!S.mute;save();hud();tone(880)};
 const rated=r=>RATE[r]/Object.values(RATE).reduce((x,y)=>x+y,0)*100;
 const chance=c=>{if(c.r=="UR"&&picks.length&&others.length)return rated("UR")*(c.pickup?SETTINGS.pickupShare/picks.length:(1-SETTINGS.pickupShare)/others.length);return rated(c.r)/CH.filter(x=>x.r==c.r).length};
@@ -1184,9 +1193,19 @@ $("b1").querySelector("small").textContent=`${COST.toString()} コイン`;$("b10
 hud();
 </script>
 <script>
-/* ログイン必須: 未ログインで直リンクを開いた場合はガチャを使えない */
+/* ログイン必須: Supabaseセッションを確認してからガチャを使えるようにする。
+   確認用デモログイン（?demo=1）は従来通り残す。 */
 (function(){
-  /* 確認用デモログイン: ?demo=1 のときだけログイン済みとして通す（保存はしない） */
+  /* 装備変更をユーザー別保存＋Supabase同期へつなぐ */
+  try{
+    if(window.Deco && window.GameHubAccount && !Deco.__syncWrapped){
+      Deco.__syncWrapped=true;
+      ["setEquip","setAccAdj"].forEach(function(fn){
+        var orig=Deco[fn];
+        if(typeof orig==="function") Deco[fn]=function(){ var r=orig.apply(Deco,arguments); GameHubAccount.queueSyncGachaState(); return r; };
+      });
+    }
+  }catch(e){}
   var demo=false;
   try{ demo=new URLSearchParams(location.search).get("demo")==="1"; }catch(e){}
   if(demo){
@@ -1202,7 +1221,9 @@ hud();
     reset.onclick=function(){
       if(!confirm("デモの所持・コイン・天井・装備を初期状態に戻しますか？")) return;
       try{ localStorage.removeItem("deco-gacha-v1"); }catch(e){}
+      try{ localStorage.removeItem("deco-gacha-v1:demo"); }catch(e){}
       try{ localStorage.removeItem("deco-equip-v1"); }catch(e){}
+      try{ localStorage.removeItem("deco-equip-v1:demo"); }catch(e){}
       location.reload();
     };
     badge.appendChild(reset);
@@ -1210,22 +1231,54 @@ hud();
     else document.addEventListener("DOMContentLoaded",function(){ document.body.appendChild(badge); });
     return;
   }
-  var name=null;
-  try{ var c=JSON.parse(localStorage.getItem("gamehub_profile_cache")||"null"); name=c&&c.name?c.name:null; }catch(e){}
-  if(name) return;
-  try{ localStorage.removeItem("hub-gacha-presence"); }catch(e){}
-  setInterval(function(){ try{ localStorage.removeItem("hub-gacha-presence"); }catch(e){} },1000);
-  function show(){
-    var o=document.createElement("div");
-    o.id="loginGuard";
-    o.style.cssText="position:fixed;inset:0;z-index:999;background:rgba(5,2,20,.94);display:grid;place-items:center;color:#ffe9a8;font-family:inherit;text-align:center;padding:20px";
-    o.innerHTML='<div><p style="font-size:22px;font-weight:900;margin:0 0 12px">ログインしてください</p><p style="margin:0 0 20px;color:#eaf0ff">きせかえガチャはログイン後に使えます。</p><a href="../" style="display:inline-block;padding:12px 26px;border-radius:999px;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);color:#2b1d00;font-weight:900;text-decoration:none">ゲーム置き場でログインする</a></div>';
-    document.body.appendChild(o);
+  function guard(html){
+    var o=document.getElementById("loginGuard");
+    if(!o){ o=document.createElement("div"); o.id="loginGuard";
+      o.style.cssText="position:fixed;inset:0;z-index:999;background:rgba(5,2,20,.94);display:grid;place-items:center;color:#ffe9a8;font-family:inherit;text-align:center;padding:20px";
+      document.body.appendChild(o); }
+    o.innerHTML=html;
+    return o;
   }
-  if(document.body) show(); else document.addEventListener("DOMContentLoaded",show);
+  function showLogin(){
+    try{ localStorage.removeItem("hub-gacha-presence"); }catch(e){}
+    guard('<div><p style="font-size:22px;font-weight:900;margin:0 0 12px">ログインしてください</p><p style="margin:0 0 20px;color:#eaf0ff">きせかえガチャはログイン後に使えます。<br>所持データはユーザーごとに保存され、毎日無料で1回引けます。</p><a href="../" style="display:inline-block;padding:12px 26px;border-radius:999px;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);color:#2b1d00;font-weight:900;text-decoration:none">ゲーム置き場でログインする</a></div>');
+  }
+  function ready(){
+    var o=document.getElementById("loginGuard"); if(o) o.remove();
+  }
+  /* サーバー側の所持データが画面の状態より新しければ反映する（別端末で引いた分など） */
+  function applyServerState(profile){
+    if(!profile || !profile.gacha_state) return;
+    try{
+      var server=profile.gacha_state;
+      if(typeof S==="undefined" || window.__summoning) return;
+      if((S.updatedAt||0) >= (server.updatedAt||0)) return;
+      S=Object.assign(fresh(), server);
+      localStorage.setItem("deco-gacha-v1", JSON.stringify(S));
+      if(profile.equip_state) localStorage.setItem("deco-equip-v1", JSON.stringify(profile.equip_state));
+      if(window.GameHubAccount) GameHubAccount.stashActiveData();
+      if(typeof hud==="function") hud();
+    }catch(e){}
+  }
+  function check(){
+    if(!window.GameHubAccount){ showLogin(); return; }
+    guard('<div><p style="font-size:20px;font-weight:900;margin:0">ログインを確認中…</p></div>');
+    GameHubAccount.init().then(function(st){
+      if(st && st.user){
+        GameHubAccount.activateLocalData(st.user.id, st.profile && st.profile.gacha_state, st.profile && st.profile.equip_state);
+        ready();
+        applyServerState(st.profile);
+        /* サーバーにまだ無ければ現在のローカル状態を保存しておく */
+        if(st.profile && !st.profile.gacha_state) GameHubAccount.syncGachaState();
+      }else{
+        showLogin();
+      }
+    }).catch(function(){ showLogin(); });
+  }
+  if(document.body) check(); else document.addEventListener("DOMContentLoaded",check);
 })();
 </script>
-<script src="../shared/gacha-presence.js?v=20261219a"></script>
+<script src="../shared/gacha-presence.js?v=20261219b"></script>
 
 
 <script>

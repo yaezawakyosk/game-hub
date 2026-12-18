@@ -141,6 +141,7 @@
     try {
       if (state.profile) {
         localStorage.setItem('gamehub_profile_cache', JSON.stringify({
+          id: state.profile.id || (state.user && state.user.id) || null,
           name: state.profile.name,
           selected_icon: state.profile.selected_icon || null
         }));
@@ -151,7 +152,7 @@
   }
 
   function getCachedProfile() {
-    if (DEMO_LOGIN) return { name: 'デモ', selected_icon: null, demo: true };
+    if (DEMO_LOGIN) return { id: 'demo', name: 'デモ', selected_icon: null, demo: true };
     try { return JSON.parse(localStorage.getItem('gamehub_profile_cache') || 'null'); }
     catch (e) { return null; }
   }
@@ -167,12 +168,92 @@
     return msg || 'エラーが発生しました';
   }
 
+
+  /* ---------- ユーザーごとのガチャ／装備データ ----------
+     有効ユーザーの分だけを deco-gacha-v1 / deco-equip-v1（既存コードが読むキー）へ
+     展開し、実体は deco-gacha-v1:<userId> / deco-equip-v1:<userId> に分けて保存する。
+     ログイン時は profiles.gacha_state / equip_state と同期する（列が無い間はローカルのみ）。 */
+  var GACHA_KEY = 'deco-gacha-v1';
+  var EQUIP_KEY = 'deco-equip-v1';
+  var activeDataUser = null;
+  function dataUserId() {
+    if (DEMO_LOGIN) return 'demo';
+    if (state.user && state.user.id) return state.user.id;
+    var c = getCachedProfile();
+    return (c && (c.id || c.name)) || null;
+  }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  /* 現在展開中のデータを、そのユーザーの保存先へ退避する */
+  function stashActiveData() {
+    if (!activeDataUser) return;
+    var g = lsGet(GACHA_KEY), eq = lsGet(EQUIP_KEY);
+    if (g != null) lsSet(GACHA_KEY + ':' + activeDataUser, g);
+    if (eq != null) lsSet(EQUIP_KEY + ':' + activeDataUser, eq);
+  }
+  /* 指定ユーザーのデータを展開する。serverState があれば新しい方を採用する */
+  function activateLocalData(userId, serverGacha, serverEquip) {
+    userId = userId || dataUserId();
+    if (!userId) return null;
+    if (activeDataUser && activeDataUser !== userId) stashActiveData();
+    var localG = lsGet(GACHA_KEY + ':' + userId);
+    var localEq = lsGet(EQUIP_KEY + ':' + userId);
+    /* 初回ログイン時は、既存のローカルデータをそのユーザーのものとして引き継ぐ
+       （ただし別ユーザーのデータが展開中なら引き継がない） */
+    if (localG == null && (!activeDataUser || activeDataUser === userId)) localG = lsGet(GACHA_KEY);
+    if (localEq == null && (!activeDataUser || activeDataUser === userId)) localEq = lsGet(EQUIP_KEY);
+    var chosenG = localG, chosenEq = localEq;
+    if (serverGacha && typeof serverGacha === 'object') {
+      var localObj = null; try { localObj = JSON.parse(localG || 'null'); } catch (e) {}
+      var serverTime = serverGacha.updatedAt || 0;
+      var localTime = (localObj && localObj.updatedAt) || 0;
+      if (!localObj || serverTime >= localTime) chosenG = JSON.stringify(serverGacha);
+    }
+    if (serverEquip && typeof serverEquip === 'object' && chosenG === JSON.stringify(serverGacha)) {
+      chosenEq = JSON.stringify(serverEquip);
+    }
+    lsSet(GACHA_KEY, chosenG);
+    lsSet(EQUIP_KEY, chosenEq);
+    if (chosenG != null) lsSet(GACHA_KEY + ':' + userId, chosenG);
+    if (chosenEq != null) lsSet(EQUIP_KEY + ':' + userId, chosenEq);
+    activeDataUser = userId;
+    return userId;
+  }
+  function clearActiveData() {
+    stashActiveData();
+    activeDataUser = null;
+    lsSet(GACHA_KEY, null);
+    lsSet(EQUIP_KEY, null);
+  }
+  var syncTimer = null;
+  /* ガチャ／装備の現在状態を profiles へ保存（デバウンス。列未作成・通信失敗時は黙ってローカルのみ） */
+  function syncGachaState() {
+    if (DEMO_LOGIN || !state.user || !state.profile) return Promise.resolve(false);
+    stashActiveData();
+    var g = null, eq = null;
+    try { g = JSON.parse(lsGet(GACHA_KEY) || 'null'); } catch (e) {}
+    try { eq = JSON.parse(lsGet(EQUIP_KEY) || 'null'); } catch (e) {}
+    if (!g) return Promise.resolve(false);
+    var patch = { gacha_state: g, equip_state: eq, last_free_gacha: g.lastFreeDate || null };
+    return getClient().from('profiles').update(patch).eq('id', state.user.id)
+      .then(function (res) {
+        if (res.error) return false;
+        state.profile = Object.assign({}, state.profile, patch);
+        return true;
+      }).catch(function () { return false; });
+  }
+  function queueSyncGachaState() {
+    stashActiveData();
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () { syncTimer = null; syncGachaState(); }, 800);
+  }
+
   function fetchProfile() {
     if (!state.user) { state.profile = null; cacheProfile(); return Promise.resolve(null); }
     return getClient().from('profiles').select('*').eq('id', state.user.id).maybeSingle()
       .then(function (res) {
         if (res.error) throw res.error;
-        if (res.data) { state.profile = res.data; cacheProfile(); return res.data; }
+        if (res.data) { state.profile = res.data; cacheProfile(); activateLocalData(state.user.id, res.data.gacha_state, res.data.equip_state); return res.data; }
         // トリガーが未設定でも動くよう、無ければクライアント側で作る
         var name = (state.user.user_metadata && state.user.user_metadata.name) || 'プレイヤー';
         return getClient().from('profiles')
@@ -180,7 +261,7 @@
           .select().single()
           .then(function (res2) {
             if (res2.error) throw res2.error;
-            state.profile = res2.data; cacheProfile(); return res2.data;
+            state.profile = res2.data; cacheProfile(); activateLocalData(state.user.id, null, null); return res2.data;
           });
       });
   }
@@ -222,7 +303,7 @@
         throw new Error('アカウントは作られましたが、メール確認が有効なためログインできません。Supabaseダッシュボードで「Confirm email」をオフにしてください');
       }
       state.user = res.data.user;
-      return fetchProfile();
+      return fetchProfile().catch(function () { state.profile = null; activateLocalData(state.user.id, null, null); });
     }).then(function () { emit(); return state; });
   }
 
@@ -233,7 +314,7 @@
     }).then(function (res) {
       if (res.error) throw res.error;
       state.user = res.data.user;
-      return fetchProfile();
+      return fetchProfile().catch(function () { state.profile = null; activateLocalData(state.user.id, null, null); });
     }).then(function () { emit(); return state; });
   }
 
@@ -249,14 +330,22 @@
     }
     return loadSupabase().then(function () { return getClient().auth.signOut(); })
       .then(function () {
+        clearActiveData();
         state.user = null; state.profile = null; cacheProfile(); emit();
       });
   }
 
+  var initPromise = null;
   function init() {
+    if (initPromise) return initPromise;
+    initPromise = initOnce();
+    return initPromise;
+  }
+  function initOnce() {
     if (DEMO_LOGIN) {
       state.user = { id: 'demo', user_metadata: { name: 'デモ' } };
       state.profile = demoProfile();
+      activateLocalData('demo', null, null);
       state.loading = false;
       emit();
       return Promise.resolve(state);
@@ -265,14 +354,14 @@
       return getClient().auth.getSession();
     }).then(function (res) {
       state.user = (res.data && res.data.session && res.data.session.user) || null;
-      return fetchProfile().catch(function () { state.profile = null; });
+      return fetchProfile().catch(function () { state.profile = null; if (state.user) activateLocalData(state.user.id, null, null); });
     }).then(function () {
       state.loading = false; emit();
       getClient().auth.onAuthStateChange(function (_event, session) {
         var nextUser = (session && session.user) || null;
         if ((nextUser && nextUser.id) !== (state.user && state.user.id)) {
           state.user = nextUser;
-          fetchProfile().catch(function () { state.profile = null; }).then(emit);
+          fetchProfile().catch(function () { state.profile = null; if (state.user) activateLocalData(state.user.id, null, null); }).then(emit);
         }
       });
       return state;
@@ -926,6 +1015,13 @@
     getCachedProfile: getCachedProfile,
     isDemoLogin: function () { return DEMO_LOGIN; },
     getState: function () { return state; },
+    saveProfile: saveProfile,
+    friendlyError: friendlyError,
+    todayKey: todayKey,
+    activateLocalData: activateLocalData,
+    stashActiveData: stashActiveData,
+    syncGachaState: syncGachaState,
+    queueSyncGachaState: queueSyncGachaState,
     onChange: function (fn) { listeners.push(fn); }
   };
 
