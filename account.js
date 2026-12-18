@@ -243,6 +243,8 @@
     if (localG == null && (!activeDataUser || activeDataUser === userId)) localG = lsGet(GACHA_KEY);
     if (localEq == null && (!activeDataUser || activeDataUser === userId)) localEq = lsGet(EQUIP_KEY);
     var chosenG = localG, chosenEq = localEq;
+    /* 初期化前のサーバーデータは復活させない */
+    if (serverGacha && typeof serverGacha === 'object' && (serverGacha.updatedAt || 0) < (window.__HUB_RESET_AT || 0)) { serverGacha = null; serverEquip = null; }
     if (serverGacha && typeof serverGacha === 'object') {
       var localObj = null; try { localObj = JSON.parse(localG || 'null'); } catch (e) {}
       var serverTime = serverGacha.updatedAt || 0;
