@@ -263,7 +263,7 @@ window.Deco = {
   ITEMS: ITEMS, SLOTS: SLOTS, RAR_ORDER: RAR_ORDER,
   getOwned: getOwned, getEquip: getEquip, setEquip: setEquip, setAccAdj: setAccAdj, clampAccAdj: clampAccAdj, accFitScale: function(id){ return fitScaleOf(ITEMS[id]); }, accHit: accHit, accScaleRange: function(id){ var it = ITEMS[id]; var b = (it && it.base) || 1; return {min: 0.5 * b, max: fitScaleOf(it) * b, base: b}; }, centeredAdj: function(id){ return centeredAdj(ITEMS[id]); },
   sanitizeEquip: sanitizeEquip, ownedList: ownedList,
-  avatarHTML: avatarHTML, thumbHTML: thumbHTML, frameHTML: frameHTML,
+  avatarHTML: avatarHTML, thumbHTML: thumbHTML, frameHTML: frameHTML, url: url,
   setBase: function(b){ BASE = b; }, base: function(){ return BASE; }
 };
 })();

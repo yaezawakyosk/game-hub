@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>きせかえガチャ</title>
+<link rel="stylesheet" href="../shared/deco.css?v=20261219a">
+<script src="../shared/deco.js?v=20261219a"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=M+PLUS+Rounded+1c:wght@700;800&family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--ink:#0e1030;--panel:#1a1d4a;--line:#3b3f7e;--text:#f3f1ff;--mute:#a9abd8;--gold:#ffd66b;--rose:#ff6fae;--disp:"Shippori Mincho B1",serif;--num:"Cinzel",serif}
@@ -614,7 +616,7 @@ const SHARD_GAIN={C:1,UC:2,N:5,R:7,SR:10,SSR:20,UR:30,LEGEND:50};
 const SHARD_COST={C:100,UC:150,N:200,R:300,SR:500,SSR:600,UR:800,LEGEND:1000};
 const key=r=>r=="UR"?"rainbow":r=="LEGEND"?"legend":COL[r],god=r=>RANK[r]>=4;
 // [rarity,name,title,line,main,sub,ears,wing,hat,eye]
-const CH=SETTINGS.characters.map(c=>({id:c.id,r:c.rarity,n:c.name,t:c.title,q:c.line,c:c.color||"#8f9bff",s:c.accent||"#ffd66b",ear:c.ears||"none",wing:c.wing||"none",hat:c.hat||"none",eye:c.eyes||"dot",img:(window.Deco?Deco.url(c.id):c.image),pickup:!!c.pickup}));
+const CH=SETTINGS.characters.map(c=>({id:c.id,r:c.rarity,n:c.name,t:c.title,q:c.line,c:c.color||"#8f9bff",s:c.accent||"#ffd66b",ear:c.ears||"none",wing:c.wing||"none",hat:c.hat||"none",eye:c.eyes||"dot",img:(window.Deco&&Deco.ITEMS[c.id]?(function(di){var rel=di.img||(di.layers&&di.layers[0]&&(di.layers[0].img||di.layers[0].src))||"";return rel?Deco.url(rel):"deco";})(Deco.ITEMS[c.id]):c.image),pickup:!!c.pickup}));
 try{document.getElementById("totalBadge").textContent="全"+CH.length+"種";}catch(e){}
 const BY=Object.fromEntries(CH.map(h=>[h.id,h]));
 const urs=CH.filter(h=>h.r=="UR"),picks=urs.filter(h=>h.pickup),others=urs.filter(h=>!h.pickup),any=a=>a[Math.random()*a.length|0];
@@ -624,8 +626,8 @@ function art(h,px){
  px=px||200;
  if(window.Deco&&Deco.ITEMS[h.id]&&Deco.ITEMS[h.id].type==="animation"){const eq=Object.assign({},Deco.getEquip(),{animation:h.id});return `<div style="width:100%;aspect-ratio:1;margin:auto;container-type:inline-size;position:relative" role="img" aria-label="${h.n}"><div style="position:absolute;left:0;top:0;width:280px;height:280px;display:grid;place-items:center;transform-origin:0 0;transform:scale(calc(100cqw / 280px))">${Deco.avatarHTML(eq,230,decoName(),"#4361ee")}</div></div>`}
  if(h.img&&window.Deco&&Deco.ITEMS[h.id]){const di=Deco.ITEMS[h.id];const anim=di.anim||(di.layers||[]).some(l=>l.cls&&l.cls!=="lay")||di.grad==="rainbowspin"||di.circleclip;if(anim)return `<div style="width:100%;aspect-ratio:1;margin:auto;container-type:inline-size;position:relative" role="img" aria-label="${h.n}"><div style="position:absolute;left:0;top:0;width:280px;height:280px;display:grid;place-items:center;transform-origin:0 0;transform:scale(.82);transform:scale(calc(100cqw / 280px))">${Deco.thumbHTML(h.id,230)}</div></div>`}
- if(h.img&&window.Deco&&Deco.ITEMS[h.id]&&Deco.ITEMS[h.id].type==="icon"){const di=Deco.ITEMS[h.id];return `<div style="width:100%;aspect-ratio:1;margin:auto;container-type:inline-size;position:relative" role="img" aria-label="${h.n}"><div style="position:absolute;left:0;top:0;width:280px;height:280px;display:grid;place-items:center;transform-origin:0 0;transform:scale(calc(100cqw / 280px))"><span class="deco-circle" style="position:relative;display:inline-block;width:230px;height:230px;background:transparent"><img class="deco-iconimg${di.big?" bigicon":""}" src="${(window.DecoAssets&&window.DecoAssets[di.img])||di.img}" alt=""${di.pix?' style="image-rendering:pixelated"':""}></span></div></div>`}
- if(h.img){if(h.t==="フレーム")return `<svg viewBox="0 0 200 200" style="overflow:visible" role="img" aria-label="${h.n}"><image href="${h.img}" x="-36.4" y="-36.4" width="272.9" height="272.9"/></svg>`;return `<svg viewBox="0 0 200 200" role="img" aria-label="${h.n}"><image href="${h.img}" width="200" height="200"/></svg>`;}
+ if(h.img&&window.Deco&&Deco.ITEMS[h.id]&&Deco.ITEMS[h.id].type==="icon"){const di=Deco.ITEMS[h.id];return `<div style="width:100%;aspect-ratio:1;margin:auto;container-type:inline-size;position:relative" role="img" aria-label="${h.n}"><div style="position:absolute;left:0;top:0;width:280px;height:280px;display:grid;place-items:center;transform-origin:0 0;transform:scale(calc(100cqw / 280px))"><span class="deco-circle" style="position:relative;display:inline-block;width:230px;height:230px;background:transparent"><img class="deco-iconimg${di.big?" bigicon":""}" src="${Deco.url(di.img)}" alt=""${di.pix?' style="image-rendering:pixelated"':""}></span></div></div>`}
+ if(window.Deco&&Deco.ITEMS[h.id]){return `<div style="width:100%;aspect-ratio:1;margin:auto;container-type:inline-size;position:relative" role="img" aria-label="${h.n}"><div style="position:absolute;left:0;top:0;width:280px;height:280px;display:grid;place-items:center;transform-origin:0 0;transform:scale(calc(100cqw / 280px))">${Deco.thumbHTML(h.id,230)}</div></div>`} if(h.img){if(h.t==="フレーム")return `<svg viewBox="0 0 200 200" style="overflow:visible" role="img" aria-label="${h.n}"><image href="${h.img}" x="-36.4" y="-36.4" width="272.9" height="272.9"/></svg>`;return `<svg viewBox="0 0 200 200" role="img" aria-label="${h.n}"><image href="${h.img}" width="200" height="200"/></svg>`;}
  const c=h.c,s=h.s,O=`stroke="#241a45" stroke-width="4" stroke-linejoin="round"`,both=g=>g+`<g transform="matrix(-1 0 0 1 200 0)">${g}</g>`;
  const wing={none:"",angel:`<path ${O} fill="#fff" d="M62 128C20 118 4 82 12 56c14 18 24 16 30 14-4 12 4 20 14 20-2 12 8 18 20 18z"/>`,
   bat:`<path ${O} fill="${s}" d="M64 126C36 112 20 90 8 68q30-4 62 30 0 8 4 14z M8 68q14 26 12 46 16-12 24 2 12-8 22 6"/>`,
@@ -1181,8 +1183,6 @@ document.title=SETTINGS.title;document.querySelector("h1").textContent=SETTINGS.
 $("b1").querySelector("small").textContent=`${COST.toString()} コイン`;$("b10").querySelector("small").textContent=`${(COST*10).toString()} コイン`;
 hud();
 </script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261218f">
-<script src="../shared/deco.js?v=20261218f"></script>
 <script>
 /* ログイン必須: 未ログインで直リンクを開いた場合はガチャを使えない */
 (function(){
@@ -1214,7 +1214,7 @@ hud();
   if(document.body) show(); else document.addEventListener("DOMContentLoaded",show);
 })();
 </script>
-<script src="../shared/gacha-presence.js?v=20261218f"></script>
+<script src="../shared/gacha-presence.js?v=20261219a"></script>
 
 
 <script>
