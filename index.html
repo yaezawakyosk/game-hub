@@ -209,10 +209,10 @@
   .loginbox .msg{min-height:20px;margin-top:12px;font-weight:700;font-size:13px;color:#ffd7dd}
   .loginbox .close{margin-top:10px;width:100%;background:transparent;border:0;color:#c9d4f2;font-weight:800;cursor:pointer}
 </style>
-<link rel="stylesheet" href="shared/deco.css?v=20261218e">
-<script src="shared/deco.js?v=20261218e"></script>
-<script src="shared/hub-avatar.js?v=20261218e"></script>
-<script src="account.js?v=20261218e"></script>
+<link rel="stylesheet" href="shared/deco.css?v=20261218f">
+<script src="shared/deco.js?v=20261218f"></script>
+<script src="shared/hub-avatar.js?v=20261218f"></script>
+<script src="account.js?v=20261218f"></script>
 </head>
 <body>
 <div class="hubbar"><span class="self" id="hubSelf"></span><span id="hubAuth"></span><a class="gachabtn" href="gacha/" id="gachaBtn">ガチャ</a></div>
@@ -237,9 +237,11 @@
     var name=HubAvatar.accountName();
     selfEl.innerHTML = HubAvatar.selfHTML(56) + "<span>" + esc(HubAvatar.myName()) + "</span>";
     var gbtn=document.querySelector(".gachabtn");
+    if(gbtn && HubAvatar.isDemoLogin && HubAvatar.isDemoLogin()) gbtn.href="gacha/?demo=1";
     if(gbtn){ if(name){ gbtn.style.opacity=""; gbtn.style.pointerEvents=""; gbtn.removeAttribute("title"); } else { gbtn.style.opacity=".4"; gbtn.style.pointerEvents=""; gbtn.title="ログインすると使えます"; } }
     if(name){
-      authEl.innerHTML = '<button class="logoutbtn" id="doLogout">ログアウト</button>';
+      var demo=(HubAvatar.isDemoLogin && HubAvatar.isDemoLogin());
+      authEl.innerHTML = '<button class="logoutbtn" id="doLogout">' + (demo ? "デモ終了" : "ログアウト") + '</button>';
       document.getElementById("doLogout").onclick=function(){ GameHubAccount.signOut().then(render).catch(render); };
     }else{
       authEl.innerHTML = '<button class="loginbtn" id="openLogin">ログイン</button>';

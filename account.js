@@ -87,6 +87,15 @@
       'onerror="this.outerHTML=\'' + icon.emoji + '\'">';
   }
 
+  /* 確認用デモログイン: ?demo=1 のときだけ仮プロフィールでログイン状態を再現する。
+     Supabaseには接続せず、localStorageにも保存しない。 */
+  var DEMO_LOGIN = (function () {
+    try { return new URLSearchParams(location.search).get('demo') === '1'; } catch (e) { return false; }
+  })();
+  function demoProfile() {
+    return { id: 'demo', name: 'デモ', coins: 30000, icons: [], selected_icon: null, last_daily_claim: null, demo: true };
+  }
+
   var client = null;
   var state = { user: null, profile: null, loading: true, busy: false };
   var listeners = [];
@@ -128,6 +137,7 @@
   }
 
   function cacheProfile() {
+    if (DEMO_LOGIN) return; /* デモ状態を通常利用へ持ち越さない */
     try {
       if (state.profile) {
         localStorage.setItem('gamehub_profile_cache', JSON.stringify({
@@ -141,6 +151,7 @@
   }
 
   function getCachedProfile() {
+    if (DEMO_LOGIN) return { name: 'デモ', selected_icon: null, demo: true };
     try { return JSON.parse(localStorage.getItem('gamehub_profile_cache') || 'null'); }
     catch (e) { return null; }
   }
@@ -175,6 +186,11 @@
   }
 
   function saveProfile(patch) {
+    if (DEMO_LOGIN && state.profile) {
+      state.profile = Object.assign({}, state.profile, patch);
+      emit();
+      return Promise.resolve(state.profile);
+    }
     if (!state.user || !state.profile) return Promise.reject(new Error('ログインしていません'));
     return getClient().from('profiles').update(patch).eq('id', state.user.id).select().single()
       .then(function (res) {
@@ -222,6 +238,15 @@
   }
 
   function signOut() {
+    if (DEMO_LOGIN) {
+      /* デモ終了: demoパラメータを外して通常状態に戻す */
+      try {
+        var url = new URL(location.href);
+        url.searchParams.delete('demo');
+        location.href = url.toString();
+      } catch (e) { state.user = null; state.profile = null; emit(); }
+      return Promise.resolve();
+    }
     return loadSupabase().then(function () { return getClient().auth.signOut(); })
       .then(function () {
         state.user = null; state.profile = null; cacheProfile(); emit();
@@ -229,6 +254,13 @@
   }
 
   function init() {
+    if (DEMO_LOGIN) {
+      state.user = { id: 'demo', user_metadata: { name: 'デモ' } };
+      state.profile = demoProfile();
+      state.loading = false;
+      emit();
+      return Promise.resolve(state);
+    }
     return loadSupabase().then(function () {
       return getClient().auth.getSession();
     }).then(function (res) {
@@ -892,6 +924,7 @@
     iconImageURL: iconImageURL,
     iconFaceInnerHTML: iconFaceInnerHTML,
     getCachedProfile: getCachedProfile,
+    isDemoLogin: function () { return DEMO_LOGIN; },
     getState: function () { return state; },
     onChange: function (fn) { listeners.push(fn); }
   };

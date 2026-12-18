@@ -12,7 +12,13 @@ window.HubAvatar = (function(){
   function myDeco(){
     try { return (window.Deco && Deco.getEquip) ? Deco.getEquip() : null; } catch(e){ return null; }
   }
+  /* 確認用デモログイン: URLに ?demo=1 が付いたときだけ「デモ」としてログイン扱い。
+     localStorageには保存しないので、パラメータなしの通常利用には影響しない。 */
+  function isDemoLogin(){
+    try { return new URLSearchParams(location.search).get("demo") === "1"; } catch(e){ return false; }
+  }
   function accountName(){
+    if (isDemoLogin()) return "デモ";
     try { var c = JSON.parse(localStorage.getItem("gamehub_profile_cache") || "null"); return c && c.name ? c.name : null; }
     catch(e){ return null; }
   }
@@ -126,7 +132,7 @@ window.HubAvatar = (function(){
     gbtn.addEventListener("click", function(){
       if (gbtn.disabled) return;
       if (!accountName()){ toast("ログインしてください"); return; }
-      window.open("../gacha/", "_blank");
+      window.open("../gacha/" + (isDemoLogin() ? "?demo=1" : ""), "_blank");
     });
     bar.querySelector("#hubBarBack").addEventListener("click", function(){
       /* 事故防止: 一度確認してから戻る（全ゲーム共通） */
@@ -156,7 +162,7 @@ window.HubAvatar = (function(){
       ov.querySelector("#hubLeaveOk").addEventListener("click", function(){
         close();
         try { if (opts.onLeave) opts.onLeave(); } catch(e){}
-        location.href = "../";
+        location.href = "../" + (isDemoLogin() ? "?demo=1" : "");
       });
       ov.querySelector("#hubLeaveCancel").focus();
     });
@@ -186,5 +192,5 @@ window.HubAvatar = (function(){
     tick();
     setInterval(tick, 1000);
   }
-  return { myDeco: myDeco, myName: myName, setName: setName, setSelf: setSelf, accountName: accountName, applyLoginName: applyLoginName, mountBar: mountBar, html: html, selfHTML: selfHTML, toast: toast };
+  return { isDemoLogin: isDemoLogin, myDeco: myDeco, myName: myName, setName: setName, setSelf: setSelf, accountName: accountName, applyLoginName: applyLoginName, mountBar: mountBar, html: html, selfHTML: selfHTML, toast: toast };
 })();

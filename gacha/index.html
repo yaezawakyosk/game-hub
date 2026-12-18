@@ -1181,11 +1181,24 @@ document.title=SETTINGS.title;document.querySelector("h1").textContent=SETTINGS.
 $("b1").querySelector("small").textContent=`${COST.toString()} コイン`;$("b10").querySelector("small").textContent=`${(COST*10).toString()} コイン`;
 hud();
 </script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261218e">
-<script src="../shared/deco.js?v=20261218e"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261218f">
+<script src="../shared/deco.js?v=20261218f"></script>
 <script>
 /* ログイン必須: 未ログインで直リンクを開いた場合はガチャを使えない */
 (function(){
+  /* 確認用デモログイン: ?demo=1 のときだけログイン済みとして通す（保存はしない） */
+  var demo=false;
+  try{ demo=new URLSearchParams(location.search).get("demo")==="1"; }catch(e){}
+  if(demo){
+    var back=document.querySelector('a[href="../"]');
+    if(back) back.href="../?demo=1";
+    var badge=document.createElement("div");
+    badge.textContent="デモログイン中（確認用）";
+    badge.style.cssText="position:fixed;left:12px;bottom:12px;z-index:998;background:rgba(20,14,40,.92);color:#ffe9a8;border:1px solid #c9a24a;border-radius:999px;padding:7px 14px;font-weight:800;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.45);pointer-events:none";
+    if(document.body) document.body.appendChild(badge);
+    else document.addEventListener("DOMContentLoaded",function(){ document.body.appendChild(badge); });
+    return;
+  }
   var name=null;
   try{ var c=JSON.parse(localStorage.getItem("gamehub_profile_cache")||"null"); name=c&&c.name?c.name:null; }catch(e){}
   if(name) return;
@@ -1201,7 +1214,7 @@ hud();
   if(document.body) show(); else document.addEventListener("DOMContentLoaded",show);
 })();
 </script>
-<script src="../shared/gacha-presence.js?v=20261218e"></script>
+<script src="../shared/gacha-presence.js?v=20261218f"></script>
 
 
 <script>
