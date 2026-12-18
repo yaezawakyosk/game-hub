@@ -207,12 +207,13 @@
   .loginbox .main{background:rgba(255,255,255,.12);color:#eaf0ff}
   .loginbox .sub{background:rgba(255,255,255,.12);color:#eaf0ff}
   .loginbox .msg{min-height:20px;margin-top:12px;font-weight:700;font-size:13px;color:#ffd7dd}
+  .loginbox .row button:disabled{opacity:.45;cursor:wait}
   .loginbox .close{margin-top:10px;width:100%;background:transparent;border:0;color:#c9d4f2;font-weight:800;cursor:pointer}
 </style>
-<link rel="stylesheet" href="shared/deco.css?v=20261219b">
-<script src="shared/deco.js?v=20261219b"></script>
-<script src="shared/hub-avatar.js?v=20261219b"></script>
-<script src="account.js?v=20261219b"></script>
+<link rel="stylesheet" href="shared/deco.css?v=20261219c">
+<script src="shared/deco.js?v=20261219c"></script>
+<script src="shared/hub-avatar.js?v=20261219c"></script>
+<script src="account.js?v=20261219c"></script>
 </head>
 <body>
 <div class="hubbar"><span class="self" id="hubSelf"></span><span id="hubAuth"></span><a class="gachabtn" href="gacha/" id="gachaBtn">ガチャ</a></div>
@@ -251,12 +252,25 @@
   }
   function cred(){ return { name: document.getElementById("loginName").value.trim(), pass: document.getElementById("loginPass").value }; }
   function busy(b){ document.getElementById("doLogin").disabled=b; document.getElementById("doSignup").disabled=b; }
-  document.getElementById("doLogin").onclick=function(){ var c=cred(); busy(true); msg.textContent="";
-    GameHubAccount.signIn(c.name,c.pass).then(function(){ busy(false); modal.classList.remove("open"); render(); })
-    .catch(function(e){ busy(false); msg.textContent=(e&&e.message)||"ログインに失敗しました"; }); };
-  document.getElementById("doSignup").onclick=function(){ var c=cred(); busy(true); msg.textContent="";
-    GameHubAccount.signUp(c.name,c.pass).then(function(){ busy(false); modal.classList.remove("open"); render(); })
-    .catch(function(e){ busy(false); msg.textContent=(e&&e.message)||"アカウント作成に失敗しました"; }); };
+  function auth(action, doing, failed){
+    var c=cred();
+    busy(true);
+    msg.style.color="#c9d4f2";
+    msg.textContent=doing;
+    /* 同期例外も含めて必ずここで受け止め、エラー表示とボタン復帰をする */
+    Promise.resolve().then(function(){
+      if(!window.GameHubAccount) throw new Error("アカウント機能を読み込めませんでした。再読み込みしてください");
+      return GameHubAccount[action](c.name,c.pass);
+    }).then(function(){
+      busy(false); msg.textContent=""; modal.classList.remove("open"); render();
+    }).catch(function(e){
+      busy(false); msg.style.color="#ffd7dd";
+      msg.textContent=(e&&e.message)||failed;
+    });
+  }
+  document.getElementById("doLogin").onclick=function(){ auth("signIn","ログイン中…","ログインに失敗しました"); };
+  document.getElementById("doSignup").onclick=function(){ auth("signUp","アカウント作成中…","アカウント作成に失敗しました"); };
+  document.getElementById("loginPass").addEventListener("keydown",function(e){ if(e.key==="Enter") auth("signIn","ログイン中…","ログインに失敗しました"); });
   document.getElementById("loginClose").onclick=function(){ modal.classList.remove("open"); };
   modal.addEventListener("click",function(e){ if(e.target===modal) modal.classList.remove("open"); });
   render();

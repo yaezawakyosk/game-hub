@@ -120,14 +120,54 @@
     return 'u' + hex + '@game-hub.local';
   }
 
-  function loadSupabase() {
-    if (window.supabase && window.supabase.createClient) return Promise.resolve();
+  var supabaseLoadPromise = null;
+  function loadSupabaseOnce(src) {
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1';
-      s.onload = resolve;
-      s.onerror = function () { reject(new Error('Supabaseライブラリを読み込めませんでした')); };
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        try { s.remove(); } catch (e) {}
+        reject(new Error('Supabaseライブラリの読み込みがタイムアウトしました'));
+      }, 10000);
+      s.src = src;
+      s.onload = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (window.supabase && window.supabase.createClient) resolve();
+        else reject(new Error('Supabaseライブラリを読み込めませんでした'));
+      };
+      s.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        reject(new Error('Supabaseライブラリを読み込めませんでした'));
+      };
       document.head.appendChild(s);
+    });
+  }
+  function loadSupabase() {
+    if (window.supabase && window.supabase.createClient) return Promise.resolve();
+    if (supabaseLoadPromise) return supabaseLoadPromise;
+    supabaseLoadPromise = loadSupabaseOnce('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1')
+      .catch(function () {
+        return loadSupabaseOnce('https://unpkg.com/@supabase/supabase-js@2.120.1/dist/umd/supabase.js');
+      })
+      .catch(function (e) {
+        supabaseLoadPromise = null; /* 次回押したときに再試行できるようにする */
+        throw new Error('通信に失敗しました。接続を確認して、もう一度押してください');
+      });
+    return supabaseLoadPromise;
+  }
+  function withTimeout(promise, ms) {
+    return new Promise(function (resolve, reject) {
+      var timer = setTimeout(function () {
+        reject(new Error('通信がタイムアウトしました。接続を確認して、もう一度押してください'));
+      }, ms);
+      Promise.resolve(promise).then(function (v) { clearTimeout(timer); resolve(v); },
+        function (e) { clearTimeout(timer); reject(e); });
     });
   }
 
@@ -289,33 +329,39 @@
     return name;
   }
 
+  /* validate の例外も含め、必ず Promise の reject として返す
+     （同期例外だと呼び出し側の .catch に届かず、ボタンが無反応に見える） */
   function signUp(name, password) {
-    name = validate(name, password);
-    return loadSupabase().then(function () {
-      return getClient().auth.signUp({
-        email: nameToEmail(name),
-        password: password,
-        options: { data: { name: name } }
-      });
-    }).then(function (res) {
-      if (res.error) throw res.error;
-      if (!res.data.session) {
-        throw new Error('アカウントは作られましたが、メール確認が有効なためログインできません。Supabaseダッシュボードで「Confirm email」をオフにしてください');
-      }
-      state.user = res.data.user;
-      return fetchProfile().catch(function () { state.profile = null; activateLocalData(state.user.id, null, null); });
-    }).then(function () { emit(); return state; });
+    return withTimeout(Promise.resolve().then(function () {
+      name = validate(name, password);
+      return loadSupabase().then(function () {
+        return getClient().auth.signUp({
+          email: nameToEmail(name),
+          password: password,
+          options: { data: { name: name } }
+        });
+      }).then(function (res) {
+        if (res.error) throw res.error;
+        if (!res.data.session) {
+          throw new Error('アカウントは作られましたが、メール確認が有効なためログインできません。Supabaseダッシュボードで「Confirm email」をオフにしてください');
+        }
+        state.user = res.data.user;
+        return fetchProfile().catch(function () { state.profile = null; activateLocalData(state.user.id, null, null); });
+      }).then(function () { emit(); return state; });
+    }), 25000).catch(function (e) { throw new Error(friendlyError(e)); });
   }
 
   function signIn(name, password) {
-    name = validate(name, password);
-    return loadSupabase().then(function () {
-      return getClient().auth.signInWithPassword({ email: nameToEmail(name), password: password });
-    }).then(function (res) {
-      if (res.error) throw res.error;
-      state.user = res.data.user;
-      return fetchProfile().catch(function () { state.profile = null; activateLocalData(state.user.id, null, null); });
-    }).then(function () { emit(); return state; });
+    return withTimeout(Promise.resolve().then(function () {
+      name = validate(name, password);
+      return loadSupabase().then(function () {
+        return getClient().auth.signInWithPassword({ email: nameToEmail(name), password: password });
+      }).then(function (res) {
+        if (res.error) throw res.error;
+        state.user = res.data.user;
+        return fetchProfile().catch(function () { state.profile = null; activateLocalData(state.user.id, null, null); });
+      }).then(function () { emit(); return state; });
+    }), 25000).catch(function (e) { throw new Error(friendlyError(e)); });
   }
 
   function signOut() {
