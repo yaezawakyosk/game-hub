@@ -67,11 +67,15 @@ window.HubAvatar = (function(){
     if (document.getElementById("hubBar")) return;
     var style = document.createElement("style");
     style.textContent =
-      "#hubBar{position:fixed;top:10px;right:78px;z-index:80;display:flex;align-items:center;gap:8px;background:rgba(11,18,34,.78);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:5px 6px 5px 10px;backdrop-filter:blur(6px);color:#f5f7ff;font-family:inherit}" +
-      "#hubBar .self{display:flex;align-items:center;gap:6px;font-weight:800;font-size:13px}" +
-      "#hubBar .gbtn{padding:8px 14px;border-radius:999px;font-weight:800;font-size:13px;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);border:0;cursor:pointer}" +
-      "#hubBar .gbtn:disabled{opacity:.4;cursor:default}" +
-      "#hubBar .bbtn{padding:8px 12px;border-radius:999px;font-weight:800;font-size:13px;color:#eaf0ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);cursor:pointer}";
+      "#hubBar{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:72px;z-index:80;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 88px);background:rgba(11,18,34,.78);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:4px 5px 4px 8px;backdrop-filter:blur(6px);color:#f5f7ff;font-family:inherit}" +
+      "#hubBar .self{display:flex;align-items:center;gap:5px;font-weight:800;font-size:12.5px;min-width:0}" +
+      "#hubBar .self .nm{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+      "#hubBar .gbtn{padding:7px 11px;border-radius:999px;font-weight:800;font-size:12.5px;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);border:0;cursor:pointer;white-space:nowrap}" +
+      "#hubBar .gbtn:disabled{opacity:.55;cursor:not-allowed;color:#8b93a7;background:linear-gradient(180deg,#3a4152,#252b38);filter:grayscale(1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}" +
+      "#hubBar .bbtn{padding:7px 10px;border-radius:999px;font-weight:800;font-size:12.5px;color:#eaf0ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);cursor:pointer;white-space:nowrap}" +
+      /* ゲーム中は名前だけ畳んで小さくし、ガチャボタンは見えたまま暗く無効化する */
+      "#hubBar.started .self .nm{display:none}" +
+      "@media(max-width:640px){#hubBar{right:68px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn,#hubBar .bbtn{padding:6px 9px;font-size:12px}}";
     document.head.appendChild(style);
     var bar = document.createElement("div");
     bar.id = "hubBar";
@@ -86,8 +90,36 @@ window.HubAvatar = (function(){
       window.open("../gacha/", "_blank");
     });
     bar.querySelector("#hubBarBack").addEventListener("click", function(){
-      try { if (opts.onLeave) opts.onLeave(); } catch(e){}
-      location.href = "../";
+      /* 事故防止: 一度確認してから戻る（全ゲーム共通） */
+      var old = document.getElementById("hubLeaveConfirm");
+      if (old) old.remove();
+      var ov = document.createElement("div");
+      ov.id = "hubLeaveConfirm";
+      ov.setAttribute("role", "dialog");
+      ov.setAttribute("aria-modal", "true");
+      ov.setAttribute("aria-label", "ゲーム置き場へ戻る確認");
+      ov.style.cssText = "position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;background:rgba(5,8,18,.62);backdrop-filter:blur(3px)";
+      ov.innerHTML =
+        '<div style="width:min(360px,100%);background:#16213d;color:#f5f7ff;border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.55);text-align:center;font-family:inherit">' +
+          '<div style="font-size:18px;font-weight:900;margin-bottom:8px">ゲーム置き場へ戻りますか？</div>' +
+          '<div style="font-size:13.5px;line-height:1.6;color:#cbd6f5;margin-bottom:18px">部屋やゲームから退出します。</div>' +
+          '<div style="display:flex;gap:10px;justify-content:center">' +
+            '<button type="button" id="hubLeaveCancel" style="flex:1;padding:11px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#eaf0ff;font-weight:800;cursor:pointer">キャンセル</button>' +
+            '<button type="button" id="hubLeaveOk" style="flex:1;padding:11px 14px;border-radius:999px;border:0;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);color:#2b1d00;font-weight:900;cursor:pointer">戻る</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(ov);
+      function close(){ ov.remove(); document.removeEventListener("keydown", onKey); }
+      function onKey(e){ if (e.key === "Escape") close(); }
+      document.addEventListener("keydown", onKey);
+      ov.addEventListener("click", function(e){ if (e.target === ov) close(); });
+      ov.querySelector("#hubLeaveCancel").addEventListener("click", close);
+      ov.querySelector("#hubLeaveOk").addEventListener("click", function(){
+        close();
+        try { if (opts.onLeave) opts.onLeave(); } catch(e){}
+        location.href = "../";
+      });
+      ov.querySelector("#hubLeaveCancel").focus();
     });
     var lastOpen = false;
     function tick(){
@@ -95,8 +127,10 @@ window.HubAvatar = (function(){
       var started = false;
       try { started = !!(opts.isStarted && opts.isStarted()); } catch(e){}
       gbtn.disabled = started;
+      gbtn.setAttribute("aria-disabled", started ? "true" : "false");
       gbtn.title = started ? "ゲーム中は開けません" : "";
-      bar.querySelector("#hubBarSelf").innerHTML = selfHTML(40) + "<span>" + String(myName()).replace(/[<>&]/g,"") + "</span>";
+      bar.classList.toggle("started", started);
+      bar.querySelector("#hubBarSelf").innerHTML = selfHTML(32) + "<span class=\"nm\">" + String(myName()).replace(/[<>&]/g,"") + "</span>";
       var ts = 0;
       try { ts = +localStorage.getItem("hub-gacha-presence") || 0; } catch(e){}
       var open = Date.now() - ts < 4000;
