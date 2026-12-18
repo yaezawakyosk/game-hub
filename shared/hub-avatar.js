@@ -107,6 +107,83 @@ window.HubAvatar = (function(){
     el.textContent=msg; el.style.opacity='1';
     clearTimeout(el._t); el._t=setTimeout(function(){ el.style.opacity='0'; },2600);
   }
+
+  /* ログイン / アカウント作成モーダル（全ゲーム共通）。
+     結果画面のコインバナー等から開く。opts.onSuccess: ログイン成功時に呼ばれる */
+  function openLoginModal(opts){
+    opts = opts || {};
+    if (accountName()){ if (opts.onSuccess) opts.onSuccess(); return; }
+    var old = document.getElementById("hubLoginModal");
+    if (old) old.remove();
+    var ov = document.createElement("div");
+    ov.id = "hubLoginModal";
+    ov.setAttribute("role", "dialog");
+    ov.setAttribute("aria-modal", "true");
+    ov.setAttribute("aria-label", "ログイン / アカウント作成");
+    ov.style.cssText = "position:fixed;inset:0;z-index:320;display:grid;place-items:center;padding:20px;background:rgba(4,8,20,.72);font-family:inherit";
+    ov.innerHTML =
+      '<div style="width:min(92vw,360px);background:linear-gradient(160deg,#24365e,#131f3a);color:#f5f7ff;border:1px solid rgba(255,255,255,.25);border-radius:22px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.5)">' +
+        '<h3 style="margin:0 0 14px;font-size:20px">ログイン / アカウント作成</h3>' +
+        '<p style="margin:0;color:#c9d4f2;font-size:13px;font-weight:700;line-height:1.7">アカウントを作成すると、ガチャページへアクセス出来ます。<br>毎日無料で1回ガチャを引けます。</p>' +
+        '<label for="hubLoginName" style="display:block;font-weight:800;font-size:13px;margin:10px 0 4px;color:#c9d4f2">名前（アカウント名）</label>' +
+        '<input type="text" id="hubLoginName" maxlength="12" autocomplete="username" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font-size:16px;font-family:inherit">' +
+        '<label for="hubLoginPass" style="display:flex;align-items:baseline;gap:8px;font-weight:800;font-size:13px;margin:10px 0 4px;color:#c9d4f2">パスワード<span style="font-size:11.5px;color:#ffd7dd">6文字以上必須</span></label>' +
+        '<input type="password" id="hubLoginPass" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font-size:16px;font-family:inherit">' +
+        '<div style="display:flex;gap:10px;margin-top:18px;align-items:center">' +
+          '<button type="button" id="hubDoLogin" style="flex:1;height:46px;margin:0;padding:0 12px;border-radius:999px;font-weight:800;font-size:15px;border:0;background:rgba(255,255,255,.12);color:#eaf0ff;font-family:inherit">ログイン</button>' +
+          '<button type="button" id="hubDoSignup" style="flex:1;height:46px;margin:0;padding:0 12px;border-radius:999px;font-weight:800;font-size:15px;border:0;background:rgba(255,255,255,.12);color:#eaf0ff;font-family:inherit">アカウント作成</button>' +
+        '</div>' +
+        '<div id="hubLoginMsg" style="min-height:20px;margin-top:12px;font-weight:700;font-size:13px;color:#ffd7dd"></div>' +
+        '<button type="button" id="hubLoginClose" style="margin-top:10px;width:100%;background:transparent;border:0;color:#c9d4f2;font-weight:800;cursor:pointer;font-family:inherit">閉じる</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+    var nameEl = ov.querySelector("#hubLoginName"), passEl = ov.querySelector("#hubLoginPass");
+    var loginBtn = ov.querySelector("#hubDoLogin"), signupBtn = ov.querySelector("#hubDoSignup");
+    var msg = ov.querySelector("#hubLoginMsg");
+    var busy = false;
+    function syncButtons(){
+      /* 名前・パスワードのどちらか未入力ならボタンを暗く無効化する */
+      var ready = !busy && nameEl.value.trim() !== "" && passEl.value !== "";
+      [loginBtn, signupBtn].forEach(function(b){
+        b.disabled = !ready;
+        b.style.opacity = ready ? "" : ".35";
+        b.style.filter = ready ? "" : "grayscale(.7)";
+        b.style.cursor = busy ? "wait" : (ready ? "pointer" : "not-allowed");
+      });
+    }
+    function close(){ ov.remove(); document.removeEventListener("keydown", onKey); }
+    function onKey(e){ if (e.key === "Escape" && !busy) close(); }
+    document.addEventListener("keydown", onKey);
+    nameEl.addEventListener("input", syncButtons);
+    passEl.addEventListener("input", syncButtons);
+    passEl.addEventListener("keydown", function(e){
+      if (e.key === "Enter" && !loginBtn.disabled) auth("signIn", "ログイン中…", "ログインに失敗しました");
+    });
+    ov.querySelector("#hubLoginClose").addEventListener("click", function(){ if (!busy) close(); });
+    ov.addEventListener("click", function(e){ if (e.target === ov && !busy) close(); });
+    function auth(action, doing, failed){
+      if (busy) return;
+      busy = true; syncButtons();
+      msg.style.color = "#c9d4f2"; msg.textContent = doing;
+      Promise.resolve().then(function(){
+        if (!window.GameHubAccount) throw new Error("アカウント機能を読み込めませんでした。再読み込みしてください");
+        return GameHubAccount[action](nameEl.value.trim(), passEl.value);
+      }).then(function(){
+        busy = false; close();
+        for (var li=0; li<loginInputs.length; li++) applyLoginName(loginInputs[li]);
+        toast("ログインしました");
+        if (opts.onSuccess) opts.onSuccess();
+      }).catch(function(e){
+        busy = false; syncButtons();
+        msg.style.color = "#ffd7dd";
+        msg.textContent = (e && e.message) || failed;
+      });
+    }
+    loginBtn.addEventListener("click", function(){ auth("signIn", "ログイン中…", "ログインに失敗しました"); });
+    signupBtn.addEventListener("click", function(){ auth("signUp", "アカウント作成中…", "アカウント作成に失敗しました"); });
+    syncButtons();
+    nameEl.focus();
+  }
   function mountBar(opts){
     opts = opts || {};
     if (document.getElementById("hubBar")) return;
@@ -192,5 +269,5 @@ window.HubAvatar = (function(){
     tick();
     setInterval(tick, 1000);
   }
-  return { isDemoLogin: isDemoLogin, myDeco: myDeco, myName: myName, setName: setName, setSelf: setSelf, accountName: accountName, applyLoginName: applyLoginName, mountBar: mountBar, html: html, selfHTML: selfHTML, toast: toast };
+  return { openLoginModal: openLoginModal, isDemoLogin: isDemoLogin, myDeco: myDeco, myName: myName, setName: setName, setSelf: setSelf, accountName: accountName, applyLoginName: applyLoginName, mountBar: mountBar, html: html, selfHTML: selfHTML, toast: toast };
 })();
