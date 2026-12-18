@@ -38,7 +38,7 @@
     localAcceptMs: 1500,       /* ローカル経路でホストの応答を待つ時間 */
     realConnectMs: 3500,       /* PeerJS経路で接続完了を待つ時間 */
     pingMs: 5000,
-    deadMs: 20000              /* ping/data が途絶えたら切断とみなす（全経路共通） */
+    deadMs: 120000             /* ping/data が120秒途絶えたら切断とみなす（全経路共通） */
   };
 
   function rand(n){
