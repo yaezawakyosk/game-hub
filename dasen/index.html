@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261219d"></script>
-<script src="../shared/room-peer.js?v=20261219d"></script>
+<script src="../shared/peerjs.min.js?v=20261219f"></script>
+<script src="../shared/room-peer.js?v=20261219f"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -364,12 +364,14 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219d">
-<script src="../shared/deco.js?v=20261219d"></script>
-<script src="../shared/hub-avatar.js?v=20261219d"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219d">
-<script src="../shared/deco.js?v=20261219d"></script>
-<script src="../shared/hub-avatar.js?v=20261219d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<script src="../shared/deco.js?v=20261219f"></script>
+<script src="../shared/hub-avatar.js?v=20261219f"></script>
+<script src="../account.js?v=20261219f"></script>
+<script src="../shared/coin-award.js?v=20261219f"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<script src="../shared/deco.js?v=20261219f"></script>
+<script src="../shared/hub-avatar.js?v=20261219f"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
 </head>
 <body>
@@ -683,7 +685,7 @@ function newPublicState(){
     genreId:null, genreName:"", topicName:"", words:[],
     repId:null, submittedIds:[],
     reveal:null, bestMatchRows:0, cleared:false,
-    voteCounts:null, roulette:null
+    voteCounts:null, roulette:null, coinAward:null
   };
 }
 function successorId(state){
@@ -696,6 +698,7 @@ function successorId(state){
 }
 function broadcast(){
   if (!me.isHost || !G) return;
+  if (window.HubCoins) HubCoins.ensureAward(G, "dasen", G.phase === "final");
   me.state = G;
   Object.keys(host.conns).forEach(function(pid){
     try { host.conns[pid].send({ type:"state", state:G }); } catch(e){}
@@ -1864,6 +1867,7 @@ function finalHtml(state){
       + '<p class="muted">'+top+'点でフィニッシュです。</p></div>'
       + scoreListHtml(state, null);
   }
+  if (window.HubCoins) html += HubCoins.html(state.coinAward);
   if (me.isHost){
     html += '<div class="submit-row"><button class="btn btn-green" id="btn-lobby">ロビーに戻ってもう一度</button></div>';
   } else {

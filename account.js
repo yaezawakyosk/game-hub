@@ -277,6 +277,7 @@
     try { eq = JSON.parse(lsGet(EQUIP_KEY) || 'null'); } catch (e) {}
     if (!g) return Promise.resolve(false);
     var patch = { gacha_state: g, equip_state: eq, last_free_gacha: g.lastFreeDate || null };
+    if (typeof g.gems === 'number') patch.coins = g.gems;
     return getClient().from('profiles').update(patch).eq('id', state.user.id)
       .then(function (res) {
         if (res.error) return false;
@@ -422,6 +423,38 @@
   function todayKey() {
     var d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  /* オンラインゲーム終了時のコイン配布。ガチャのコイン（gems）へ加算しSupabaseへ同期する。
+     awardId で二重加算を防ぐ。未ログイン時は加算しない。 */
+  function applyCoinAward(amount, awardId) {
+    var g = null;
+    try { g = JSON.parse(lsGet(GACHA_KEY) || 'null'); } catch (e) {}
+    if (!g || typeof g !== 'object') g = { gems: 1000, pity: 0, shards: 0, tickets: 0, usedCodes: [], own: {}, log: [], total: 0, mute: false, lastFreeDate: null, updatedAt: 0 };
+    if (g.gems === 30000 && !g.total && !Object.keys(g.own || {}).length) g.gems = 1000;
+    if (typeof g.gems !== 'number') g.gems = 1000;
+    if (!Array.isArray(g.coinAwards)) g.coinAwards = [];
+    if (awardId && g.coinAwards.indexOf(awardId) >= 0) return false;
+    g.gems += amount;
+    if (awardId) { g.coinAwards.push(awardId); if (g.coinAwards.length > 100) g.coinAwards = g.coinAwards.slice(-100); }
+    g.updatedAt = Date.now();
+    lsSet(GACHA_KEY, JSON.stringify(g));
+    stashActiveData();
+    return true;
+  }
+  function addCoins(amount, awardId) {
+    amount = Number(amount);
+    if ([50, 100, 150, 200, 250].indexOf(amount) < 0) return Promise.resolve(false);
+    return init().then(function () {
+      if (DEMO_LOGIN) { activateLocalData('demo', null, null); return applyCoinAward(amount, awardId); }
+      if (!state.user) return false; /* 未ログインは対象外 */
+      var ready = state.profile ? Promise.resolve() : fetchProfile().catch(function () { return null; });
+      return ready.then(function () {
+        if (!state.profile) return false;
+        if (!applyCoinAward(amount, awardId)) return false;
+        return syncGachaState().then(function () { return true; });
+      });
+    }).catch(function () { return false; });
   }
 
   function claimDaily() {
@@ -1054,6 +1087,7 @@
     signIn: signIn,
     signOut: signOut,
     claimDaily: claimDaily,
+    addCoins: addCoins,
     drawGacha: drawGacha,
     demoGacha: demoGacha,
     selectIcon: selectIcon,

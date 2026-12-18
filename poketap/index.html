@@ -306,11 +306,13 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
-<script src="../shared/peerjs.min.js?v=20261219d"></script>
-<script src="../shared/room-peer.js?v=20261219d"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219d">
-<script src="../shared/deco.js?v=20261219d"></script>
-<script src="../shared/hub-avatar.js?v=20261219d"></script>
+<script src="../shared/peerjs.min.js?v=20261219f"></script>
+<script src="../shared/room-peer.js?v=20261219f"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<script src="../shared/deco.js?v=20261219f"></script>
+<script src="../shared/hub-avatar.js?v=20261219f"></script>
+<script src="../account.js?v=20261219f"></script>
+<script src="../shared/coin-award.js?v=20261219f"></script>
 <style>/* 共通バー・スピーカーと重ならないよう、ゲーム中は上部に余白を確保 */body.in-game main{padding-top:92px!important}#rankingCard{top:92px!important}</style>
 </head>
 <body>
@@ -1099,6 +1101,7 @@ let eventSeq = 0, lastJudgeEvent = null, lastSeEvent = null;
 let seenJudgeSeq = 0, seenSeSeq = 0;
 let answerEndsAt = 0, autoNextRemain = 0, statusText = "";
 let guestBuzzSent = false, guestAnswerSent = false, guestFinishedShown = false, wasAnsweringMe = false;
+let coinAward = null; /* ゲーム終了時のコイン配布（全員同額） */
 
 function setStatus(t){ statusText = t; $("status").textContent = t; }
 function showOnlineError(msg){
@@ -1218,7 +1221,7 @@ function snapshot(){
     answerRemainMs:state === "answering" ? Math.max(0, answerEndsAt - Date.now()) : 0,
     statusText:statusText, autoNextRemain:autoNextRemain,
     resultAnswer:(state === "done" || state === "finished") && currentItem ? currentItem.a : "",
-    history:history, judgeEvent:lastJudgeEvent, seEvent:lastSeEvent
+    history:history, judgeEvent:lastJudgeEvent, seEvent:lastSeEvent, coinAward:coinAward
   };
 }
 function successorId(){
@@ -1232,7 +1235,7 @@ function hostBackup(){
     state:state, history:history, lockedIds:Array.from(lockedIds),
     answeringId:answeringId, eventSeq:eventSeq, statusText:statusText,
     phase:online.phase, counter:online.counter, hostId:online.hostId,
-    answerEndsAt:answerEndsAt, autoNextRemain:autoNextRemain
+    answerEndsAt:answerEndsAt, autoNextRemain:autoNextRemain, coinAward:coinAward
   };
 }
 function broadcastState(){
@@ -1445,6 +1448,7 @@ function becomeHost(attempt){
     eventSeq = b.eventSeq || 0;
     online.phase = b.phase || "lobby";
     online.counter = b.counter || 0;
+    coinAward = b.coinAward || null;
     const oldHost = players.find(p=>p.id === b.hostId);
     if(oldHost && oldHost.id !== online.myId) oldHost.connected = false;
     online.hostId = online.myId;
@@ -1696,6 +1700,7 @@ function applyState(s){
   lockedIds = new Set(s.lockedIds || []);
   playerLocked = lockedIds.has(online.myId);
   answeringId = s.answeringId;
+  coinAward = s.coinAward || null;
   autoNextRemain = s.autoNextRemain || 0;
   if(s.seEvent && s.seEvent.seq > seenSeSeq){ seenSeSeq = s.seEvent.seq; playSeKind(s.seEvent.kind); }
   if(s.judgeEvent && s.judgeEvent.seq > seenJudgeSeq){
@@ -1750,6 +1755,7 @@ function renderFinish(){
   $("result").innerHTML = "<div class='big'>最終ランキング</div>" +
     sorted.map((p,i)=>"<div>" + (i+1) + "位　" + esc(p.name) + "　" + p.score + "点</div>").join("") +
     "<table><thead><tr><th>#</th><th>答え</th><th>正解者</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+    (window.HubCoins ? HubCoins.html(coinAward) : "") +
     "<button class='primary' onclick='returnToLobby()'>ロビーに戻る</button>";
   $("result").style.display = "block";
   if(!guestFinishedShown){
@@ -1788,6 +1794,7 @@ function startOnlineGame(){
   if(online.role !== "host") return;
   if(players.some(p=>p.gachaOpen)) return;
   settings = readSettings();
+  coinAward = null;
   players.forEach(p=>{ p.score = 0; });
   gameTotal = settings.count; qNum = 0; history = [];
   online.phase = "playing";
@@ -2005,6 +2012,7 @@ function endQuestion(winner, headline){
 }
 function finish(){
   clearAllTimers();
+  if(!coinAward && window.HubCoins) coinAward = HubCoins.makeAward("poketap");
   online.phase = "finished";
   state = "finished";
   emitSe("champion");

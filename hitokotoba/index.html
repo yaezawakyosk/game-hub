@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261219d"></script>
-<script src="../shared/room-peer.js?v=20261219d"></script>
+<script src="../shared/peerjs.min.js?v=20261219f"></script>
+<script src="../shared/room-peer.js?v=20261219f"></script>
 <style>
   *{box-sizing:border-box}
   :root{--navy:#43304d;--ink:#43304d;--line:#f0d7e4;--muted:#8a6d84;
@@ -245,12 +245,14 @@
     .hero h1 .ch,.hint-card.flip,.fade-later,.suspense .answer-word,.suspense .suspense-text,.logo-sub{animation-duration:.01s}
   }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219d">
-<script src="../shared/deco.js?v=20261219d"></script>
-<script src="../shared/hub-avatar.js?v=20261219d"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219d">
-<script src="../shared/deco.js?v=20261219d"></script>
-<script src="../shared/hub-avatar.js?v=20261219d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<script src="../shared/deco.js?v=20261219f"></script>
+<script src="../shared/hub-avatar.js?v=20261219f"></script>
+<script src="../account.js?v=20261219f"></script>
+<script src="../shared/coin-award.js?v=20261219f"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<script src="../shared/deco.js?v=20261219f"></script>
+<script src="../shared/hub-avatar.js?v=20261219f"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 </head>
 <body>
@@ -890,7 +892,7 @@ function newPublicState(){
     phase:"lobby", genreId:"general", questionsSetting:10, hostId:null,
     players:[], round:0, totalRounds:0, correctCount:0,
     guesserId:null, guesserName:"", hintDoneIds:[], hintCards:[], hintRevealAt:0,
-    answerWord:"", suspenseAt:0, result:null, history:[]
+    answerWord:"", suspenseAt:0, result:null, history:[], coinAward:null
   };
 }
 function successorId(state){
@@ -919,6 +921,7 @@ function viewFor(pid){
 }
 function broadcast(){
   if (!me.isHost || !G) return;
+  if (window.HubCoins) HubCoins.ensureAward(G, "hitokotoba", G.phase === "final");
   me.state = viewFor(me.id);
   Object.keys(host.conns).forEach(function(pid){
     try { host.conns[pid].send({ type:"state", state:viewFor(pid) }); } catch(e){}
@@ -978,6 +981,7 @@ function hostStartGame(){
   if (G.players.some(function(p){ return p.gachaOpen; })) return;
   var ids = connectedIds(G);
   if (ids.length < 2) return;
+  G.coinAward = null;
   host.guesserQueue = shuffle(ids);
   G.totalRounds = G.questionsSetting;
   G.round = 1;
@@ -1645,7 +1649,8 @@ function finalHtml(state){
           + '<span class="words">'+esc(h.topic)+(h.correct?"":"（回答："+esc(h.answer)+"）")+'</span>'
           + '<span class="who">'+esc(h.guesserName)+'</span></div>';
       }).join("")
-    + '</div>';
+    + '</div>'
+    + (window.HubCoins ? HubCoins.html(state.coinAward) : '');
   if (me.isHost){
     html += '<div class="final-btns">'
       + '<button class="btn btn-green" id="btn-again">もう一度</button>'

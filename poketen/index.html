@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261219d"></script>
-<script src="../shared/room-peer.js?v=20261219d"></script>
+<script src="../shared/peerjs.min.js?v=20261219f"></script>
+<script src="../shared/room-peer.js?v=20261219f"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -515,9 +515,11 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219d">
-<script src="../shared/deco.js?v=20261219d"></script>
-<script src="../shared/hub-avatar.js?v=20261219d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<script src="../shared/deco.js?v=20261219f"></script>
+<script src="../shared/hub-avatar.js?v=20261219f"></script>
+<script src="../account.js?v=20261219f"></script>
+<script src="../shared/coin-award.js?v=20261219f"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 </head>
 <body>
@@ -1083,7 +1085,7 @@ function newPublicState(){
     questions:[],            // {text, answers:{childId:key}}
     currentQ:null,           // {text, answeredBy:[childId]}
     decided:{},              // childId -> {guess, correct:null|bool, stage, award, disconnected}
-    revealDone:[], results:null
+    revealDone:[], results:null, coinAward:null
   };
 }
 
@@ -1216,6 +1218,7 @@ function successorId(state){
 }
 function broadcast(){
   if (!me.isHost || !G) return;
+  if (window.HubCoins) HubCoins.ensureAward(G, "poketen", G.phase === "finalResult");
   var snapshot = JSON.parse(JSON.stringify(G));
   Object.keys(host.conns).forEach(function(pid){
     var conn = host.conns[pid];
@@ -1290,6 +1293,7 @@ function isFinalRound(){
 /* 試合開始（ロビーからの開始・再戦共通）。スコアをリセットし設定を適用する */
 function startMatch(){
   if (G.players.some(function(p){ return p.gachaOpen; })) return false;
+  G.coinAward = null;
   var active = connectedPlayers();
   if (active.length < MIN_PLAYERS) return false;
   G.players = active;
@@ -2715,7 +2719,7 @@ function phaseHtml(s){
       '<p class="winner-label">' + (winners.length > 1 ? "同率優勝" : "優勝") + '</p>' +
       '<p class="winner-name">' + winners.map(function(p){ return esc(p.name); }).join("・") + 'さん！</p>' +
       '<p class="result-sub">' + maxScore + '点</p>' +
-      rankingHtml(s, "最終順位") + '</div>';
+      rankingHtml(s, "最終順位") + (window.HubCoins ? HubCoins.html(s.coinAward) : '') + '</div>';
     if (me.isHost){
       var connectedF = s.players.filter(function(p){ return p.connected; }).length;
       htmlF += '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;">' +
