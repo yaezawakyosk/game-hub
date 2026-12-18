@@ -307,7 +307,7 @@
   .sound-toggle.off .sound-slash{display:block}
 </style>
 <script src="../shared/peerjs.min.js?v=20261219f"></script>
-<script src="../shared/room-peer.js?v=20261219f"></script>
+<script src="../shared/room-peer.js?v=20261219h"></script>
 <link rel="stylesheet" href="../shared/deco.css?v=20261219f">
 <script src="../shared/deco.js?v=20261219f"></script>
 <script src="../shared/hub-avatar.js?v=20261219g"></script>
@@ -1648,6 +1648,8 @@ function hostKick(id){
 function onGuestDisconnect(conn){
   const id = conn._playerId;
   if(!id) return;
+  /* 再接続済みの新しい接続がある場合、古い接続のcloseで消さない */
+  if(online.conns[id] && online.conns[id] !== conn) return;
   delete online.conns[id];
   const player = players.find(p=>p.id === id);
   if(!player) return;

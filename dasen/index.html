@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <script src="../shared/peerjs.min.js?v=20261219f"></script>
-<script src="../shared/room-peer.js?v=20261219f"></script>
+<script src="../shared/room-peer.js?v=20261219h"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -1087,7 +1087,9 @@ function setupHostPeer(peer){
       var pid = host.connPid[conn.peer];
       delete host.connPid[conn.peer];
       if (!pid) return;
-      if (host.conns[pid] === conn) delete host.conns[pid];
+      /* 再接続済みの新しい接続がある場合、古い接続のcloseで消さない */
+      if (host.conns[pid] && host.conns[pid] !== conn) return;
+      delete host.conns[pid];
       /* 退出・切断した人は完全に退出扱い（消える） */
       hostKickPlayer(pid, true);
       /* 切断した人はCPUが代行する */

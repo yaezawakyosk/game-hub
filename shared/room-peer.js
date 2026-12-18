@@ -38,7 +38,7 @@
     localAcceptMs: 1500,       /* ローカル経路でホストの応答を待つ時間 */
     realConnectMs: 3500,       /* PeerJS経路で接続完了を待つ時間 */
     pingMs: 5000,
-    deadMs: 16000              /* ping/data が途絶えたら切断とみなす */
+    deadMs: 20000              /* ping/data が途絶えたら切断とみなす（全経路共通） */
   };
 
   function rand(n){
@@ -271,6 +271,8 @@
     this._triedSb = false;
     this._triedReal = false;
     this._triedLocal = false;
+    this._pingSeen = false;     /* PeerJS経路で相手のpingを受けたか（旧版互換の判定用） */
+    this._iceTimer = null;
     this._localPost = null;     /* ローカル: 相手チャンネルへの送信専用 */
     this._leaveTarget = null;   /* Supabase: 相手チャンネル離脱関数 */
   }
@@ -346,6 +348,7 @@
     this._realActive = false;
     this._localActive = false;
     clearInterval(this._resendTimer);
+    clearTimeout(this._iceTimer); this._iceTimer = null;
     if (this._localPost){ try { this._localPost.close(); } catch(e){} this._localPost = null; }
     if (this._leaveTarget){ try { this._leaveTarget(); } catch(e){} this._leaveTarget = null; }
     var owner = this._owner;
@@ -377,10 +380,48 @@
         kind:"close", from:this._owner.sbId, connId:this._connId
       });
     }
-    if (this._real){ try { this._real.close(); } catch(e){} this._real = null; }
+    if (this._real){
+      /* PeerJS経路は close だけだと相手に届くまで時間がかかることがあるため、
+         先に退室通知を送って即座に切断扱いにしてもらう */
+      try { this._real.send({ __ghLeave:1 }); } catch(e){}
+      try { this._real.close(); } catch(e){} this._real = null;
+    }
     this._cleanup();
-    if (wasOpen) this._emit("close");
+    /* 退室通知中は自分側の close ハンドラ（再接続・ホスト引き継ぎ）を動かさない */
+    if (wasOpen && !this._leaving) this._emit("close");
   };
+
+  /* PeerJS経路の受信データ。ping／退室通知は通信層で処理し、
+     ゲーム側へは渡さない。戻り値 true なら通常データとして渡す。 */
+  function handleRealData(conn, data){
+    if (data && data.__ghPing){ conn._pingSeen = true; conn._lastSeen = Date.now(); return false; }
+    if (data && data.__ghLeave){ conn._remoteClose(); return false; }
+    return true;
+  }
+  /* ICE が切れたら、close イベントを待たずに切断扱いにする。
+     disconnected は一時的な揺れでも出るため、少し待って回復しなければ切る。 */
+  function watchIce(conn, realConn){
+    var pc = realConn && realConn.peerConnection;
+    if (!pc || typeof pc.addEventListener !== "function") return;
+    pc.addEventListener("iceconnectionstatechange", function(){
+      if (conn._closed || !conn.open || conn._transport !== "real") return;
+      var st = pc.iceConnectionState;
+      if (st === "failed" || st === "closed"){
+        conn._remoteClose();
+      } else if (st === "disconnected"){
+        clearTimeout(conn._iceTimer);
+        conn._iceTimer = setTimeout(function(){
+          if (!conn._closed && conn.open && conn._transport === "real" &&
+              (pc.iceConnectionState === "disconnected" ||
+               pc.iceConnectionState === "failed" ||
+               pc.iceConnectionState === "closed"))
+            conn._remoteClose();
+        }, 8000);
+      } else {
+        clearTimeout(conn._iceTimer); conn._iceTimer = null;
+      }
+    });
+  }
 
   /* ================= Peer（PeerJS互換） ================= */
   function RoomPeer(id){
@@ -487,7 +528,9 @@
           if (!conn.open){ conn.open = true; conn._wasOpen = true; var q = conn._queue; conn._queue = [];
             q.forEach(function(d){ conn._deliver(d); }); conn._emit("open"); }
         });
+        watchIce(conn, realConn);
         realConn.on("data", function(data){
+          if (!handleRealData(conn, data)) return;
           if (!conn.open){ conn.open = true; conn._wasOpen = true; }
           conn._receive(data);
         });
@@ -527,6 +570,7 @@
 
     /* Supabase／ローカル経路の死活確認 */
     this._pingTimer = setInterval(function(){ self._heartbeat(); }, TIMING.pingMs);
+    livePeers.push(this);
 
     /* ローカル経路は即座に待ち受け開始できる。衝突確認の猶予を置いて
        open する（_maybeOpen 内でタイマー待ちになる）。 */
@@ -731,13 +775,27 @@
     }
     var now = Date.now();
     var self = this;
+    /* 自分のタイマー自体が止まっていた（スリープ／タブの絞り込み）場合は、
+       その間の無音を相手の切断と誤判定しないよう猶予を置き直す。
+       本当に死んでいれば、次の周期以降で改めて検知する。 */
+    var timerGap = this._lastHeartbeatAt ? now - this._lastHeartbeatAt : 0;
+    this._lastHeartbeatAt = now;
+    if (timerGap > TIMING.pingMs * 3){
+      this._allConns.forEach(function(conn){ if (conn.open) conn._lastSeen = now; });
+    }
     this._allConns.slice().forEach(function(conn){
       if (conn._closed || !conn.open) return;
       if (conn._transport === "sb")
         sbSend(topicOf(conn.peer), { kind:"ping", from:self.sbId, connId:conn._connId });
       else if (conn._transport === "local")
         conn._localSend({ kind:"ping", from:self.sbId, connId:conn._connId });
-      else return;
+      else if (conn._transport === "real" && conn._real){
+        try { conn._real.send({ __ghPing:1 }); } catch(e){}
+      }
+      /* PeerJS経路は、相手がpingを送る版だと確認できてから死活判定する
+         （キャッシュで旧版のままの相手を無音だけで切らないため）。
+         ブラウザを閉じた場合は退室通知・ICE切断・closeで検知する。 */
+      if (conn._transport === "real" && !conn._pingSeen) return;
       if (now - conn._lastSeen > TIMING.deadMs) conn._remoteClose();
     });
   };
@@ -855,8 +913,10 @@
       if (conn.open || conn._closed){ try { realConn.close(); } catch(e){} return; }
       conn._setOpen("real");
     });
+    watchIce(conn, realConn);
     realConn.on("data", function(data){
       if (conn._closed) return;
+      if (!handleRealData(conn, data)) return;
       if (!conn.open) conn._setOpen("real");
       if (conn._transport === "real") conn._receive(data);
     });
@@ -906,12 +966,15 @@
   RoomPeer.prototype.destroy = function(){
     if (this.destroyed) return;
     this.destroyed = true;
+    var li = livePeers.indexOf(this);
+    if (li >= 0) livePeers.splice(li, 1);
     clearTimeout(this._failTimer);
     clearTimeout(this._collisionTimer);
     clearInterval(this._pingTimer);
     var i = sb.stateListeners.indexOf(this._sbStateListener);
     if (i >= 0) sb.stateListeners.splice(i, 1);
     this._allConns.slice().forEach(function(conn){
+      conn._leaving = true;
       try { conn.close(); } catch(e){}
     });
     this._pending = [];
@@ -926,6 +989,36 @@
     this._emit("disconnected");
     this._emit("close");
   };
+
+  /* ブラウザを閉じる／タブを閉じる／ページを離れるときに、相手へ
+     即座に退室を通知する。これが無いと、切断検知（ping途絶・ICE切断）
+     まで幽霊プレイヤーが残る。pagehide はモバイルでも確実に発火し、
+     beforeunload はデスクトップの閉じる操作を補う。bfcache に入る
+     場合（persisted）は戻ってくる可能性があるため通知しない。 */
+  var livePeers = [];
+  RoomPeer.prototype._notifyLeave = function(){
+    if (this.destroyed || this._leaveNotified) return;
+    this._leaveNotified = true;
+    this._allConns.slice().forEach(function(conn){
+      conn._leaving = true;
+      try { conn.close(); } catch(e){}
+    });
+    if (this._isHost) this._unregisterLocal();
+    if (this._leaveOwn){ try { this._leaveOwn(); } catch(e){} this._leaveOwn = null; }
+    if (this._real){ try { this._real.destroy(); } catch(e){} this._real = null; }
+  };
+  function notifyAllLeave(){
+    livePeers.slice().forEach(function(peer){
+      try { peer._notifyLeave(); } catch(e){}
+    });
+  }
+  if (typeof window.addEventListener === "function"){
+    window.addEventListener("pagehide", function(ev){
+      if (ev && ev.persisted) return;
+      notifyAllLeave();
+    });
+    window.addEventListener("beforeunload", function(){ notifyAllLeave(); });
+  }
 
   window.RoomPeer = RoomPeer;
   window.Peer = RoomPeer;
