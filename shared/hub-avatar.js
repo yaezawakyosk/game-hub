@@ -7,7 +7,7 @@
 window.HubAvatar = (function(){
   var NAME_KEYS = ["poketap-name","poketen-name","dasen-name","hitokotoba-name","hilo-name"];
   var currentName = null;   /* このページで使っている名前（入力欄・室内プレイヤーと一致させる） */
-  var currentColor = null;  /* 室内での自分のアバター色 */
+  var currentColor = "#4361ee";  /* ゲストアイコン色はガチャ初期アイコンと同じ青で統一 */
   var loginInputs = [];     /* applyLoginName 済みの入力欄（ログイン状態が後から変わっても追従） */
   function myDeco(){
     try { return (window.Deco && Deco.getEquip) ? Deco.getEquip() : null; } catch(e){ return null; }
@@ -29,7 +29,7 @@ window.HubAvatar = (function(){
   /* 名前を全ゲーム共通で保存し、右上バーにも即反映する */
   function setName(name, color){
     name = String(name == null ? "" : name).trim().slice(0, 12);
-    if (color) currentColor = color;
+    currentColor = "#4361ee"; /* 色指定があっても統一色を使う */
     if (!name) return;
     currentName = name;
     try {
@@ -81,10 +81,10 @@ window.HubAvatar = (function(){
     size = size || 56;
     var name = (player && player.name) || "?";
     if (window.Deco && Deco.avatarHTML) return Deco.avatarHTML((player && player.deco) || {}, size, name, fallbackColor);
-    return '<span style="display:inline-grid;place-items:center;width:'+size+'px;height:'+size+'px;border-radius:50%;background:'+(fallbackColor||"#4361ee")+';color:#fff;font-weight:900">'+String(name).charAt(0)+'</span>';
+    return '<span style="display:inline-grid;place-items:center;width:'+size+'px;height:'+size+'px;border-radius:50%;background:#4361ee;color:#fff;font-weight:900">'+String(name).charAt(0)+'</span>';
   }
   function selfHTML(size, fallbackColor){
-    return html({ name: myName(), deco: myDeco() }, size, fallbackColor || currentColor);
+    return html({ name: myName(), deco: myDeco() }, size, "#4361ee");
   }
 
   /* ゲームページ右上の共通バー: アカウント情報 + ガチャボタン + ゲーム置き場へ戻る
@@ -173,11 +173,11 @@ window.HubAvatar = (function(){
       var self = null;
       try { self = (opts.getSelf && opts.getSelf()) || null; } catch(e){}
       if (self && self.name) setName(self.name, self.color);
-      else if (self && self.color) currentColor = self.color;
+      
       /* ログイン状態が後から変わったら名前欄も追従させる */
       for (var li=0; li<loginInputs.length; li++) applyLoginName(loginInputs[li]);
       var dispName = (self && self.name) || myName();
-      bar.querySelector("#hubBarSelf").innerHTML = html({ name: dispName, deco: myDeco() }, 32, (self && self.color) || currentColor) + "<span class=\"nm\">" + String(dispName).replace(/[<>&]/g,"") + "</span>";
+      bar.querySelector("#hubBarSelf").innerHTML = html({ name: dispName, deco: myDeco() }, 32, "#4361ee") + "<span class=\"nm\">" + String(dispName).replace(/[<>&]/g,"") + "</span>";
       var ts = 0;
       try { ts = +localStorage.getItem("hub-gacha-presence") || 0; } catch(e){}
       var open = Date.now() - ts < 4000;

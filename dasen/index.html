@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261218d"></script>
-<script src="../shared/room-peer.js?v=20261218d"></script>
+<script src="../shared/peerjs.min.js?v=20261218e"></script>
+<script src="../shared/room-peer.js?v=20261218e"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -364,12 +364,12 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261218d">
-<script src="../shared/deco.js?v=20261218d"></script>
-<script src="../shared/hub-avatar.js?v=20261218d"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261218d">
-<script src="../shared/deco.js?v=20261218d"></script>
-<script src="../shared/hub-avatar.js?v=20261218d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261218e">
+<script src="../shared/deco.js?v=20261218e"></script>
+<script src="../shared/hub-avatar.js?v=20261218e"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261218e">
+<script src="../shared/deco.js?v=20261218e"></script>
+<script src="../shared/hub-avatar.js?v=20261218e"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
 </head>
 <body>
@@ -546,7 +546,7 @@ var MODES = [
   { id:"guess",    name:"打順予想",       desc:"監督役の1人が打線を組み、他の全員でその打順を予想する。監督と一致した打順ごとに2ポイント、パーフェクトは2倍。" },
   { id:"allmatch", name:"全員一致",       desc:"全員の打線が完全に揃ったらクリア。ポイントなしの協力モード。一発勝負。" }
 ];
-var PLAYER_COLORS = ["#ef3e4a","#2f7de1","#1f9d63","#f07d18","#8b5cf6","#e75480"];
+var PLAYER_COLORS = ["#4361ee"]; /* ゲストアイコン色は青で統一 */
 var PEER_PREFIX = "dasen-kunda-v1-";
 var MAX_PLAYERS = 6;
 </script>
@@ -2053,7 +2053,7 @@ HubAvatar.mountBar({
     var inp = document.getElementById("name-input");
     return (inp && inp.value.trim()) ? { name: inp.value.trim() } : null;
   },
-  isStarted: function(){ return !!(me.roomCode && typeof G!=="undefined" && G && G.phase!=="lobby" && G.phase!=="final" && G.phase!=="finalResult"); },
+  isStarted: function(){ var st=(typeof G!=="undefined" && G) ? G : me.state; return !!(me.roomCode && st && st.phase && st.phase!=="lobby" && st.phase!=="final" && st.phase!=="finalResult"); },
   onPresence: function(open){
     if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; broadcast(); } }
     else if (me.roomCode) sendAction({type:"gacha", open:open});

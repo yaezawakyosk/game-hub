@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261218d"></script>
-<script src="../shared/room-peer.js?v=20261218d"></script>
+<script src="../shared/peerjs.min.js?v=20261218e"></script>
+<script src="../shared/room-peer.js?v=20261218e"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -515,9 +515,9 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261218d">
-<script src="../shared/deco.js?v=20261218d"></script>
-<script src="../shared/hub-avatar.js?v=20261218d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261218e">
+<script src="../shared/deco.js?v=20261218e"></script>
+<script src="../shared/hub-avatar.js?v=20261218e"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 </head>
 <body>
@@ -640,7 +640,7 @@ var HINTS = [
   "四足歩行ですか？","二足歩行ですか？","しっぽがありますか？","水の中に住んでいますか？",
   "空を飛べますか？","初代（赤・緑）に登場しますか？","メガシンカしますか？"
 ];
-var PLAYER_COLORS = ["#ef3e4a","#2f7de1","#00a99d","#f07d18","#7b4fd0"];
+var PLAYER_COLORS = ["#4361ee"]; /* ゲストアイコン色は青で統一 */
 var CONFETTI_COLORS = ["#ef3e4a","#ffc928","#2f7de1","#00a99d","#f07d18","#7b4fd0"];
 
 /* 全国図鑑の種族名（正式名称）全1025種。フォルム違いは含まない。
@@ -3047,9 +3047,9 @@ $("phase-panel").addEventListener("click", function(e){
 #mini-btn{position:fixed;left:14px;bottom:14px;z-index:900;display:none;padding:11px 18px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 #mini-btn:focus{outline:none}
 #mini-overlay{position:fixed;inset:0;z-index:950;display:none;background:#101827;padding:0}
-#mini-overlay.open{display:flex;flex-direction:column;align-items:center;gap:10px}
+#mini-overlay.open{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:58px;box-sizing:border-box}
 #mini-frame{flex:1;width:100%;height:100%;border:0;background:#101827}
-#mini-close{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:951;padding:11px 26px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer}
+#mini-close{position:absolute;left:14px;top:calc(10px + env(safe-area-inset-top,0px));z-index:951;padding:11px 26px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer}
 #mini-close:focus{outline:none}
 </style>
 <button id="mini-btn" type="button">暇つぶし</button>
@@ -3078,7 +3078,10 @@ $("phase-panel").addEventListener("click", function(e){
   });
   setInterval(function(){
     var st=(typeof me!=="undefined")?me.state:null;
-    btn.style.display=(st&&st.phase&&st.phase!=="lobby")?"block":"none";
+    /* 全質問終了後、親の最終回答を待つ子だけ表示（親・質問途中は出さない） */
+    var canPlay=!!(st&&st.phase==="final"&&me.id&&st.parentId&&me.id!==st.parentId);
+    btn.style.display=canPlay?"block":"none";
+    if(!canPlay&&ov.classList.contains("open")) window.closeMiniGame();
   },500);
 })();
 </script>
@@ -3093,7 +3096,7 @@ HubAvatar.mountBar({
     var inp = document.getElementById("my-name");
     return (inp && inp.value.trim()) ? { name: inp.value.trim() } : null;
   },
-  isStarted: function(){ return !!(me.roomCode && typeof G!=="undefined" && G && G.phase!=="lobby" && G.phase!=="final" && G.phase!=="finalResult"); },
+  isStarted: function(){ var st=(typeof G!=="undefined" && G) ? G : me.state; return !!(me.roomCode && st && st.phase && st.phase!=="lobby" && st.phase!=="finalResult"); },
   onPresence: function(open){
     if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; broadcast(); } }
     else if (me.roomCode) sendAction({type:"gacha", open:open});

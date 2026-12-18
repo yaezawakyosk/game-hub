@@ -321,7 +321,7 @@
     var initial = profile && profile.name ? Array.from(profile.name)[0] : '?';
     return '<span class="gh-avatar" style="display:inline-grid;place-items:center;' +
       'width:' + size + 'px;height:' + size + 'px;border-radius:50%;font-size:' + Math.round(size * 0.46) + 'px;font-weight:800;color:#fff;line-height:1;' +
-      'background:linear-gradient(160deg,#4cc9f0,#4361ee);border:2px solid rgba(255,255,255,.75);' +
+      'background:#4361ee;border:2px solid rgba(255,255,255,.75);' +
       'box-shadow:0 4px 10px rgba(0,0,0,.35)">' + escapeHtml(initial) + '</span>';
   }
 

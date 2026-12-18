@@ -230,7 +230,7 @@ function avatarHTML(equip, ringPx, fallbackName, fallbackColor){
     var name = String(fallbackName || "?");
     h += '<span class="deco-letter" style="left:' + off.toFixed(1) + 'px;top:' + off.toFixed(1) +
       'px;width:' + circle.toFixed(1) + 'px;height:' + circle.toFixed(1) + 'px;background:' +
-      (fallbackColor || "#4361ee") + ';font-size:' + Math.round(circle * 0.47) + 'px">' +
+      "#4361ee" + ';font-size:' + Math.round(circle * 0.47) + 'px">' +
       esc(name.charAt(0) || "?") + "</span>";
   }
   if (equip.frame) h += frameHTML(ITEMS[equip.frame], ringPx);

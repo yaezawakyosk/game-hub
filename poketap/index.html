@@ -306,11 +306,11 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
-<script src="../shared/peerjs.min.js?v=20261218d"></script>
-<script src="../shared/room-peer.js?v=20261218d"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261218d">
-<script src="../shared/deco.js?v=20261218d"></script>
-<script src="../shared/hub-avatar.js?v=20261218d"></script>
+<script src="../shared/peerjs.min.js?v=20261218e"></script>
+<script src="../shared/room-peer.js?v=20261218e"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261218e">
+<script src="../shared/deco.js?v=20261218e"></script>
+<script src="../shared/hub-avatar.js?v=20261218e"></script>
 <style>/* 共通バー・スピーカーと重ならないよう、ゲーム中は上部に余白を確保 */body.in-game main{padding-top:92px!important}#rankingCard{top:92px!important}</style>
 </head>
 <body>
@@ -1039,7 +1039,7 @@ function renderRanking(deltas){
   box.innerHTML = sorted.map((p,i)=>{
     const d = deltas[p.id];
     const dHtml = d ? '<span class="delta '+(d>0?"plus":"minus")+'">'+(d>0?"+":"")+d+'</span>' : '<span class="delta"></span>';
-    return '<div class="rankRow'+(p.me?" me":"")+(p.connected===false?" disconnected":"")+'" data-id="'+p.id+'"><span class="pos">'+(i+1)+'</span>' + HubAvatar.html(p, 56, ["#ef3e4a","#2f7de1","#1f9d63","#f07d18","#8b5cf6","#e75480"][players.indexOf(p) % 6]) + '<span class="name">'+esc(p.name)+(p.connected===false?'（接続切れ）':'')+'</span>'+(online.role==="host"&&p.connected===false&&p.id!==online.myId?'<button class="kickBtn" data-kick="'+p.id+'">キック</button>':'')+dHtml+'<span class="pts">'+p.score+'点</span></div>';
+    return '<div class="rankRow'+(p.me?" me":"")+(p.connected===false?" disconnected":"")+'" data-id="'+p.id+'"><span class="pos">'+(i+1)+'</span>' + HubAvatar.html(p, 56, "#4361ee") + '<span class="name">'+esc(p.name)+(p.connected===false?'（接続切れ）':'')+'</span>'+(online.role==="host"&&p.connected===false&&p.id!==online.myId?'<button class="kickBtn" data-kick="'+p.id+'">キック</button>':'')+dHtml+'<span class="pts">'+p.score+'点</span></div>';
   }).join("");
   box.querySelectorAll(".rankRow").forEach(el=>{
     el.classList.toggle("answering", el.dataset.id === answeringId);
@@ -1258,7 +1258,7 @@ function renderLobby(list){
   document.querySelector(".title").style.display = "none";
   $("onlineActions").style.display = "none";
   $("roomCode").textContent = online.roomCode;
-  const avatarColors = ["#ef3e4a","#2f7de1","#1f9d63","#f07d18","#8b5cf6","#e75480"];
+  const avatarColors = ["#4361ee"];
   $("lobbyPlayers").innerHTML = list.map((p,i)=>
     "<li>" + HubAvatar.html(p, 56, avatarColors[i % avatarColors.length])
     + esc(p.name) + (p.id === online.hostId ? '<span class="hostBadge">ホスト</span>' : "") + (p.gachaOpen ? '<span class="hostBadge">ガチャ中</span>' : "") +
@@ -2089,7 +2089,7 @@ document.addEventListener("keydown", e=>{
 <script>
 HubAvatar.mountBar({
   getSelf: function(){
-    var colors = ["#ef3e4a","#2f7de1","#1f9d63","#f07d18","#8b5cf6","#e75480"];
+    var colors = ["#4361ee"];
     var list = (typeof players !== "undefined" && players) ? players : [];
     for (var i=0;i<list.length;i++) if (list[i].id === online.myId) return { name: list[i].name, color: colors[i % colors.length] };
     var inp = document.getElementById("playerName");
