@@ -225,9 +225,7 @@
 .pt-card-logo{position:relative;display:block;width:min(252px,100%)}
 .pt-card-logo img{display:block;width:100%;height:auto}
 .pt-card-ball{position:absolute;left:15.8%;top:13.54%;width:14.3%;aspect-ratio:1;pointer-events:none}
-.pt-card-ball svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(2px 3px 0 rgba(25,70,190,.9)) drop-shadow(0 4px 6px rgba(0,0,0,.35));transform-origin:50% 55%;animation:ptCardBall 1.7s ease-in-out infinite}
-@keyframes ptCardBall{0%,100%{transform:rotate(-15deg) translateY(1.5%)}20%{transform:rotate(12deg) translateY(-3.5%)}40%{transform:rotate(-10deg) translateY(1%)}60%{transform:rotate(15deg) translateY(-3%)}80%{transform:rotate(-6deg) translateY(.5%)}}
-@media(prefers-reduced-motion:reduce){.pt-card-ball svg{animation:none}}
+.pt-card-ball svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(2px 3px 0 rgba(25,70,190,.9)) drop-shadow(0 4px 6px rgba(0,0,0,.35));transform-origin:50% 55%}
 </style>
 
 <style>
@@ -270,7 +268,7 @@
 /* 絵しりとり: 鉛筆が下の線を左から右へ書き、文字が順に跳ねる */
 .logo.esiritori .esi-chain{stroke-dasharray:100;stroke-dashoffset:100}
 .logo.esiritori .esi-ch{transform-box:fill-box;transform-origin:50% 62%;transform:rotate(var(--r,0deg))}
-.logo.esiritori .esi-pencil{transform:translate(18px,84px) rotate(-3deg)}
+.logo.esiritori .esi-pencil{opacity:0;transform:translate(18px,84px) rotate(-3deg)}
 :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-chain{animation:esiTileDraw 1.55s linear both}
 :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-pencil{animation:esiTilePencil 1.55s linear both}
 :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch{animation:esiTileLetter .65s cubic-bezier(.34,1.6,.64,1) both}
@@ -280,7 +278,7 @@
 :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch:nth-child(4){animation-delay:.98s}
 :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch:nth-child(5){animation-delay:1.27s}
 @keyframes esiTileDraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
-@keyframes esiTilePencil{0%{transform:translate(18px,84px) rotate(-3deg)}10%{transform:translate(47.1px,77.3px) rotate(3deg)}20%{transform:translate(76.8px,77.4px) rotate(-3deg)}30%{transform:translate(106.3px,81.5px) rotate(3deg)}40%{transform:translate(135.9px,85px) rotate(-3deg)}50%{transform:translate(165.4px,83.4px) rotate(3deg)}60%{transform:translate(194.4px,76.1px) rotate(-3deg)}70%{transform:translate(223.7px,71.3px) rotate(3deg)}80%{transform:translate(253.5px,69.1px) rotate(-3deg)}90%{transform:translate(283px,66.6px) rotate(3deg)}100%{transform:translate(312px,60px) rotate(-3deg)}}
+@keyframes esiTilePencil{0%{opacity:0;transform:translate(18px,84px) rotate(-3deg)}10%{opacity:1;transform:translate(47.1px,77.3px) rotate(3deg)}20%{transform:translate(76.8px,77.4px) rotate(-3deg)}30%{transform:translate(106.3px,81.5px) rotate(3deg)}40%{transform:translate(135.9px,85px) rotate(-3deg)}50%{transform:translate(165.4px,83.4px) rotate(3deg)}60%{transform:translate(194.4px,76.1px) rotate(-3deg)}70%{transform:translate(223.7px,71.3px) rotate(3deg)}80%{transform:translate(253.5px,69.1px) rotate(-3deg)}90%{opacity:1;transform:translate(283px,66.6px) rotate(3deg)}100%{opacity:0;transform:translate(312px,60px) rotate(-3deg)}}
 @keyframes esiTileLetter{0%,100%{transform:rotate(var(--r,0deg)) translateY(0) scale(1)}40%{transform:rotate(calc(var(--r,0deg) - 4deg)) translateY(-7px) scale(1.06)}}
 /* PokeHi-Lo: Hiが上がりLoが下がる */
 .logo.hilo{display:flex;align-items:center}
@@ -291,6 +289,7 @@
 :is(.card:hover,.card:focus-visible) .logo.hilo .lo{transform:translateY(8px)}
 @media (prefers-reduced-motion:reduce){
   .pt-card-logo img,.logo.hilo>span{transition:none}
+  :is(.card:hover,.card:focus-visible) .pt-card-ball svg,
   :is(.card:hover,.card:focus-visible) .pten-ch,
   :is(.card:hover,.card:focus-visible) .dasen-ch,
   :is(.card:hover,.card:focus-visible) .logo.kotoba .kch,
