@@ -284,7 +284,7 @@ window.HubAvatar = (function(){
         backConfirmOpen = true;
         showLeaveConfirm(
           "前のページへ戻りますか？",
-          "ゲーム中です。戻ると部屋やゲームから退出します。",
+          "ゲーム中です。<br>戻ると部屋やゲームから退出します。",
           "戻る",
           function(){
             backConfirmOpen = false;

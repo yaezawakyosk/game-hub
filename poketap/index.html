@@ -327,7 +327,7 @@
 <script src="../shared/room-peer.js?v=20261219j"></script>
 <link rel="stylesheet" href="../shared/deco.css?v=20261219f">
 <script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261219h"></script>
+<script src="../shared/hub-avatar.js?v=20261219i"></script>
 <script src="../account.js?v=20261219f"></script>
 <script src="../shared/coin-award.js?v=20261219g"></script>
 <style>/* 共通バー・スピーカーと重ならないよう、ゲーム中は上部に余白を確保 */body.in-game main{padding-top:92px!important}#rankingCard{top:92px!important}</style>
@@ -1048,6 +1048,7 @@ function seChampion(){
 
 /* ---------- ranking ---------- */
 function renderRanking(deltas){
+  dismissTransientStatus();
   deltas = deltas || {};
   const sorted = [...players].sort((a,b)=>b.score-a.score);
   const box = $("ranking");
@@ -1123,7 +1124,28 @@ let graceEndsAt = 0, graceCountTimer = null;
 let guestBuzzSent = false, guestAnswerSent = false, guestFinishedShown = false, wasAnsweringMe = false;
 let coinAward = null; /* ゲーム終了時のコイン配布（全員同額） */
 
-function setStatus(t){ statusText = t; $("status").textContent = t; }
+/* ホスト引き継ぎの完了通知だけは一時表示にする。
+   30秒経つか、引き継ぎ直後の再描画を過ぎてから画面が更新されたら消す */
+let statusAutoTimer = null;
+let statusTransient = false;
+let statusShownAt = 0;
+function setStatus(t){
+  if (statusAutoTimer){ clearTimeout(statusAutoTimer); statusAutoTimer = null; }
+  statusTransient = (t === "ホストが切断したため、あなたがホストを引き継ぎました。");
+  statusShownAt = Date.now();
+  statusText = t; $("status").textContent = t;
+  if (statusTransient){
+    statusAutoTimer = setTimeout(()=>{
+      statusAutoTimer = null;
+      if (statusTransient) setStatus("");
+    }, 30000);
+  }
+}
+function dismissTransientStatus(){
+  /* 引き継ぎ直後の再描画では消さない */
+  if (!statusTransient || Date.now() - statusShownAt < 1000) return;
+  setStatus("");
+}
 function showOnlineError(msg){
   const el = $("onlineError");
   el.textContent = msg || "";
@@ -1276,6 +1298,7 @@ function emitJudge(ok, word, detail){
   judge(ok, word, detail);
 }
 function renderLobby(list){
+  dismissTransientStatus();
   $("lobby").style.display = "block";
   $("lobbyCard").style.display = "block";
   $("titleScreen").style.display = "none";
@@ -1860,6 +1883,7 @@ function clearAllTimers(){
   clearTimeout(autoNextTimer); clearInterval(autoNextCount); clearTimeout(buzzLockTimer);
 }
 function renderQuestion(){
+  dismissTransientStatus();
   $("question").textContent = currentItem.q.slice(0, revealed);
   $("revealBar").style.width = (revealed / currentItem.q.length * 100) + "%";
 }

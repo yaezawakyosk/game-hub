@@ -366,12 +366,12 @@
 </style>
 <link rel="stylesheet" href="../shared/deco.css?v=20261219f">
 <script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261219h"></script>
+<script src="../shared/hub-avatar.js?v=20261219i"></script>
 <script src="../account.js?v=20261219f"></script>
 <script src="../shared/coin-award.js?v=20261219g"></script>
 <link rel="stylesheet" href="../shared/deco.css?v=20261219f">
 <script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261219h"></script>
+<script src="../shared/hub-avatar.js?v=20261219i"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
 </head>
 <body>
@@ -1020,10 +1020,30 @@ function showHomeError(text){
   el.hidden = !text;
   if (text) try { el.scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(e){}
 }
+/* ホスト引き継ぎの完了通知だけは一時表示にする。
+   30秒経つか、引き継ぎ直後の再描画を過ぎてから画面が更新されたら消す。
+   エラー等のバナーは従来通り残す */
+var bannerAutoTimer = null;
+var bannerTransient = false;
+var bannerShownAt = 0;
 function showBanner(text){
   var el = $("banner");
+  if (bannerAutoTimer){ clearTimeout(bannerAutoTimer); bannerAutoTimer = null; }
+  bannerTransient = (text === "ホストが切断したため、あなたがホストを引き継ぎました。");
+  bannerShownAt = Date.now();
   el.textContent = text || "";
   el.className = "banner" + (text ? " show" : "");
+  if (bannerTransient){
+    bannerAutoTimer = setTimeout(function(){
+      bannerAutoTimer = null;
+      if (bannerTransient) showBanner("");
+    }, 30000);
+  }
+}
+function dismissTransientBanner(){
+  /* 引き継ぎ直後の broadcast() による再描画では消さない */
+  if (!bannerTransient || Date.now() - bannerShownAt < 1000) return;
+  showBanner("");
 }
 function ensurePeerLoaded(onReady, onFail){
   if (typeof Peer !== "undefined"){ onReady(); return; }
@@ -1350,6 +1370,7 @@ function ensureMyOrder(state){
 function render(){
   var state = me.state;
   if (!state || $("screen-game").hidden) return;
+  dismissTransientBanner();
   $("meta-mode").textContent = modeDef(state.mode).name;
   $("meta-round").textContent =
     state.phase==="lobby" ? "ロビー" :

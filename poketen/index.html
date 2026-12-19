@@ -518,7 +518,7 @@
 </style>
 <link rel="stylesheet" href="../shared/deco.css?v=20261219f">
 <script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261219h"></script>
+<script src="../shared/hub-avatar.js?v=20261219i"></script>
 <script src="../account.js?v=20261219f"></script>
 <script src="../shared/coin-award.js?v=20261219g"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
@@ -1701,9 +1701,30 @@ function showHomeInfo(text){
   $("home-error").classList.remove("show");
   try { el.scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(e){}
 }
+/* ホスト引き継ぎの完了通知だけは一時表示にする。
+   30秒経つか、引き継ぎ直後の再描画を過ぎてから画面が更新されたら消す。
+   エラー等のバナーは従来通り残す */
+var bannerAutoTimer = null;
+var bannerTransient = false;
+var bannerShownAt = 0;
 function showBanner(text){
-  var el = $("game-banner"); el.textContent = text || "";
+  var el = $("game-banner");
+  if (bannerAutoTimer){ clearTimeout(bannerAutoTimer); bannerAutoTimer = null; }
+  bannerTransient = (text === "ホストが切断したため、あなたがホストを引き継ぎました。");
+  bannerShownAt = Date.now();
+  el.textContent = text || "";
   el.classList.toggle("show", !!text);
+  if (bannerTransient){
+    bannerAutoTimer = setTimeout(function(){
+      bannerAutoTimer = null;
+      if (bannerTransient) showBanner("");
+    }, 30000);
+  }
+}
+function dismissTransientBanner(){
+  /* 引き継ぎ直後の broadcast() による再描画では消さない */
+  if (!bannerTransient || Date.now() - bannerShownAt < 1000) return;
+  showBanner("");
 }
 function enterGameScreen(){
   $("hero").hidden = true;
@@ -2770,6 +2791,7 @@ function renderHistory(s){
 function render(){
   var s = me.state;
   if (!s) return;
+  dismissTransientBanner();
   // 入力中の値を・フォーカスを保持する
   var saved = {}, activeId = null, selStart = null;
   document.querySelectorAll("#phase-panel input[type='text']").forEach(function(el){
