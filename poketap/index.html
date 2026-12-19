@@ -250,6 +250,14 @@
   #graceCountdown .graceBar>div{height:100%;width:100%;border-radius:999px;background:linear-gradient(90deg,#ef476f,#ff9f1c,#ffd23f)}
   #graceCountdown.urgent{border-color:rgba(239,71,111,.9)}
   #graceCountdown.urgent .graceNum{color:#ff8fab}
+  /* 問題が切り替わったときの「第〇問」：問題文カードの中央に大きく出す */
+  #questionCard{position:relative}
+  #questionIntro{position:absolute;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;text-align:center;padding:20px}
+  #questionIntro.show{display:flex}
+  #questionIntro .qiMain{font-size:clamp(58px,11vw,104px);font-weight:900;line-height:1.05;letter-spacing:.04em;color:var(--accent);text-shadow:0 4px 0 #a86e00,0 14px 34px rgba(0,0,0,.55);animation:qiIn .45s cubic-bezier(.2,1.6,.4,1) both}
+  #questionIntro .qiSub{font-size:16px;font-weight:900;letter-spacing:.14em;color:#eaf0ff;background:rgba(11,18,34,.72);border:1px solid rgba(255,210,63,.55);border-radius:999px;padding:6px 20px;animation:qiIn .45s .08s cubic-bezier(.2,1.6,.4,1) both}
+  @keyframes qiIn{0%{transform:scale(.55);opacity:0}100%{transform:scale(1);opacity:1}}
+  @media(prefers-reduced-motion:reduce){#questionIntro .qiMain,#questionIntro .qiSub{animation:none}}
   @media(max-width:560px){
     #graceCountdown{gap:8px;padding:7px 10px;border-radius:14px}
     #graceCountdown .graceLabel{font-size:10px}
@@ -310,7 +318,7 @@
     font-size:19px;padding:16px;min-height:60px}
 
   #lobbyPlayers .avatar{flex:0 0 auto;width:32px;height:32px;border-radius:50%;color:#fff;
-    display:grid;place-items:center;font-weight:900;font-size:15px}
+    display:grid;place-items:center;font-weight:900;font-size:15px;line-height:1;padding-bottom:.06em}
 
   #seToggle{position:fixed;right:16px;top:calc(16px + env(safe-area-inset-top,0px));z-index:90;
     width:48px;height:48px;min-height:48px;border-radius:50%;padding:0;
@@ -345,10 +353,10 @@
 </style>
 <script src="../shared/peerjs.min.js?v=20261219f"></script>
 <script src="../shared/room-peer.js?v=20261219j"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219l">
+<link rel="stylesheet" href="../shared/deco.css?v=20261220a">
 <script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261219k"></script>
-<script src="../account.js?v=20261219f"></script>
+<script src="../shared/hub-avatar.js?v=20261220a"></script>
+<script src="../account.js?v=20261220a"></script>
 <script src="../shared/coin-award.js?v=20261219g"></script>
 <style>/* 共通バー・スピーカーと重ならないよう、ゲーム中は上部に余白を確保 */body.in-game main{padding-top:92px!important}#rankingCard{top:92px!important}</style>
 <style>
@@ -597,7 +605,8 @@ main{position:relative;z-index:1}
   </section>
 
   <div id="game">
-    <section class="card">
+    <section class="card" id="questionCard">
+      <div id="questionIntro" aria-live="polite"><div class="qiMain"></div><div class="qiSub"></div></div>
       <div class="bar" aria-hidden="true"><div id="revealBar"></div></div>
       <div id="question"></div>
       <div id="status"></div>
@@ -1272,9 +1281,34 @@ function setAnswering(id){
   answeringId = id;
   document.querySelectorAll(".rankRow").forEach(el=>el.classList.toggle("answering", el.dataset.id === id));
 }
+/* 直前の問題で増えた点（ランキングの+1表示）。次の問題へ移ると消す */
+let scoreDelta = null;
 function addScore(player, pts){
   player.score += pts;
+  scoreDelta = {id:player.id, pts:pts, q:qNum};
   renderRanking({[player.id]: pts});
+}
+function rankingDeltas(){
+  return (scoreDelta && scoreDelta.q === qNum) ? {[scoreDelta.id]: scoreDelta.pts} : undefined;
+}
+/* 「第〇問」の大きな中央表示 */
+let introShownQ = 0;
+function showQuestionIntro(n, total){
+  const el = $("questionIntro");
+  if(!el || !n) return;
+  if(introShownQ === n && el.classList.contains("show")) return;
+  introShownQ = n;
+  el.querySelector(".qiMain").textContent = "第" + n + "問！";
+  el.querySelector(".qiSub").textContent = total ? ("全" + total + "問") : "";
+  el.querySelector(".qiSub").style.display = total ? "" : "none";
+  el.classList.remove("show");
+  void el.offsetWidth; /* アニメーションを最初から再生する */
+  el.classList.add("show");
+}
+function hideQuestionIntro(){
+  const el = $("questionIntro");
+  if(el) el.classList.remove("show");
+  introShownQ = 0;
 }
 
 /* ---------- judgement演出 ---------- */
@@ -1456,7 +1490,7 @@ function snapshot(){
     answeringId:answeringId, lockedIds:Array.from(lockedIds),
     buzzLockRemainMs:Math.max(0, buzzLockUntil - Date.now()),
     answerRemainMs:state === "answering" ? Math.max(0, answerEndsAt - Date.now()) : 0,
-    statusText:statusText, autoNextRemain:autoNextRemain,
+    statusText:statusText, autoNextRemain:autoNextRemain, scoreDelta:scoreDelta,
     graceRemainMs:state === "grace" ? Math.max(0, graceEndsAt - Date.now()) : 0,
     resultAnswer:(state === "done" || state === "finished") && currentItem ? currentItem.a : "",
     history:history, judgeEvent:lastJudgeEvent, seEvent:lastSeEvent, coinAward:coinAward
@@ -1473,7 +1507,7 @@ function hostBackup(){
     state:state, history:history, lockedIds:Array.from(lockedIds),
     answeringId:answeringId, eventSeq:eventSeq, statusText:statusText,
     phase:online.phase, counter:online.counter, hostId:online.hostId,
-    answerEndsAt:answerEndsAt, autoNextRemain:autoNextRemain, graceEndsAt:graceEndsAt, coinAward:coinAward
+    answerEndsAt:answerEndsAt, autoNextRemain:autoNextRemain, graceEndsAt:graceEndsAt, coinAward:coinAward, scoreDelta:scoreDelta
   };
 }
 function broadcastState(){
@@ -1539,6 +1573,7 @@ function enterGameScreen(){
 }
 function resetToTitle(message){
   clearAllTimers();
+  hideQuestionIntro(); scoreDelta = null;
   state = "idle"; answeringId = null;
   document.body.classList.remove("in-game","finished");
   $("autoNext").style.display = "none";
@@ -1720,6 +1755,7 @@ function becomeHost(attempt){
     online.phase = b.phase || "lobby";
     online.counter = b.counter || 0;
     coinAward = b.coinAward || null;
+    scoreDelta = b.scoreDelta || null;
     const oldHost = players.find(p=>p.id === b.hostId);
     if(oldHost && oldHost.id !== online.myId) oldHost.connected = false;
     online.hostId = online.myId;
@@ -1732,9 +1768,10 @@ function becomeHost(attempt){
       renderLobby(publicPlayers());
     } else {
       enterGameScreen();
-      renderRanking();
+      renderRanking(rankingDeltas());
       if(currentItem) renderQuestion();
-      if(b.statusText) setStatus(b.statusText);
+      if(state === "intro") showQuestionIntro(qNum, gameTotal); else hideQuestionIntro();
+      if(b.statusText && !(state === "intro" && /^第\d+問！$/.test(b.statusText))) setStatus(b.statusText);
     }
     broadcastState();
     resumeHostTimers();
@@ -1883,7 +1920,7 @@ function onGuestMessage(conn, msg){
     conn.send({type:"welcome", id:id, hostId:online.hostId, players:publicPlayers(),
       settings:{count:settings.count, base:settings.base, penaltyMode:settings.penaltyMode, interval:settings.interval}});
     if(online.phase === "lobby") renderLobby(publicPlayers());
-    else renderRanking();
+    else renderRanking(rankingDeltas());
     broadcastState();
     resumeAnswerTimerIfNeeded();
     return;
@@ -1908,7 +1945,7 @@ function hostKick(id){
     broadcastState();
     return;
   }
-  renderRanking();
+  renderRanking(rankingDeltas());
   if((state === "revealing" || state === "grace") && allLocked()){
     stopReveal();
     endQuestion(null, "全員お手付きのため終了。");
@@ -1937,7 +1974,7 @@ function onGuestDisconnect(conn){
     wrongAnswer(player, player.name + " が退出したため不正解");
   }
   players = players.filter(p=>p.id !== id);
-  renderRanking();
+  renderRanking(rankingDeltas());
   broadcastState();
 }
 
@@ -1958,6 +1995,7 @@ function applyState(s){
     if($("game").style.display === "grid"){ resetToTitle(""); }
     $("champion").style.display = "none";
     $("result").style.display = "none";
+    hideQuestionIntro();
     $("game").style.display = "none";
     $("bottomBar").style.display = "none";
     document.body.classList.remove("in-game","finished");
@@ -1974,19 +2012,22 @@ function applyState(s){
   playerLocked = lockedIds.has(online.myId);
   answeringId = s.answeringId;
   coinAward = s.coinAward || null;
+  scoreDelta = s.scoreDelta || null;
   autoNextRemain = s.autoNextRemain || 0;
   if(s.seEvent && s.seEvent.seq > seenSeSeq){ seenSeSeq = s.seEvent.seq; playSeKind(s.seEvent.kind); }
   if(s.judgeEvent && s.judgeEvent.seq > seenJudgeSeq){
     seenJudgeSeq = s.judgeEvent.seq;
     judge(s.judgeEvent.ok, s.judgeEvent.word, s.judgeEvent.detail);
   }
-  renderRanking();
+  renderRanking(rankingDeltas());
   setAnswering(answeringId);
+  if(state === "intro") showQuestionIntro(qNum, gameTotal); else hideQuestionIntro();
   if(state === "finished"){ renderFinish(); return; }
   guestFinishedShown = false;
   if(currentItem.q) renderQuestion();
   else { $("question").textContent = ""; $("revealBar").style.width = "0%"; }
-  setStatus(s.statusText || "");
+  /* 「第〇問！」は中央の大きな表示に任せ、小さいステータスには出さない */
+  setStatus(state === "intro" && /^第\d+問！$/.test(s.statusText || "") ? "" : (s.statusText || ""));
   const badge = $("autoNext");
   if(s.buzzLockRemainMs > 0 && (state === "revealing" || state === "grace")){
     badge.classList.remove("aboveNext");
@@ -2015,6 +2056,7 @@ function applyState(s){
   wasAnsweringMe = answeringMe;
 }
 function renderFinish(){
+  hideQuestionIntro();
   document.body.classList.add("finished");
   $("autoNext").style.display = "none";
   $("buzz").style.display = "none";
@@ -2053,7 +2095,8 @@ function returnToLobby(){
   online.phase = "lobby";
   state = "idle";
   players.forEach(p=>{ p.score = 0; });
-  history = []; qNum = 0; currentItem = null; answeringId = null;
+  history = []; qNum = 0; currentItem = null; answeringId = null; scoreDelta = null;
+  hideQuestionIntro();
   lockedIds = new Set(); playerLocked = false;
   guestFinishedShown = false;
   $("champion").style.display = "none";
@@ -2069,7 +2112,7 @@ function startOnlineGame(){
   if(online.role !== "host") return;
   if(players.some(p=>p.gachaOpen)) return;
   settings = readSettings();
-  coinAward = null;
+  coinAward = null; scoreDelta = null;
   players.forEach(p=>{ p.score = 0; });
   gameTotal = settings.count; qNum = 0; history = [];
   online.phase = "playing";
@@ -2105,9 +2148,13 @@ function nextQuestion(){
   $("buzz").disabled = true;
   $("question").textContent = "";
   $("revealBar").style.width = "0%";
-  setStatus("第" + qNum + "問！");
+  /* 前の問題の+1表示を消してから、次の問題へ */
+  scoreDelta = null;
+  renderRanking();
+  setStatus("");
+  showQuestionIntro(qNum, gameTotal);
   emitSe("question");
-  const wait = seOn ? seQuestion() : 350;
+  const wait = Math.max(seOn ? seQuestion() : 350, 900);
   broadcastState();
   setTimeout(()=>{ if(state === "intro") beginReveal(); }, wait);
 }
@@ -2121,6 +2168,7 @@ function revealTick(){
   broadcastState();
 }
 function beginReveal(){
+  hideQuestionIntro();
   state = "revealing";
   $("buzz").disabled = playerLocked;
   setStatus("");
@@ -2288,6 +2336,8 @@ function endQuestion(winner, headline){
 }
 function finish(){
   clearAllTimers();
+  scoreDelta = null;
+  hideQuestionIntro();
   if(!coinAward && window.HubCoins) coinAward = HubCoins.makeAward("poketap");
   online.phase = "finished";
   state = "finished";

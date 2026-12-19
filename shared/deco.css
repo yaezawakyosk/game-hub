@@ -14,7 +14,9 @@
 .deco-frame{position:absolute;pointer-events:none}
 .deco-frame img{position:absolute;inset:0;width:100%;height:100%}
 .deco-acc{position:absolute;pointer-events:none}
-.deco-letter{position:absolute;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:900}
+/* 頭文字: 親(.deco-av)のline-height:0を継ぐと文字が下に寄るため、
+   line-height:1で中央に置き、字面が少し下に見える分だけ下余白で持ち上げる */
+.deco-letter{position:absolute;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:900;box-sizing:border-box;line-height:1;padding-bottom:.06em;text-align:center}
 .deco-ringclip{-webkit-mask-image:radial-gradient(circle closest-side at center,transparent 66%,#000 70%,#000 99%,transparent 100%);mask-image:radial-gradient(circle closest-side at center,transparent 66%,#000 70%,#000 99%,transparent 100%)}
 
 .da-anim-hop{animation:d-anim-hop .7s infinite;transform-origin:50% 92%}

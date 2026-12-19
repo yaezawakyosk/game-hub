@@ -118,7 +118,7 @@ window.HubAvatar = (function(){
     size = size || 56;
     var name = (player && player.name) || "?";
     if (window.Deco && Deco.avatarHTML) return Deco.avatarHTML((player && player.deco) || {}, size, name, fallbackColor);
-    return '<span style="display:inline-grid;place-items:center;width:'+size+'px;height:'+size+'px;border-radius:50%;background:#4361ee;color:#fff;font-weight:900">'+String(name).charAt(0)+'</span>';
+    return '<span style="display:inline-grid;place-items:center;box-sizing:border-box;line-height:1;padding-bottom:.06em;font-size:'+Math.round(size*0.4)+'px;width:'+size+'px;height:'+size+'px;border-radius:50%;background:#4361ee;color:#fff;font-weight:900">'+String(name).charAt(0)+'</span>';
   }
   function selfHTML(size, fallbackColor){
     return html({ name: myName(), deco: myDeco() }, size, "#4361ee");
