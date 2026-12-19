@@ -1766,7 +1766,7 @@ function setupHostPeer(peer){
 function onGuestMessage(conn, msg){
   if(msg && msg.type === "gacha"){
     const gp = players.find(p=>p.id === conn._playerId);
-    if(gp){ gp.gachaOpen = !!msg.open; if(online.phase === "lobby") renderLobby(publicPlayers()); broadcastState(); }
+    if(gp){ gp.gachaOpen = !!msg.open; if(msg.deco) gp.deco = (window.Deco && Deco.sanitizeEquip) ? Deco.sanitizeEquip(msg.deco) : msg.deco; if(online.phase === "lobby") renderLobby(publicPlayers()); broadcastState(); }
     return;
   }
   if(!msg || typeof msg.type !== "string") return;
@@ -2292,8 +2292,8 @@ HubAvatar.mountBar({
   confirmUnload: true,
   isStarted: function(){ return online.phase !== "title" && online.phase !== "lobby" && online.phase !== "finished"; },
   onPresence: function(open){
-    if (online.role === "host"){ var p = players.find(function(x){ return x.id === online.myId; }); if (p){ p.gachaOpen = open; if (online.phase === "lobby") renderLobby(publicPlayers()); broadcastState(); } }
-    else if (online.hostConn && online.hostConn.open) online.hostConn.send({type:"gacha", open:open});
+    if (online.role === "host"){ var p = players.find(function(x){ return x.id === online.myId; }); if (p){ p.gachaOpen = open; p.deco = HubAvatar.myDeco(); if (online.phase === "lobby") renderLobby(publicPlayers()); broadcastState(); } }
+    else if (online.hostConn && online.hostConn.open) online.hostConn.send({type:"gacha", open:open, deco:HubAvatar.myDeco()});
   },
   onLeave: function(){ try{ if (online.peer) online.peer.destroy(); }catch(e){} }
 });

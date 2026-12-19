@@ -1149,7 +1149,7 @@ function hostBackToLobby(){
   broadcast();
 }
 function hostHandleAction(pid, msg){
-  if (msg.type === "gacha"){ var gp = playerById(G, pid); if (gp){ gp.gachaOpen = !!msg.open; broadcast(); } return; }
+  if (msg.type === "gacha"){ var gp = playerById(G, pid); if (gp){ gp.gachaOpen = !!msg.open; if (msg.deco) gp.deco = (window.Deco && Deco.sanitizeEquip) ? Deco.sanitizeEquip(msg.deco) : msg.deco; broadcast(); } return; }
   if (!me.isHost || !msg) return;
   if (msg.type==="setGenre" && pid===me.id && G.phase==="lobby"){
     var gid = normalizeGenreId(msg.genreId);
@@ -1868,8 +1868,8 @@ HubAvatar.mountBar({
   confirmUnload: true,
   isStarted: function(){ var st=(typeof G!=="undefined" && G) ? G : me.state; return !!(me.roomCode && st && st.phase && st.phase!=="lobby" && st.phase!=="final" && st.phase!=="finalResult"); },
   onPresence: function(open){
-    if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; broadcast(); } }
-    else if (me.roomCode) sendAction({type:"gacha", open:open});
+    if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; p.deco=HubAvatar.myDeco(); broadcast(); } }
+    else if (me.roomCode) sendAction({type:"gacha", open:open, deco:HubAvatar.myDeco()});
   },
   onLeave: function(){ try{ if(me.peer) me.peer.destroy(); }catch(e){} }
 });

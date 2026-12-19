@@ -784,6 +784,38 @@ section.rules h2,.rules h2{background:#ffd23f;color:#213f4a;box-shadow:0 4px 0 #
 .confirm-text{color:#213f4a}
 .modal .word-note{color:#42626c}
 </style>
+<style>
+/* ===== 結果発表・最終結果: アイコンを大きく、画面内に収めてスクロールさせない ===== */
+.reveal-author{min-height:52px;gap:10px}
+.reveal-author .p-avatar{width:52px;height:52px;font-size:23px}
+.reveal-author .r-head{font-size:19px}
+.g-author{min-height:40px;gap:7px;margin-bottom:5px}
+.g-author .p-avatar{width:40px;height:40px;font-size:18px;border-width:2px}
+.g-card .g-num{font-size:14px}
+.g-card{overflow:visible}
+.turn-head{height:48px;overflow:visible}
+.wait-author .p-avatar{width:44px;height:44px;font-size:20px}
+body.reveal-mode{height:100dvh;overflow:hidden}
+body.reveal-mode .wrap{height:100%;min-height:0}
+body.reveal-mode #roomScreen:not(.hidden){height:100%;display:flex;flex-direction:column;min-height:0}
+body.reveal-mode .topbar,body.reveal-mode #reconnectBar{flex:none}
+body.reveal-mode #gamePanel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+body.reveal-mode .progress-row{flex:none}
+body.reveal-mode #revealPanel,body.reveal-mode #finishedPanel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+body.reveal-mode .reveal-card{flex:1 1 auto;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center}
+body.reveal-mode .reveal-card img,body.reveal-mode .skipped-box{flex:0 1 auto;min-height:0;width:auto;height:auto;max-width:min(560px,100%);max-height:100%}
+body.reveal-mode .reveal-author,body.reveal-mode .reveal-word,body.reveal-mode .chain-note,body.reveal-mode .reveal-actions{flex:none}
+body.reveal-mode .reveal-actions{width:100%}
+body.reveal-mode .verdict-banner,body.reveal-mode .finished-prompt,body.reveal-mode .coin-row,body.reveal-mode #finishedPanel .reveal-actions{flex:none}
+body.reveal-mode .gallery{flex:1 1 auto;min-height:0;height:auto}
+@media (max-width:680px){
+  .g-author{min-height:34px}
+  .g-author .p-avatar{width:34px;height:34px;font-size:15px}
+  .g-card .g-num{font-size:12.5px}
+  .reveal-author{min-height:46px}
+  .reveal-author .p-avatar{width:46px;height:46px;font-size:20px}
+}
+</style>
 </head>
 <body>
 <button id="seBtn" type="button" aria-label="効果音の切り替え"></button>
@@ -2516,7 +2548,7 @@ function renderReveal(st){
   var prevWord=prevWordFor(st,i);
   var chain=(wordRevealed&&!e.skipped&&prevWord)?chainCheck(prevWord,e.word):null;
   html='<div class="reveal-card">'
-    +'<div class="reveal-author"><div class="r-head r-num">'+(i+1)+"枚目｜</div>"+avatarHtml(pl)
+    +'<div class="reveal-author"><div class="r-head r-num">'+(i+1)+"枚目｜</div>"+avatarHtml(pl,52)
     +'<div class="r-head">'+esc(pl?pl.name:"")+"</div></div>"
     +(e.skipped
       ? '<div class="skipped-box">スキップ</div>'
@@ -2541,7 +2573,7 @@ function renderFinished(st){
   var success=st.verdict==="success";
   var n=st.entries.length;
   var cols=n<=2?Math.max(1,n):n<=4?n:n<=6?3:n<=8?4:6;
-  var colsM=n<=2?Math.max(1,n):n<=4?2:3;
+  var colsM=n<=2?Math.max(1,n):n<=4?2:n<=8?3:4;
   var html='<div class="verdict-banner '+(success?"success":"fail")+'">'
     +(success?"しりとり成功！":"しりとり失敗…")+"</div>"
     +(st.prompt?'<p class="finished-prompt">お題「'+esc(st.prompt)+'」</p>':'<p class="finished-prompt">自由スタート</p>')
@@ -2551,7 +2583,7 @@ function renderFinished(st){
       var prevWord=prevWordFor(st,i);
       var chain=(!e.skipped&&prevWord)?chainCheck(prevWord,e.word):null;
       return '<div class="g-card">'
-        +'<div class="g-author"><div class="g-num r-num">'+(i+1)+"枚目｜</div>"+avatarHtml(pl,24)
+        +'<div class="g-author"><div class="g-num r-num">'+(i+1)+"枚目｜</div>"+avatarHtml(pl,40)
         +'<div class="g-num">'+esc(pl?pl.name:"")+"</div></div>"
         +(e.skipped?'<div class="g-skip">スキップ</div>':'<img src="'+esc(e.image)+'" alt="'+(i+1)+'枚目の絵">')
         +'<div class="g-word">'+(e.skipped?"―":"「"+esc(e.word||"")+"」")
@@ -2687,7 +2719,7 @@ function render(){
       }
     }
     var me=playerById(st,myId);
-    $("drawAuthor").innerHTML=avatarHtml(me)
+    $("drawAuthor").innerHTML=avatarHtml(me,44)
       +'<p class="wait-title">あなたの番だよ</p>'
       +'<span class="pencil-anim" aria-hidden="true">✏️</span>';
     renderTools();
@@ -2705,7 +2737,7 @@ function render(){
   if(st.phase==="drawing" && !myTurn && entry){
     var drawer=playerById(st,entry.playerId);
     var drawerName=drawer?drawer.name:"";
-    $("waitAuthor").innerHTML=avatarHtml(drawer)
+    $("waitAuthor").innerHTML=avatarHtml(drawer,44)
       +'<p class="wait-title" title="'+esc(drawerName)+'">'+esc(drawerName)+"が描いています…</p>"
       +'<span class="pencil-anim" aria-hidden="true">✏️</span>';
     var sub="落書き帳（自分だけに見えるよ）";

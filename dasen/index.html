@@ -256,7 +256,7 @@
   table.reveal td{height:54px;vertical-align:middle}
   table.reveal td .cell-word{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   table.reveal td .with{display:block;margin-top:3px;height:15px;line-height:15px;font-size:11px;font-weight:900;color:rgba(16,27,60,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  table.reveal thead th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  table.reveal thead th{white-space:nowrap;overflow:visible;text-overflow:ellipsis}
   table.reveal td.flip.matched{background:#fff;
     animation:cellFlip .45s both, matchIn .3s both, matchFinal .7s forwards;
     animation-delay:var(--flip-delay), var(--cell-match-delay), var(--match-delay)}
@@ -972,7 +972,7 @@ function hostBackToLobby(){
   broadcast();
 }
 function hostHandleAction(pid, msg){
-  if (msg.type === "gacha"){ var gp = playerById(G, pid); if (gp){ gp.gachaOpen = !!msg.open; broadcast(); } return; }
+  if (msg.type === "gacha"){ var gp = playerById(G, pid); if (gp){ gp.gachaOpen = !!msg.open; if (msg.deco) gp.deco = (window.Deco && Deco.sanitizeEquip) ? Deco.sanitizeEquip(msg.deco) : msg.deco; broadcast(); } return; }
   if (!me.isHost || !msg) return;
   if (msg.type==="vote" && G.phase==="vote" && G.genreCandidates.indexOf(msg.genreId)>=0){
     if (host.votes[pid]) return;
@@ -2083,8 +2083,8 @@ HubAvatar.mountBar({
   confirmUnload: true,
   isStarted: function(){ var st=(typeof G!=="undefined" && G) ? G : me.state; return !!(me.roomCode && st && st.phase && st.phase!=="lobby" && st.phase!=="final" && st.phase!=="finalResult"); },
   onPresence: function(open){
-    if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; broadcast(); } }
-    else if (me.roomCode) sendAction({type:"gacha", open:open});
+    if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; p.deco=HubAvatar.myDeco(); broadcast(); } }
+    else if (me.roomCode) sendAction({type:"gacha", open:open, deco:HubAvatar.myDeco()});
   },
   onLeave: function(){ try{ if(me.peer) me.peer.destroy(); }catch(e){} }
 });
