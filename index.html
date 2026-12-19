@@ -237,17 +237,13 @@
    ホバー／フォーカスで、虫眼鏡が左から右へ1ターンなぞり、
    通った文字から順に小さい状態から本来の大きさへズームする。
    虫眼鏡が定位置に収まってから「10」が出る（ゲームページと同じ動き） */
-/* 2倍サイズ（文字40px→80px・虫眼鏡66px→132px）。カード幅に収めるため
-   文字は横方向だけ少し詰め、虫眼鏡は右端に重ねる。ロゴ欄は132px高になるが、
-   説明文を引き上げて他カードと説明文・Playボタンの位置を揃える */
-.logo.poketen{--pten-size:80px;--pten-mag:132px;position:relative;display:flex;align-items:flex-start;
-  width:260px;max-width:none;height:132px;min-height:132px;
-  margin-left:calc((100% - 260px)/2);padding-right:0;line-height:1}
-.logo.poketen .pten-word{flex:0 0 auto;letter-spacing:-.05em;transform:scaleX(.76);transform-origin:left center}
-.logo.poketen .pten-mag-svg{top:-4px;margin-top:0}
+/* 崩れない大きさ（文字43px・虫眼鏡73px）。他タイルと同じ73pxのロゴ欄に収め、
+   説明文・Playボタンの位置も他カードと揃える */
+.logo.poketen{--pten-size:43px;--pten-mag:73px;position:relative;display:flex;align-items:center;
+  width:100%;max-width:100%;height:73px;min-height:73px;
+  margin:0;padding-right:65px;line-height:1}
+.logo.poketen .pten-word{flex:0 0 auto;letter-spacing:-.02em;transform:scaleX(.96);transform-origin:left center}
 .logo.poketen .pten-zoom-num text{stroke:#7a5400;stroke-width:2;paint-order:stroke}
-.card:has(>.logo.poketen) .desc{position:relative;z-index:3;margin-top:-43px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
-.card:has(>.logo.poketen) .play{position:relative;z-index:3}
 .pten-word{position:relative;z-index:1;display:flex;align-items:baseline;
   font-family:"Baloo 2","M PLUS Rounded 1c",sans-serif;font-weight:800;
   font-size:var(--pten-size);letter-spacing:.01em;line-height:1}

@@ -545,17 +545,16 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 32%,#000 30%,transparent 78%)}
 .wrap{position:relative;z-index:1}
 html,body{overflow-x:clip}
-.hero.pten-hero{display:block;text-align:center;padding:72px 4px 24px;
-  width:min(1320px,calc(100vw - 32px));margin-left:calc(50% - min(660px,50vw - 16px))}
-/* 2倍サイズ（文字最大112px→224px・虫眼鏡最大156px→312px）。
+.hero.pten-hero{display:block;text-align:center;padding:64px 4px 24px}
+/* 崩れない大きさ（文字最大118px・虫眼鏡最大165px）。
    狭い画面では画面幅に収まるよう比例して縮む */
-.pten-logo{--pten-size:clamp(52px,16.8vw,224px);--pten-mag:clamp(72px,23.4vw,312px);
+.pten-logo{--pten-size:clamp(44px,11vw,118px);--pten-mag:clamp(62px,15.4vw,165px);
   position:relative;width:fit-content;max-width:100%;margin:0 auto;
   padding-right:calc(var(--pten-mag) + 14px);min-height:var(--pten-mag);
   display:flex;align-items:center;line-height:1}
 .pten-logo .pten-ghost{position:absolute;z-index:0;pointer-events:none;user-select:none;
   font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1;color:rgba(111,211,242,.15)}
-/* 背景の「？」はあくまで背景。ロゴを2倍にしても大きくせず、薄く後ろに置く */
+/* 背景の「？」はあくまで背景。薄く後ろに置く */
 .pten-logo .pten-ghost.q1{left:2%;top:0;font-size:58px;transform:rotate(-12deg)}
 .pten-logo .pten-ghost.q2{left:42%;top:64%;font-size:45px;color:rgba(255,210,63,.10);transform:rotate(10deg)}
 .pten-logo .pten-ghost.q3{right:16%;top:2%;font-size:52px;color:rgba(111,211,242,.11);transform:rotate(14deg)}
