@@ -48,8 +48,8 @@
   .ghost{background:transparent;color:var(--text);border:1px solid rgba(255,255,255,.3)}
   #startBtn:hover{filter:brightness(1.06)}
   #startBtn:active{transform:translateY(6px);box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 3px 0 #a86e00,0 10px 20px rgba(0,0,0,.38)}
-  #game{display:none;grid-template-columns:1fr 280px;gap:18px;align-items:start;margin-top:22px}
-  @media(max-width:820px){#game{grid-template-columns:1fr}}
+  #game{display:none;grid-template-columns:minmax(0,1fr) 400px;gap:18px;align-items:start;margin-top:22px}
+  @media(max-width:900px){#game{grid-template-columns:minmax(0,1fr)}}
   .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between}
   .meta{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:14px}
   .pill{background:var(--panel2);border-radius:999px;padding:6px 12px}
@@ -73,15 +73,17 @@
   /* ranking */
   #rankingCard{position:sticky;top:14px}
   #rankingCard h2{margin:0 0 12px;font-size:18px}
-  .rankRow{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:14px;padding:11px 13px;margin-bottom:9px;transition:background .3s}
+  .rankRow{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:14px;padding:11px 14px;margin-bottom:9px;transition:background .3s;min-width:0}
+  .rankRow>*{flex:0 0 auto}
+  .rankRow .deco-av{flex:0 0 auto}
   .rankRow.me{outline:2px solid var(--accent)}
   .rankRow.answering{background:#3a2f10;outline:2px solid var(--accent);animation:answeringPulse .7s ease-in-out infinite alternate}
   .rankRow.answering .name::after{content:" 回答中";color:var(--accent);font-size:13px}
   @keyframes answeringPulse{from{box-shadow:0 0 0 rgba(255,210,63,0)}to{box-shadow:0 0 18px rgba(255,210,63,.55)}}
-  .rankRow .pos{font-size:20px;font-weight:1000;width:34px;text-align:center}
-  .rankRow .name{flex:1;font-weight:800}
-  .rankRow .pts{font-weight:1000;font-size:19px}
-  .rankRow .delta{font-size:13px;font-weight:900;min-width:44px;text-align:right}
+  .rankRow .pos{font-size:20px;font-weight:1000;width:30px;text-align:center;white-space:nowrap}
+  .rankRow .name{flex:1 1 auto;min-width:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rankRow .pts{font-weight:1000;font-size:19px;white-space:nowrap;margin-left:auto}
+  .rankRow .delta{font-size:13px;font-weight:900;min-width:44px;text-align:right;white-space:nowrap}
   .delta.plus{color:var(--green)} .delta.minus{color:var(--red)}
   /* bottom center controls */
   #bottomBar{position:fixed;left:0;right:0;bottom:0;display:none;justify-content:center;padding:16px 16px 26px;background:linear-gradient(180deg,transparent,rgba(16,24,39,.92) 38%);z-index:20}
@@ -103,7 +105,7 @@
   @keyframes judgeIn{0%{transform:translateX(-50%) scale(.7);opacity:0}100%{transform:translateX(-50%) scale(1);opacity:1}}
   @keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
   body.in-game .title{display:none}
-  body.in-game main{max-width:1320px;padding-top:14px}
+  body.in-game main{max-width:1440px;padding-top:14px}
   body.in-game #question{min-height:300px;font-size:clamp(26px,4.2vw,40px);line-height:1.85}
   body.finished #question{min-height:0}
   body.in-game .card{padding:30px}
@@ -275,7 +277,7 @@
   #lobbyStartBtn{width:100%;font-size:21px;padding:17px;border-radius:999px;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);box-shadow:0 8px 0 #a86e00,0 18px 32px rgba(0,0,0,.42)}
   #lobbyWait{text-align:center;color:var(--muted);font-weight:800;padding:10px}
   .rankRow.disconnected{opacity:.45}
-  .kickBtn{margin-left:8px;padding:2px 10px;border-radius:999px;border:2px solid #e5484d;background:#fff;color:#e5484d;font-weight:900;cursor:pointer;font-size:12px}
+  .kickBtn{flex:0 0 auto;white-space:nowrap;margin-left:8px;padding:2px 10px;border-radius:999px;border:2px solid #e5484d;background:#fff;color:#e5484d;font-weight:900;cursor:pointer;font-size:12px}
 
   .onlinePanel{background:#123526;border:2px solid #1f9d63;display:flex;flex-direction:column}
   .onlinePanel h3{margin:0;font-size:21px}
@@ -1057,7 +1059,7 @@ function renderRanking(deltas){
   box.innerHTML = sorted.map((p,i)=>{
     const d = deltas[p.id];
     const dHtml = d ? '<span class="delta '+(d>0?"plus":"minus")+'">'+(d>0?"+":"")+d+'</span>' : '<span class="delta"></span>';
-    return '<div class="rankRow'+(p.me?" me":"")+(p.connected===false?" disconnected":"")+'" data-id="'+p.id+'"><span class="pos">'+(i+1)+'</span>' + HubAvatar.html(p, 56, "#4361ee") + '<span class="name">'+esc(p.name)+(p.connected===false?'（接続切れ）':'')+'</span>'+(online.role==="host"&&p.connected===false&&p.id!==online.myId?'<button class="kickBtn" data-kick="'+p.id+'">キック</button>':'')+dHtml+'<span class="pts">'+p.score+'点</span></div>';
+    return '<div class="rankRow'+(p.me?" me":"")+(p.connected===false?" disconnected":"")+'" data-id="'+p.id+'"><span class="pos">'+(i+1)+'</span>' + HubAvatar.html(p, 56, "#4361ee") + '<span class="name" title="'+esc(p.name)+'">'+esc(p.name)+(p.connected===false?'（接続切れ）':'')+'</span>'+(online.role==="host"&&p.connected===false&&p.id!==online.myId?'<button class="kickBtn" data-kick="'+p.id+'">キック</button>':'')+dHtml+'<span class="pts">'+p.score+'点</span></div>';
   }).join("");
   box.querySelectorAll(".rankRow").forEach(el=>{
     el.classList.toggle("answering", el.dataset.id === answeringId);
