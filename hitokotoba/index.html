@@ -334,15 +334,21 @@ input[type="text"]{width:100%;min-height:56px;border:2px solid var(--line);borde
 </style>
 
 <style>
-/* ===== ロゴ: 吹き出しが左から順に跳ねる波（タイルと同じ動作） ===== */
-.hero h1 .ch{animation-name:kotobaPageWave;animation-duration:2.4s;transform-origin:50% 100%}
-.hero h1 .c1{animation-delay:0s}.hero h1 .c2{animation-delay:.14s}.hero h1 .c3{animation-delay:.28s}.hero h1 .c4{animation-delay:.42s}.hero h1 .c5{animation-delay:.56s}
-@keyframes kotobaPageWave{0%,100%{transform:rotate(var(--r)) translateY(var(--y)) scale(1)}38%{transform:rotate(calc(var(--r) - 4deg)) translateY(calc(var(--y) - 11px)) scale(1.06)}64%{transform:rotate(calc(var(--r) + 3deg)) translateY(calc(var(--y) - 4px)) scale(1.02)}}
+/* ===== ロゴ: 吹き出しが左から順に現れて、そのまま左から順に跳ねる波（タイルと同じ動作） ===== */
+.hero h1 .ch{transform-origin:50% 100%;
+  animation:kotobaPageEnter .65s cubic-bezier(.34,1.6,.64,1) both,
+            kotobaPageWave 2.4s ease-in-out infinite;
+  animation-delay:var(--d,0s),calc(var(--d,0s) + .75s)}
+.hero h1 .c1{--d:0s}.hero h1 .c2{--d:.13s}.hero h1 .c3{--d:.26s}.hero h1 .c4{--d:.39s}.hero h1 .c5{--d:.52s}
+@keyframes kotobaPageEnter{
+  0%{opacity:0;transform:rotate(calc(var(--r) - 10deg)) translateY(30px) scale(.55)}
+  60%{opacity:1;transform:rotate(calc(var(--r) + 3deg)) translateY(calc(var(--y) - 12px)) scale(1.1)}
+  100%{opacity:1;transform:rotate(var(--r)) translateY(var(--y)) scale(1)}}
+@keyframes kotobaPageWave{0%,100%{transform:rotate(var(--r)) translateY(var(--y)) scale(1)}35%{transform:rotate(calc(var(--r) - 6deg)) translateY(calc(var(--y) - 16px)) scale(1.12)}62%{transform:rotate(calc(var(--r) + 4deg)) translateY(calc(var(--y) - 5px)) scale(1.04)}}
 @media(hover:hover){
-  .hero h1:hover .ch{animation-name:kotobaPageWaveHover;animation-duration:.85s}
+  .hero h1:hover .ch{animation:kotobaPageWave .85s ease-in-out infinite;animation-delay:var(--d,0s)}
 }
-@keyframes kotobaPageWaveHover{0%,100%{transform:rotate(var(--r)) translateY(var(--y)) scale(1)}35%{transform:rotate(calc(var(--r) - 6deg)) translateY(calc(var(--y) - 17px)) scale(1.12)}62%{transform:rotate(calc(var(--r) + 4deg)) translateY(calc(var(--y) - 5px)) scale(1.04)}}
-@media (prefers-reduced-motion:reduce){.hero h1 .ch{animation:none}}
+@media (prefers-reduced-motion:reduce){.hero h1 .ch{animation:none;opacity:1}}
 </style>
 </head>
 <body>

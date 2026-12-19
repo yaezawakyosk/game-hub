@@ -841,23 +841,25 @@ body.reveal-mode .gallery{flex:1 1 auto;min-height:0;height:auto}
 
 <style>
 /* ===== ロゴ作り直し: 鉛筆が下の線を左から右へ書く（開いたとき＋ホバーで再生） ===== */
-.esiri-logo .esi-chain{stroke-dasharray:100;stroke-dashoffset:0}
-.esiri-logo.esi-play .esi-chain{animation:esiPageDraw 1.55s .2s ease-in-out both}
+.esiri-logo .esi-chain{stroke-dasharray:100;stroke-dashoffset:100}
+.esiri-logo.esi-play .esi-chain{animation:esiPageDraw 1.55s .2s linear both}
 .esiri-logo .esi-ch{transform-box:fill-box;transform-origin:50% 62%;transform:rotate(var(--r,0deg))}
 .esiri-logo.esi-play .esi-ch{animation:esiPageLetter .65s cubic-bezier(.34,1.6,.64,1) both}
-.esiri-logo.esi-play .esi-ch:nth-child(1){animation-delay:.25s}
-.esiri-logo.esi-play .esi-ch:nth-child(2){animation-delay:.55s}
-.esiri-logo.esi-play .esi-ch:nth-child(3){animation-delay:.85s}
-.esiri-logo.esi-play .esi-ch:nth-child(4){animation-delay:1.15s}
-.esiri-logo.esi-play .esi-ch:nth-child(5){animation-delay:1.4s}
-.esiri-logo .esi-pencil{transform:translate(312px,60px)}
-.esiri-logo.esi-play .esi-pencil{animation:esiPagePencil 1.55s .2s ease-in-out both}
+.esiri-logo.esi-play .esi-ch:nth-child(1){animation-delay:.29s}
+.esiri-logo.esi-play .esi-ch:nth-child(2){animation-delay:.63s}
+.esiri-logo.esi-play .esi-ch:nth-child(3){animation-delay:.91s}
+.esiri-logo.esi-play .esi-ch:nth-child(4){animation-delay:1.18s}
+.esiri-logo.esi-play .esi-ch:nth-child(5){animation-delay:1.47s}
+.esiri-logo .esi-pencil{transform:translate(18px,84px) rotate(-3deg)}
+.esiri-logo.esi-play .esi-pencil{animation:esiPagePencil 1.55s .2s linear both}
 @keyframes esiPageDraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
-@keyframes esiPagePencil{0%{transform:translate(18px,84px) rotate(-4deg)}18%{transform:translate(72px,73px) rotate(3deg)}38%{transform:translate(126px,87px) rotate(-3deg)}58%{transform:translate(182px,80px) rotate(3deg)}78%{transform:translate(240px,68px) rotate(-2deg)}100%{transform:translate(312px,60px) rotate(0)}}
+@keyframes esiPagePencil{0%{transform:translate(18px,84px) rotate(-3deg)}10%{transform:translate(47.1px,77.3px) rotate(3deg)}20%{transform:translate(76.8px,77.4px) rotate(-3deg)}30%{transform:translate(106.3px,81.5px) rotate(3deg)}40%{transform:translate(135.9px,85px) rotate(-3deg)}50%{transform:translate(165.4px,83.4px) rotate(3deg)}60%{transform:translate(194.4px,76.1px) rotate(-3deg)}70%{transform:translate(223.7px,71.3px) rotate(3deg)}80%{transform:translate(253.5px,69.1px) rotate(-3deg)}90%{transform:translate(283px,66.6px) rotate(3deg)}100%{transform:translate(312px,60px) rotate(-3deg)}}
 @keyframes esiPageLetter{0%,100%{transform:rotate(var(--r,0deg)) translateY(0) scale(1)}40%{transform:rotate(calc(var(--r,0deg) - 4deg)) translateY(-7px) scale(1.06)}}
 @media (prefers-reduced-motion:reduce){
-  .esiri-logo .esi-chain,.esiri-logo .esi-pencil,.esiri-logo .esi-ch,
-  }
+  .esiri-logo .esi-chain,.esiri-logo .esi-pencil,.esiri-logo .esi-ch{animation:none!important}
+  .esiri-logo .esi-chain{stroke-dashoffset:0}
+  .esiri-logo .esi-pencil{transform:translate(312px,60px)}
+}
 </style>
 </head>
 <body>
@@ -869,7 +871,7 @@ body.reveal-mode .gallery{flex:1 1 auto;min-height:0;height:auto}
   <header class="hero" id="entryHero">
     <div>
       <h1 class="logo-title"><svg class="esiri-logo esi-play" role="img" aria-label="絵しりとり" viewBox="0 0 360 104" aria-hidden="true">
-        <path class="esi-chain" pathLength="100" d="M18 84 C80 62 120 98 180 80 C232 64 272 74 312 60" fill="none" stroke="#14919b" stroke-width="5" stroke-linecap="round"/>
+        <path class="esi-chain" pathLength="100" d="M18 84 C80 62 120 98 180 80 C232 64 272 74 312 60" fill="none" stroke="#17a2b8" stroke-width="5" stroke-linecap="round"/>
         <g font-family="'M PLUS Rounded 1c',sans-serif" font-weight="800">
           <text class="esi-ch" style="--r:-4deg" x="6" y="62" font-size="62" fill="#eda90c">絵</text>
           <text class="esi-ch" style="--r:3deg" x="76" y="58" font-size="54" fill="#213f4a">し</text>
