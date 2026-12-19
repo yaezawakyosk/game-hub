@@ -546,20 +546,19 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 .wrap{position:relative;z-index:1}
 html,body{overflow-x:clip}
 .hero.pten-hero{display:block;text-align:center;padding:64px 4px 24px}
-/* 他のゲームページのロゴ（ヒトコトバ幅約470px・高さ76px、絵しりとり幅330px、
-   打線組んだ文字72px、PokeTap画像幅660px）に合わせた大きさ。
-   文字最大84px・虫眼鏡最大118pxで全体幅約500px・高さ118pxに収め、
-   狭い画面では画面幅に収まるよう比例して縮む */
-.pten-logo{--pten-size:clamp(40px,8.2vw,84px);--pten-mag:clamp(56px,11.5vw,118px);
+/* ページ（カード幅860px）に対して小さく見えたため約1.3倍に拡大。
+   文字最大108px・虫眼鏡最大151pxで全体幅約680px・高さ151pxに収め、
+   カード幅を超えず、狭い画面では画面幅に収まるよう比例して縮む */
+.pten-logo{--pten-size:clamp(42px,10.6vw,108px);--pten-mag:clamp(59px,14.8vw,151px);
   position:relative;width:fit-content;max-width:100%;margin:0 auto;
   padding-right:calc(var(--pten-mag) + 14px);min-height:var(--pten-mag);
   display:flex;align-items:center;line-height:1}
 .pten-logo .pten-ghost{position:absolute;z-index:0;pointer-events:none;user-select:none;
   font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1;color:rgba(111,211,242,.15)}
 /* 背景の「？」はあくまで背景。薄く後ろに置く */
-.pten-logo .pten-ghost.q1{left:2%;top:0;font-size:42px;transform:rotate(-12deg)}
-.pten-logo .pten-ghost.q2{left:42%;top:64%;font-size:34px;color:rgba(255,210,63,.10);transform:rotate(10deg)}
-.pten-logo .pten-ghost.q3{right:16%;top:2%;font-size:38px;color:rgba(111,211,242,.11);transform:rotate(14deg)}
+.pten-logo .pten-ghost.q1{left:2%;top:0;font-size:50px;transform:rotate(-12deg)}
+.pten-logo .pten-ghost.q2{left:42%;top:64%;font-size:40px;color:rgba(255,210,63,.10);transform:rotate(10deg)}
+.pten-logo .pten-ghost.q3{right:16%;top:2%;font-size:45px;color:rgba(111,211,242,.11);transform:rotate(14deg)}
 .pten-logo.play .pten-ghost{animation:ptenGhostFloat 3.4s ease-in-out infinite alternate}
 .pten-logo.play .pten-ghost.q2{animation-delay:-.9s}
 .pten-logo.play .pten-ghost.q3{animation-delay:-1.8s}
@@ -605,14 +604,14 @@ html,body{overflow-x:clip}
 .pten-zoom-num text{stroke:#7a5400;stroke-width:1.5;paint-order:stroke}
 .pten-logo.play .pten-zoom-num{animation:ptenZoomNum .42s ease-out 2.27s forwards}
 @keyframes ptenZoomNum{0%{transform:scale(.3);opacity:0}35%{opacity:1}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
-.pten-catch{margin:12px auto 0;font-size:clamp(15px,3.6vw,24px);font-weight:800;
+.pten-catch{margin:14px auto 0;font-size:clamp(15px,4vw,27px);font-weight:800;
   letter-spacing:.04em;text-indent:.04em;color:#eaf5ff;
   text-shadow:0 2px 14px rgba(0,0,0,.5);white-space:nowrap}
 .pten-catch .ch{display:inline-block;opacity:0;transform:translateY(10px)}
 .pten-catch.play .ch{animation:ptenChIn .38s cubic-bezier(.2,.9,.3,1.2) forwards}
 .pten-catch .num{color:#ffd23f}
 @keyframes ptenChIn{to{opacity:1;transform:translateY(0)}}
-.pten-catch-underline{width:210px;max-width:60%;height:3px;margin:14px auto 0;border-radius:99px;
+.pten-catch-underline{width:240px;max-width:60%;height:3px;margin:14px auto 0;border-radius:99px;
   background:repeating-linear-gradient(90deg,#6fd3f2 0 10px,transparent 10px 18px);
   opacity:0;transform:scaleX(0);transform-origin:center}
 .pten-catch.play + .pten-catch-underline{animation:ptenUnderlineIn .54s cubic-bezier(.2,.9,.3,1) 2.71s forwards}
