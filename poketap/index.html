@@ -254,8 +254,8 @@
   #questionCard{position:relative}
   #questionIntro{position:absolute;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;pointer-events:none;text-align:center;padding:20px}
   #questionIntro.show{display:flex}
-  #questionIntro .qiMain{font-size:clamp(58px,11vw,104px);font-weight:900;line-height:1.05;letter-spacing:.04em;color:var(--accent);text-shadow:0 4px 0 #a86e00,0 14px 34px rgba(0,0,0,.55);animation:qiIn .45s cubic-bezier(.2,1.6,.4,1) both}
-  #questionIntro .qiSub{font-size:16px;font-weight:900;letter-spacing:.14em;color:#eaf0ff;background:rgba(11,18,34,.72);border:1px solid rgba(255,210,63,.55);border-radius:999px;padding:6px 20px;animation:qiIn .45s .08s cubic-bezier(.2,1.6,.4,1) both}
+  #questionIntro .qiMain{font-family:"M PLUS Rounded 1c",sans-serif;font-size:clamp(58px,11vw,104px);font-weight:800;line-height:1.05;letter-spacing:0;text-align:center;margin-inline:auto;color:var(--accent);text-shadow:0 4px 0 #a86e00,0 14px 34px rgba(0,0,0,.55);animation:qiIn .45s cubic-bezier(.2,1.6,.4,1) both}
+  #questionIntro .qiSub{font-size:16px;font-weight:900;letter-spacing:.1em;text-indent:.1em;text-align:center;margin-inline:auto;color:#eaf0ff;background:rgba(11,18,34,.72);border:1px solid rgba(255,210,63,.55);border-radius:999px;padding:7px 22px;animation:qiIn .45s .08s cubic-bezier(.2,1.6,.4,1) both}
   @keyframes qiIn{0%{transform:scale(.55);opacity:0}100%{transform:scale(1);opacity:1}}
   @media(prefers-reduced-motion:reduce){#questionIntro .qiMain,#questionIntro .qiSub{animation:none}}
   @media(max-width:560px){
@@ -497,6 +497,17 @@ main{position:relative;z-index:1}
 .help{display:inline-flex;vertical-align:middle;margin-left:6px}
 .helpBtn{display:grid;place-items:center;width:22px;height:22px;min-height:22px;padding:0;border:1.5px solid #ffdf6b;background:rgba(255,198,26,.16);color:#ffdf6b;font-size:13px;cursor:help;user-select:none}
 .helpBtn:hover{transform:none;background:rgba(255,198,26,.16)}
+/* 「?」が円の中央に来るよう、古い余白指定（padding:0 8px）を打ち消す */
+.settingLabel:has(.help){display:inline-flex;align-items:center;gap:6px}
+.settingLabel .help{margin-left:0}
+.settingLabel .helpBtn{width:22px;height:22px;min-height:22px;padding:0;line-height:1;text-align:center}
+/* 正解・不正解ポップアップ：見出しは1回だけ、回答を大きく */
+#judge{max-width:min(92vw,680px);padding:18px 30px 20px 24px}
+#judge .detail{font-size:clamp(22px,4vw,30px);font-weight:900;line-height:1.35;color:#fff;margin-top:6px;word-break:break-word}
+@media(max-width:560px){#judge{gap:12px;padding:14px 18px}#judge .mark{font-size:48px}#judge .word{font-size:30px}#judge .detail{font-size:22px}}
+/* 中央寄せの文字は字間の末尾分だけずれるので補正する */
+#champion .word{text-indent:.3em}
+.joinRow input{text-indent:.35em}
 .tooltip{left:50%;top:calc(100% + 10px);width:min(380px,82vw);transform:translateX(-18%) translateY(4px);border:1.5px solid rgba(150,175,255,.55);background:rgba(5,11,36,.97);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s,transform .16s,visibility .16s;display:block}
 .help:hover .tooltip{opacity:1;visibility:visible;transform:translateX(-18%) translateY(0)}
 .help.open .tooltip{opacity:0;visibility:hidden}
@@ -1298,7 +1309,7 @@ function showQuestionIntro(n, total){
   if(!el || !n) return;
   if(introShownQ === n && el.classList.contains("show")) return;
   introShownQ = n;
-  el.querySelector(".qiMain").textContent = "第" + n + "問！";
+  el.querySelector(".qiMain").textContent = "第" + n + "問!";
   el.querySelector(".qiSub").textContent = total ? ("全" + total + "問") : "";
   el.querySelector(".qiSub").style.display = total ? "" : "none";
   el.classList.remove("show");
@@ -1317,7 +1328,10 @@ function judge(ok, word, detail){
   j.className = ok ? "ok" : "ng";
   j.querySelector(".mark").textContent = ok ? "○" : "✕";
   j.querySelector(".word").textContent = word;
-  j.querySelector(".detail").textContent = detail;
+  let detailText = detail || "";
+  if(detailText.startsWith(word)) detailText = detailText.slice(word.length).trim();
+  j.querySelector(".detail").textContent = detailText;
+  j.querySelector(".detail").style.display = detailText ? "" : "none";
   j.style.display = "flex";
   setTimeout(()=>{ j.style.display = "none"; }, ok ? 1700 : 1200);
 }
@@ -2269,7 +2283,7 @@ function judgeAnswer(playerId, text){
     const pts = calcPoints();
     addScore(player, pts);
     emitSe("correct"); seCorrect();
-    emitJudge(true, "正解！", player.name + " が正解　答えは「" + currentItem.a + "」　+" + pts + "ポイント");
+    emitJudge(true, "正解！", player.name + "「" + currentItem.a + "」 +" + pts + "ポイント");
     endQuestion(player, player.name + " が正解！ +" + pts + "ポイント");
   } else {
     wrongAnswer(player, "不正解「" + text + "」");
@@ -2288,7 +2302,8 @@ function wrongAnswer(player, reason){
   attempts++;
   applyWrongLock(player);
   emitSe("wrong"); seWrong();
-  emitJudge(false, "不正解", reason);
+  const wrongMatch = reason.match(/^不正解「([\s\S]*)」$/);
+  emitJudge(false, "不正解", wrongMatch ? "「" + wrongMatch[1] + "」" : reason.replace(/(?:したため|のため)不正解$/, ""));
   if(allLocked()){
     $("answerRow").style.display = "none"; $("timerWrap").style.display = "none";
     endQuestion(null, "お手付きのため終了。");
