@@ -816,6 +816,24 @@ body.reveal-mode .gallery{flex:1 1 auto;min-height:0;height:auto}
   .reveal-author .p-avatar{width:46px;height:46px;font-size:20px}
 }
 </style>
+<style>
+/* ===== ロビー設定ボタン: 未選択も枠がはっきり見える丸ボタン =====
+   形・寸法は他ゲーム（ヒトコトバ等）の設定ボタンと統一（2px枠・丸・10px 22px・高さ44px・選択中は黄色）。
+   色は絵しりとりのミント×空色に合わせ、未選択は白地に少し濃いミントの枠にする。
+   以前は枠色 #b9dcd6 がカード地色に近く、枠がないように見えていた。 */
+.lobby-card .seg button,.lobby-card .segmented button,.lobby-card .round-btn{
+  border:2px solid #63b3a6;background:#fff;color:#213f4a;border-radius:999px;
+  padding:10px 22px;font-weight:900;font-size:14px;min-height:44px;
+  box-shadow:0 2px 0 rgba(20,110,120,.18);cursor:pointer}
+.lobby-card .seg button:hover:not(:disabled),.lobby-card .segmented button:hover:not(:disabled),.lobby-card .round-btn:hover:not(:disabled){
+  border-color:#14919b;background:#eefcf6}
+.lobby-card .seg button.selected,.lobby-card .segmented button.on,.lobby-card .round-btn.selected{
+  background:#ffc928;color:#213f4a;border-color:#ffc928;box-shadow:0 2px 0 rgba(180,130,0,.35)}
+.lobby-card .seg button:disabled,.lobby-card .segmented button:disabled,.lobby-card .round-btn:disabled{
+  opacity:1;cursor:default}
+.lobby-card .seg button.selected:disabled,.lobby-card .segmented button.on:disabled,.lobby-card .round-btn.selected:disabled{
+  background:#ffc928;color:#213f4a;border-color:#ffc928}
+</style>
 </head>
 <body>
 <button id="seBtn" type="button" aria-label="効果音の切り替え"></button>
