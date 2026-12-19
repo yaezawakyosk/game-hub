@@ -663,6 +663,127 @@ body{color:#43304d;
 .confirm-text{color:#43304d}
 .modal .word-note{color:#8a6d84}
 </style>
+
+<style>
+/* ===== 絵しりとり独自配色: ミント×空色の方眼スケッチブック（ヒトコトバのクリーム〜ピンク・ドット柄とは別） =====
+   文字は濃いインク色にして薄くならないようにする */
+body{color:#213f4a;
+  background-image:
+    linear-gradient(rgba(20,145,155,.13) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(20,145,155,.13) 1px,transparent 1px),
+    linear-gradient(180deg,#e6fbf1 0%,#e1f3ff 360px,#eefcf4 100%);
+  background-size:28px 28px,28px 28px,auto;background-position:0 0,0 0,0 0}
+.card,#entryScreen,.lobby-card{background-color:#fffef9;background-image:none;color:#213f4a;border:2px solid #bfe6dd;
+  box-shadow:0 18px 38px rgba(20,110,120,.22),inset 0 1px 0 #fff}
+#entryScreen{overflow:hidden}
+#entryScreen::before{background:linear-gradient(90deg,#14919b,#7ed3a6,#ffd23f,#ff8a5c)}
+#seBtn{background:#fff;color:#213f4a;border:2px solid #8fd0c7;box-shadow:0 6px 16px rgba(20,110,120,.25)}
+#seBtn.off{color:#7d9aa3}
+#toast{background:#fff;color:#213f4a;border:2px solid #8fd0c7;box-shadow:0 10px 24px rgba(20,110,120,.3)}
+/* キャッチコピー: 鉛筆で書くように左から現れ、下線が引かれる（ページを開いたとき） */
+.logo-sub.catchcopy{position:relative;display:inline-block;margin:10px 0 0 4px;padding:4px 6px 10px;
+  color:#14505c;font-weight:900;font-size:clamp(16px,3vw,20px);letter-spacing:.06em;white-space:nowrap}
+.logo-sub.catchcopy .cc-a,.logo-sub.catchcopy .cc-b,.logo-sub.catchcopy .cc-c{
+  display:inline-block;opacity:0;transform:translateY(8px) rotate(-2deg);
+  animation:ccWrite .45s cubic-bezier(.34,1.6,.64,1) both}
+.logo-sub.catchcopy .cc-b{animation-delay:.28s;color:#e85d3d}
+.logo-sub.catchcopy .cc-c{animation-delay:.56s}
+.logo-sub.catchcopy .cc-line{position:absolute;left:4px;right:4px;bottom:2px;height:5px;border-radius:999px;
+  background:linear-gradient(90deg,#14919b,#7ed3a6 55%,#ffd23f);transform-origin:left center;transform:scaleX(0);
+  animation:ccLine .7s ease-out .75s both}
+@keyframes ccWrite{to{opacity:1;transform:translateY(0) rotate(0)}}
+@keyframes ccLine{to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){
+  .logo-sub.catchcopy .cc-a,.logo-sub.catchcopy .cc-b,.logo-sub.catchcopy .cc-c,.logo-sub.catchcopy .cc-line{animation-duration:.01s;animation-delay:0s}
+}
+/* 薄かった文字を濃く */
+#entryScreen .field-label,.field-label{color:#213f4a}
+[id^="hubLoginNote-"]{color:#213f4a}
+#entryScreen section.rules ol,section.rules ol,.rules ol{color:#213f4a}
+section.rules h2,.rules h2{background:#ffd23f;color:#213f4a;box-shadow:0 4px 0 #d9a400}
+.rules{border-top:2px dashed #bfe6dd}
+.rules li::marker{color:#14919b}
+.text-input,#entryScreen .text-input{background:#fff;color:#213f4a;border:2px solid #b9dcd6}
+.text-input::placeholder,#entryScreen .text-input::placeholder{color:#6f8b94}
+.text-input:focus,#entryScreen .text-input:focus{border-color:#14919b;box-shadow:0 0 0 4px rgba(20,145,155,.18)}
+.entry-panel.create,.panel.green{background:#e2f8ec;border-color:#7ed3a6}
+.entry-panel.join,.panel.blue{background:#e0f1ff;border-color:#8ec9f7}
+.entry-panel.create .entry-title{color:#0f6b43}
+.entry-panel.join .entry-title{color:#155f9e}
+.entry-panel.create .entry-desc{color:#2f5d49}
+.entry-panel.join .entry-desc{color:#33566e}
+.entry-desc{color:#42626c}
+.big-btn.green,.btn-green{background:#22a55b;box-shadow:0 5px 0 #14703c}
+.big-btn.blue,.btn-blue{background:#2f7de1;box-shadow:0 5px 0 #1c56a3}
+.big-btn.yellow{background:#ffd23f;color:#213f4a;box-shadow:0 5px 0 #d9a400}
+.big-btn.red{background:#ff7a59;box-shadow:0 5px 0 #cf4a2b}
+.ghost-btn,#entryScreen .ghost-btn{background:#e6f4f1;color:#213f4a;border:1px solid #b9dcd6}
+.err-msg{color:#c92a42}
+#entryScreen .err-msg,#lobbyError{background:#ffe8e4;color:#a11f36}
+.topbar,.lobbyTop{color:#213f4a}
+.room-code .label{color:#42626c}
+.room-code .code{color:#0f7c88}
+.copy-btn,.btn-yellow{background:#ffd23f;color:#213f4a;box-shadow:0 5px 0 #d9a400}
+.pill,.lobbyPill{background:#fff;color:#213f4a;box-shadow:0 3px 10px rgba(20,110,120,.22)}
+#reconnectBar{background:#ffe8e4;border:1px solid #ffb3a3;color:#a11f36}
+.phase-title{color:#213f4a}
+.member-row,#lobbyPlayers li{background:#f4fcf8;border:1px solid #cde9df;color:#213f4a}
+.member-row .you,.member-row .small{color:#42626c}
+.tag-off{background:#e2efec;color:#42626c}
+.kick-btn{border:2px solid #e5484d;background:#fff;color:#c92a42}
+.settings,.lobby-settings{border-top:2px dashed #bfe6dd}
+.setting-row{border-bottom:1px solid #dcefe9}
+.setting-row .setting-label{color:#213f4a}
+.seg button,.segmented button,.round-btn{border:2px solid #b9dcd6;background:#fff;color:#213f4a}
+.seg button.selected,.segmented button.on,.round-btn.selected{background:#ffd23f;color:#213f4a;border-color:#ffd23f}
+.seg button.selected:disabled,.segmented button.on:disabled,.round-btn.selected:disabled{background:#ffd23f;color:#213f4a}
+.hint{color:#42626c}
+#guestWait{color:#213f4a}
+.member{background:#f4fcf8;border:2px solid #cde9df;color:#213f4a}
+.member.turn{border-color:#ffd23f;background:#fff8d6}
+.tag{background:#e2efec;color:#42626c}
+.tag.host,.host-tag{background:#ffd23f;color:#213f4a}
+.tag.gacha{background:#ffd23f;color:#213f4a}
+.progress-label{color:#213f4a}
+.pdot{border:2px solid #b9dcd6;color:#42626c;background:#fff}
+.pdot.skipped{background:#e2efec;border-color:#cde9df;color:#7d9aa3}
+.timer-chip{background:#fff3c4;color:#7a5200;border:2px solid #ffd23f;box-shadow:0 8px 22px rgba(20,110,120,.3)}
+.event-line,.wait-sub,.context-note{color:#42626c}
+.wait-title{color:#213f4a}
+#drawCanvas,#doodleCanvas{border:3px solid #9fd8ce;box-shadow:0 10px 24px rgba(20,110,120,.22)}
+#doodleCanvas{border-color:#7ed3a6}
+.tool-panel{background:#f4fcf8;border:1px solid #cde9df}
+.context-label,.tool-section-label,.slider-row .s-head{color:#42626c}
+.prompt-card{background:#fff3c4;border:1px solid #ffd98a;color:#213f4a}
+.prompt-card .word{color:#9a6500}
+.prompt-card .note{color:#42626c}
+.prev-thumb{border:3px solid #9fd8ce}
+.tool-btn{border:2px solid #b9dcd6;background:#fff;color:#213f4a}
+.tool-btn.selected{background:#ffd23f;color:#213f4a;border-color:#ffd23f}
+.color-preview{border:2px solid #b9dcd6}
+.swatch{border:2px solid rgba(33,63,74,.2)}
+.swatch.selected{border-color:#14919b;box-shadow:0 0 0 2px rgba(20,145,155,.45)}
+.slider-row input[type=range]::-webkit-slider-thumb{border:3px solid #213f4a}
+.slider-row input[type=range]::-moz-range-thumb{border:3px solid #213f4a}
+.width-preview .wdot{background:#213f4a}
+.reveal-card .r-head{color:#213f4a}
+.reveal-card img{border:3px solid #9fd8ce;box-shadow:0 10px 24px rgba(20,110,120,.22)}
+.reveal-prompt{background:#fff3c4;border:1px solid #ffd98a;color:#213f4a}
+.reveal-prompt .word{color:#9a6500}
+.skipped-box{border:3px dashed #b9dcd6;color:#7d9aa3;background:#f4fcf8}
+.reveal-word{color:#213f4a}
+.reveal-word .masked{color:#7d9aa3}
+.finished-prompt{color:#0f7c88}
+.verdict-banner.fail{background:#ffe8e4;border:2px solid #ff9d87;color:#a11f36}
+.g-card{background:#f4fcf8;border:1px solid #cde9df;color:#213f4a}
+.g-card .g-skip{border:2px dashed #b9dcd6;color:#7d9aa3}
+.g-card .g-num{color:#42626c}
+.modal-back{background:rgba(20,60,70,.45)}
+.modal{background:#fffef9;color:#213f4a;border:2px solid #bfe6dd;box-shadow:0 30px 70px rgba(20,110,120,.4)}
+.modal img.preview{border:3px solid #9fd8ce}
+.confirm-text{color:#213f4a}
+.modal .word-note{color:#42626c}
+</style>
 </head>
 <body>
 <button id="seBtn" type="button" aria-label="効果音の切り替え"></button>
@@ -673,17 +794,17 @@ body{color:#43304d;
   <header class="hero" id="entryHero">
     <div>
       <h1 class="logo-title"><svg class="esiri-logo" role="img" aria-label="絵しりとり" viewBox="0 0 360 104" aria-hidden="true">
-        <path class="chain" d="M18 84 C80 62 120 98 180 80 C232 64 272 74 312 60" fill="none" stroke="#ff8fab" stroke-width="5" stroke-linecap="round"/>
+        <path class="chain" d="M18 84 C80 62 120 98 180 80 C232 64 272 74 312 60" fill="none" stroke="#14919b" stroke-width="5" stroke-linecap="round"/>
         <g font-family="'M PLUS Rounded 1c',sans-serif" font-weight="800">
           <text x="6" y="62" font-size="62" fill="#eda90c" transform="rotate(-4 34 40)">絵</text>
-          <text x="76" y="58" font-size="54" fill="#43304d" transform="rotate(3 102 40)">し</text>
-          <text x="128" y="66" font-size="54" fill="#43304d" transform="rotate(-3 154 44)">り</text>
-          <text x="180" y="56" font-size="54" fill="#43304d" transform="rotate(3 206 38)">と</text>
-          <text x="232" y="64" font-size="54" fill="#43304d" transform="rotate(-3 258 42)">り</text>
+          <text x="76" y="58" font-size="54" fill="#213f4a" transform="rotate(3 102 40)">し</text>
+          <text x="128" y="66" font-size="54" fill="#213f4a" transform="rotate(-3 154 44)">り</text>
+          <text x="180" y="56" font-size="54" fill="#213f4a" transform="rotate(3 206 38)">と</text>
+          <text x="232" y="64" font-size="54" fill="#213f4a" transform="rotate(-3 258 42)">り</text>
         </g>
         <g transform="rotate(38 322 34)"><rect x="315" y="6" width="14" height="38" rx="3" fill="#ff8a3d"/><path d="M315 44 L322 60 L329 44 Z" fill="#f3d9a0"/><path d="M319 53 L322 60 L325 53 Z" fill="#333"/><rect x="315" y="6" width="14" height="8" fill="#ff5d8f"/></g>
       </svg></h1>
-      <p class="logo-sub">描いて、つないで、最後に答え合わせ！</p>
+      <p class="logo-sub catchcopy" aria-label="その絵、どうしてそうなった？"><span class="cc-a">その絵、</span><span class="cc-b">どうして</span><span class="cc-c">そうなった？</span><span class="cc-line" aria-hidden="true"></span></p>
     </div>
   </header>
   <section id="entryScreen" class="card">
