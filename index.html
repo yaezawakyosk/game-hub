@@ -237,17 +237,10 @@
    ホバー／フォーカスで、虫眼鏡が左から右へ1ターンなぞり、
    通った文字から順に小さい状態から本来の大きさへズームする。
    虫眼鏡が定位置に収まってから「10」が出る（ゲームページと同じ動き） */
-.logo.poketen{--pten-size:34px;--pten-mag:58px;position:relative;display:flex;align-items:center;
+.logo.poketen{--pten-size:40px;--pten-mag:66px;position:relative;display:flex;align-items:center;
   width:fit-content;max-width:100%;padding-right:calc(var(--pten-mag) + 8px);line-height:1}
-.logo.poketen .pten-ghost{position:absolute;z-index:0;pointer-events:none;user-select:none;
-  font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1;color:rgba(111,211,242,.15)}
-.logo.poketen .pten-ghost.q1{left:-2%;top:-30%;font-size:calc(var(--pten-size)*.52);transform:rotate(-12deg)}
-.logo.poketen .pten-ghost.q2{left:39%;top:58%;font-size:calc(var(--pten-size)*.40);color:rgba(255,210,63,.11);transform:rotate(10deg)}
-.logo.poketen .pten-ghost.q3{right:calc(var(--pten-mag)*.72);top:-26%;font-size:calc(var(--pten-size)*.46);color:rgba(111,211,242,.12);transform:rotate(14deg)}
-:is(.card:hover,.card:focus-visible) .logo.poketen .pten-ghost{animation:ptenGhostFloat 3.4s ease-in-out infinite alternate}
-:is(.card:hover,.card:focus-visible) .logo.poketen .pten-ghost.q2{animation-delay:-.9s}
-:is(.card:hover,.card:focus-visible) .logo.poketen .pten-ghost.q3{animation-delay:-1.8s}
-@keyframes ptenGhostFloat{from{opacity:.55;translate:0 2px}to{opacity:1;translate:0 -4px}}
+@media (min-width:621px) and (max-width:680px){.logo.poketen{--pten-size:36px;--pten-mag:60px}}
+@media (max-width:360px){.logo.poketen{--pten-size:36px;--pten-mag:60px}}
 .pten-word{position:relative;z-index:1;display:flex;align-items:baseline;
   font-family:"Baloo 2","M PLUS Rounded 1c",sans-serif;font-weight:800;
   font-size:var(--pten-size);letter-spacing:.01em;line-height:1}
@@ -332,7 +325,6 @@
   .logo.hilo>span{transition:none}
   :is(.card:hover,.card:focus-visible) .pt-card-ball svg,
   :is(.card:hover,.card:focus-visible) .pten-ch,
-  :is(.card:hover,.card:focus-visible) .logo.poketen .pten-ghost,
   :is(.card:hover,.card:focus-visible) .pten-mag-svg,
   :is(.card:hover,.card:focus-visible) .pten-zoom-num,
   :is(.card:hover,.card:focus-visible) .dasen-ch,
@@ -458,7 +450,7 @@
     </a>
     <a class="card" href="poketen/">
       <div class="chips"><span class="chip main">クイズ</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
-      <div class="logo poketen" aria-label="POKETEN"><span class="pten-ghost q1" aria-hidden="true">?</span><span class="pten-ghost q2" aria-hidden="true">?</span><span class="pten-ghost q3" aria-hidden="true">?</span><span class="pten-word" aria-hidden="true"><span class="pten-ch l0 poke">P</span><span class="pten-ch l1 poke">O</span><span class="pten-ch l2 poke">K</span><span class="pten-ch l3 poke">E</span><span class="pten-ch l4 ten">T</span><span class="pten-ch l5 ten">E</span><span class="pten-ch l6 ten">N</span></span><svg class="pten-mag-svg" viewBox="0 0 150 150" aria-hidden="true" focusable="false"><defs><clipPath id="ptenTileLensClip"><circle cx="62" cy="62" r="43"/></clipPath></defs><line x1="102" y1="102" x2="132" y2="132" stroke="#2f7de1" stroke-width="18" stroke-linecap="round"/><line x1="114" y1="114" x2="132" y2="132" stroke="#174a86" stroke-width="18" stroke-linecap="round"/><circle cx="62" cy="62" r="48" fill="rgba(111,211,242,.08)"/><g clip-path="url(#ptenTileLensClip)"><g class="pten-zoom-num"><text x="62" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="54" fill="#ffd23f">10</text></g></g><circle cx="62" cy="62" r="48" fill="none" stroke="#6fd3f2" stroke-width="10"/></svg></div>
+      <div class="logo poketen" aria-label="POKETEN"><span class="pten-word" aria-hidden="true"><span class="pten-ch l0 poke">P</span><span class="pten-ch l1 poke">O</span><span class="pten-ch l2 poke">K</span><span class="pten-ch l3 poke">E</span><span class="pten-ch l4 ten">T</span><span class="pten-ch l5 ten">E</span><span class="pten-ch l6 ten">N</span></span><svg class="pten-mag-svg" viewBox="0 0 150 150" aria-hidden="true" focusable="false"><defs><clipPath id="ptenTileLensClip"><circle cx="62" cy="62" r="43"/></clipPath></defs><line x1="102" y1="102" x2="132" y2="132" stroke="#2f7de1" stroke-width="18" stroke-linecap="round"/><line x1="114" y1="114" x2="132" y2="132" stroke="#174a86" stroke-width="18" stroke-linecap="round"/><circle cx="62" cy="62" r="48" fill="rgba(111,211,242,.08)"/><g clip-path="url(#ptenTileLensClip)"><g class="pten-zoom-num"><text x="62" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="54" fill="#ffd23f">10</text></g></g><circle cx="62" cy="62" r="48" fill="none" stroke="#6fd3f2" stroke-width="10"/></svg></div>
       
       <p class="desc">そのポケモン、誰？<br>10個の質問でポケモン推理！</p>
       <span class="play">Play</span>
