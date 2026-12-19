@@ -829,6 +829,10 @@ body.reveal-mode .gallery{flex:1 1 auto;min-height:0;height:auto}
   border-color:#14919b;background:#eefcf6}
 .lobby-card .seg button.selected,.lobby-card .segmented button.on,.lobby-card .round-btn.selected{
   background:#ffc928;color:#213f4a;border-color:#ffc928;box-shadow:0 2px 0 rgba(180,130,0,.35)}
+/* 選択中のボタンはホバーでも黄色のまま（上のホバー指定の方が強く、黄色が消えて
+   どれを選んでいるか分からなくなっていたため、選択中専用のホバーを後ろに置く） */
+.lobby-card .seg button.selected:hover:not(:disabled),.lobby-card .segmented button.on:hover:not(:disabled),.lobby-card .round-btn.selected:hover:not(:disabled){
+  background:#ffc928;color:#213f4a;border-color:#e8a90c}
 .lobby-card .seg button:disabled,.lobby-card .segmented button:disabled,.lobby-card .round-btn:disabled{
   opacity:1;cursor:default}
 .lobby-card .seg button.selected:disabled,.lobby-card .segmented button.on:disabled,.lobby-card .round-btn.selected:disabled{
