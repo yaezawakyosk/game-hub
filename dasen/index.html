@@ -363,109 +363,16 @@
   .sound-toggle.off{color:#aab4d4}
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
-
-  /* POKETENレイアウト統一（入室・ロビー） */
-  .wrap{max-width:860px}
-  #screen-home .card{padding:28px;border-radius:22px}
-  .phase-title{font-size:clamp(24px,4.6vw,32px);margin:0 0 18px}
-  .member-list{gap:10px;margin:0}
-  .member-row{gap:11px;min-height:56px;padding:10px 14px}
-  .lobby-settings{margin-top:18px;border-top:2px dashed rgba(255,255,255,.20);padding-top:8px}
-  .lobby-settings h3{margin:10px 0 4px;font-size:14px;letter-spacing:.04em}
-  .room-code .code{font-size:32px}
-  .topbar{padding-bottom:16px}
-  @media(max-width:680px){#screen-home .card{padding:20px 16px;border-radius:18px}.room-code .code{font-size:26px}}
 </style>
 <link rel="stylesheet" href="../shared/deco.css?v=20261219f">
 <script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261219i"></script>
+<script src="../shared/hub-avatar.js?v=20261219j"></script>
 <script src="../account.js?v=20261219f"></script>
 <script src="../shared/coin-award.js?v=20261219g"></script>
 <link rel="stylesheet" href="../shared/deco.css?v=20261219f">
 <script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261219i"></script>
+<script src="../shared/hub-avatar.js?v=20261219j"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
-<style>
-/* ===== 入室・ロビーをPOKETENと同一レイアウトに統一（数値はPOKETEN実測） ===== */
-
-body{font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN",sans-serif}
-.wrap{max-width:860px;margin:0 auto;padding:78px 16px 56px}
-.wrap:has(#screen-game:not([hidden])){max-width:1180px}
-body.lobby-mode .wrap,body.lobby-mode .wrap:has(#screen-game:not([hidden])){max-width:860px}
-.hero{display:flex;gap:18px;align-items:center;padding:8px 4px 24px}
-.ball{width:92px;height:92px}
-.hero h1{font-size:clamp(42px,8vw,68px);line-height:1}
-.logo-sub{margin:8px 0 0 4px;font-size:clamp(14px,2.6vw,17px)}
-#screen-home .card,#phase-card{background:linear-gradient(165deg,rgba(43,60,99,.92),rgba(23,34,59,.95) 58%,rgba(17,26,46,.97));border:1px solid rgba(255,255,255,.20);border-radius:22px;box-shadow:0 26px 56px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.16);color:#eef2ff;padding:28px}
-label.field-label{display:block;font-weight:900;font-size:14px;margin:0 0 8px;color:#eef2ff}
-input[type="text"]{width:100%;min-height:56px;border:2px solid rgba(255,255,255,.26);border-radius:14px;padding:12px 16px;font-size:18px;font-weight:700;color:#eef2ff;background:rgba(11,18,34,.78);outline:none;margin:0}
-input[type="text"]::placeholder{color:#7f8bb3}
-input[type="text"]:focus{border-color:#4cc9f0;background:rgba(11,18,34,.9);box-shadow:0 0 0 4px rgba(76,201,240,.25)}
-.code-input{text-transform:uppercase;letter-spacing:.35em;text-align:center;font-size:22px}
-.entry-panel .btn-create{margin-top:auto;min-height:56px}
-.entry-panel .form-row{margin-top:auto;display:flex;gap:10px;align-items:flex-start}
-.entry-panel .form-row .grow{flex:1;min-width:0}
-.entry-panel .form-row .btn{flex:0 0 auto;min-height:56px}
-.error-text{margin-top:18px;border-radius:14px;padding:14px 18px;background:rgba(239,71,111,.18);color:#ffb3c2;font-weight:700;font-size:15px;line-height:1.6}
-.waiting{text-align:center;padding:22px 10px}
-.waiting .big{font-family:"M PLUS Rounded 1c",sans-serif;font-size:24px;font-weight:800;margin:0 0 10px}
-@media(max-width:640px){.wrap{padding:78px 12px 48px}#screen-home .card,#phase-card{padding:20px 16px;border-radius:18px}.hero{gap:13px;padding-bottom:18px}.ball{width:72px;height:72px}.logo-sub{font-size:13px;letter-spacing:.03em;margin-left:2px;white-space:nowrap}}
-
-.entry-grid,.onlineActions{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
-.entry-panel,.onlinePanel{border:2px solid rgba(255,255,255,.18);border-radius:18px;padding:20px;display:flex;flex-direction:column;background:rgba(11,18,34,.55)}
-.entry-panel.create,.onlinePanel:not(.join){background:#123526;border-color:#1f9d63}
-.entry-panel.join,.onlinePanel.join{background:#14294f;border-color:#2f7de1}
-.entry-title,.onlinePanel h3{margin:0;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:21px;line-height:1.3;color:#eef2ff}
-.entry-desc,.entryDesc{margin:6px 0 18px;color:#aebadd;font-size:14px;font-weight:700;line-height:1.6}
-.rules{margin-top:26px;border-top:2px dashed rgba(255,255,255,.20);padding-top:18px;background:none;border-left:none;border-right:none;border-bottom:none;border-radius:0}
-.rules h2{margin:0;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:19px;background:none;box-shadow:none;padding:0;transform:none;color:#eef2ff;display:block}
-.rules ol{margin:10px 0 0;padding-left:24px;line-height:1.85;font-size:15px;font-weight:700;color:#eef2ff}
-.rules li::marker{color:#6db3ff;font-weight:900}
-@media(max-width:720px){.entry-grid,.onlineActions{grid-template-columns:1fr}}
-@media(max-width:640px){.room-code .code,#roomCode{font-size:26px}}
-
-.btn,.big-btn{border:none;border-radius:14px;padding:14px 24px;font-weight:900;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
-.btn-green,.big-btn.green{background:#1f9d63;color:#fff;box-shadow:0 5px 0 #11663e}
-.btn-blue,.big-btn.blue{background:#2f7de1;color:#fff;box-shadow:0 5px 0 #1c56a3}
-.btn:active,.big-btn:active{transform:translateY(2px)}
-
-.topbar,.lobbyTop{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;color:#fff;padding:2px 4px 16px;margin:0}
-.room-code,.roomCodeWrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.room-code .label,#lobbyTop .codeLabel,.lobbyTop .codeLabel{font-size:12px;font-weight:900;letter-spacing:.12em;color:#b9c7f5}
-.room-code .code,#roomCode{font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:32px;letter-spacing:.22em;color:#ffc928;line-height:1}
-.topbar .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.pill,.lobbyPill{background:rgba(255,255,255,.14);color:#fff;border:none;box-shadow:none;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:900;white-space:nowrap}
-.btn-yellow,.copy-btn,.copyBtn{background:#ffc928;color:#101b3c;box-shadow:0 5px 0 #c79500;border:none;border-radius:11px;padding:9px 16px;font-size:14px;font-weight:900;min-height:40px}
-@media(max-width:960px){.hero,.topbar,.lobbyTop{padding-right:68px}}
-
-.member-list,#lobbyPlayers{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
-.member-row,#lobbyPlayers li{display:flex;align-items:center;gap:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 14px;min-height:56px;min-width:0;font-weight:900;font-size:17px}
-.member-row b,.member-row .m-name{font-weight:900;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.member-row .you,.member-row .small,#lobbyPlayers .small{color:#aebadd;font-size:13px;font-weight:700;flex:0 0 auto}
-.tag-off{background:rgba(255,255,255,.12);color:#aebadd;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto}
-.kick-btn,.kickBtn{margin-left:auto;padding:2px 10px;border-radius:999px;border:2px solid #e5484d;background:transparent;color:#ff8fab;font-weight:900;cursor:pointer;font-size:12px;min-height:28px;flex:0 0 auto}
-.phase-title,.memberTitle{margin:0 0 18px;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:clamp(24px,4.6vw,32px);line-height:1.3}
-
-.lobby-settings,.settings,.settingsBlock{margin-top:18px;border-top:2px dashed rgba(255,255,255,.20);padding-top:8px}
-.lobby-settings h3,.settings h3,.settingsBlock .settingsTitle{margin:10px 0 4px;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:14px;letter-spacing:.04em}
-.setting-row,.settingGroup{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 0;margin:0;border-bottom:1px solid rgba(255,255,255,.12)}
-.setting-row:last-child,.settingGroup:last-child{border-bottom:none}
-.setting-row .setting-label,.settingGroup .settingLabel,.lobby-settings .field-label{font-weight:900;font-size:15px;margin:0;color:#eef2ff}
-
-.seg,.segmented,.round-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;background:transparent;padding:0;margin:0}
-.seg button,.segmented button,.round-btn{border:2px solid rgba(255,255,255,.16);background:transparent;color:#eef2ff;border-radius:999px;padding:10px 22px;font-weight:900;font-size:14px;min-height:44px;box-shadow:none}
-.seg button.selected,.segmented button.on,.round-btn.selected{background:#ffc928;color:#101b3c;border-color:#ffc928;box-shadow:none}
-.seg button:disabled,.segmented button:disabled,.round-btn:disabled{opacity:1;cursor:default}
-.seg button.selected:disabled,.segmented button.on:disabled,.round-btn.selected:disabled{background:#ffc928;color:#101b3c}
-
-
-</style>
-<style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
-.members[hidden]{display:none!important}
-.topbar,.lobbyTop{background:transparent!important;border:none!important;box-shadow:none!important}
-.member-row .deco-av,.player-row .deco-av,#lobbyPlayers .deco-av{width:56px!important;height:56px!important;margin:0!important;flex:0 0 56px!important}
-.host-tag{background:#ffc928;color:#16213c;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto;white-space:nowrap}
-</style>
 </head>
 <body>
 <button class="sound-toggle" id="sound-toggle" type="button" aria-label="効果音のオン・オフ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -507,7 +414,11 @@ input[type="text"]:focus{border-color:#4cc9f0;background:rgba(11,18,34,.9);box-s
           <li>9つのワードを1番〜9番に並べて打線を組む</li>
           <li>答え合わせで、他の人と一致した打順を見ていく</li>
         </ol>
-      </div>
+        <div class="mode-list">
+          <div class="mode-box"><b>ポイントマッチ</b><p>全員で打線を組み、一致した分だけポイント。誰かと完全に一致したら得点2倍。</p></div>
+          <div class="mode-box"><b>打順予想</b><p>監督役の1人が打線を組み、他の全員でその打順を予想する。</p></div>
+          <div class="mode-box"><b>全員一致</b><p>全員の打線が完全に揃ったらクリア。ポイントなしの協力モード。</p></div>
+        </div>
       </div>
     </div>
   </section>
@@ -1461,13 +1372,11 @@ function render(){
   if (!state || $("screen-game").hidden) return;
   dismissTransientBanner();
   $("meta-mode").textContent = modeDef(state.mode).name;
-  $("meta-mode").hidden = state.phase==="lobby";
   $("meta-round").textContent =
     state.phase==="lobby" ? "ロビー" :
     state.mode==="allmatch" ? ("挑戦 " + state.round + " / " + state.totalRounds) :
     state.mode==="guess" ? ("第" + state.round + "打席 / 全" + state.totalRounds + "打席") :
     ("第" + state.round + "ラウンド / 全" + state.totalRounds);
-  document.body.classList.toggle("lobby-mode", state.phase==="lobby");
   renderMembers(state);
   document.querySelectorAll("[data-kick]").forEach(function(btn){
     btn.addEventListener("click", function(){ hostKickPlayer(btn.dataset.kick); });
@@ -1549,49 +1458,48 @@ function lobbyHtml(state){
     + '<div class="member-list">'
     + state.players.map(function(p){
         var tag = "";
-        if (p.id===state.hostId) tag += '<span class="host-tag">ホスト</span>';
-        if (!p.connected) tag += '<span class="tag-off">接続切れ</span>';
-        if (p.gachaOpen) tag += '<span class="tag-off">ガチャ中</span>';
+        if (p.id===state.hostId) tag += '<span class="tag">ホスト</span>';
+        if (!p.connected) tag += '<span class="tag">接続切れ</span>';
+        if (p.gachaOpen) tag += '<span class="tag">ガチャ中</span>';
         var kick = (me.isHost && !p.connected && p.id!==me.id)
           ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
         return '<div class="member-row'+(p.connected?"":" off")+'">'
           + avatarHtml(state,p.id) + '<b>'+esc(p.name)+'</b>'
-          +  tag + kick + '</div>';
+          + tag + kick + '</div>';
       }).join("")
     + '</div>';
-  html += '<div class="lobby-settings"><h3>設定</h3><div class="setting-row"><span class="setting-label">モード</span><div class="seg">';
+  html += '<label class="field-label">モード</label><div class="mode-cards">';
   MODES.forEach(function(m, i){
-    html += '<button class="'+(state.mode===m.id?"selected":"")+'" data-mode="'+m.id+'" title="'+esc(m.desc)+'"'
-      + (me.isHost?"":" disabled") + '>'+esc(m.name)+'</button>';
+    html += '<button class="mode-card'+(state.mode===m.id?" selected":"")+'" data-mode="'+m.id+'"'
+      + (me.isHost?"":" disabled") + '><span class="num">MODE '+(i+1)+'</span><b>'+esc(m.name)+'</b><p>'+esc(m.desc)+'</p></button>';
   });
-  html += '</div></div>';
+  html += '</div>';
   if (state.mode==="guess"){
-    html += '<div class="setting-row"><span class="setting-label">監督の周回数</span><div class="seg">';
+    html += '<label class="field-label">監督の周回数（全員が監督になる回数）</label><div class="seg">';
     [1,2].forEach(function(v){
       html += '<button data-cycles="'+v+'" class="'+(state.cyclesSetting===v?"selected":"")+'"'
         + (me.isHost?"":" disabled") + '>'+v+'周</button>';
     });
-    html += '</div></div>';
+    html += '</div>';
   } else {
-    html += '<div class="setting-row"><span class="setting-label">'+(state.mode==="allmatch" ? "挑戦回数" : "ラウンド数")+'</span><div class="seg">';
+    html += '<label class="field-label">'+(state.mode==="allmatch" ? "挑戦回数" : "ラウンド数")+'</label><div class="seg">';
     [3,5,10].forEach(function(v){
       html += '<button data-rounds="'+v+'" class="'+(state.roundsSetting===v?"selected":"")+'"'
         + (me.isHost?"":" disabled") + '>'+v+(state.mode==="allmatch"?"回":"ラウンド")+'</button>';
     });
-    html += '</div></div>';
+    html += '</div>';
   }
-  html += '<div class="setting-row"><span class="setting-label">ポジション</span><div class="seg">'
+  html += '<label class="field-label">ポジション（毎ラウンド、打順にランダム配分）</label><div class="seg">'
     + '<button data-pos="none" class="'+(state.posSetting==="none"?"selected":"")+'"'+(me.isHost?"":" disabled")+'>なし</button>'
     + '<button data-pos="nodh" class="'+(state.posSetting==="nodh"?"selected":"")+'"'+(me.isHost?"":" disabled")+'>DHなし</button>'
     + '<button data-pos="dh" class="'+(state.posSetting==="dh"?"selected":"")+'"'+(me.isHost?"":" disabled")+'>DHあり</button>'
-    + '</div></div>';
-  html += '</div>';
+    + '</div>';
   if (me.isHost){
     var n = connectedIds(state).length;
-    html += '<button class="btn btn-green btn-block" id="btn-start" style="margin-top:22px;min-height:60px;font-size:19px"'
+    html += '<button class="btn btn-green btn-block" id="btn-start" style="min-height:60px;font-size:19px"'
       + (state.players.some(function(p){ return p.gachaOpen; }) ? ' disabled>ガチャを開いている人がいます' : (n<2 ? ' disabled>あと1人必要です（2人から開始できます）' : '>ゲーム開始（'+n+'人）')) + '</button>';
   } else {
-    html += '<div class="waiting"><p class="big">開始を待っています</p></div>';
+    html += '<div class="waiting"><div class="big">待機中…</div><p class="muted">ホストが開始すると始まります。</p></div>';
   }
   return html;
 }

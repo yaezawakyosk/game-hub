@@ -44,7 +44,7 @@ window.HubAvatar = (function(){
     } catch(e){}
   }
   function setSelf(name, color){ setName(name, color); }
-  /* ログイン中は名前入力をスキップ: 入力欄にアカウント名を入れて隠し、ログイン中表示に置き換える。
+  /* ログイン中は名前入力欄にアカウント名を入れて変更不可にし、ログイン中表示を出す。
      未ログインでも全ゲーム共通の名前を入れておき、入力したら右上バーと同期する */
   function applyLoginName(inputId){
     var input = document.getElementById(inputId); if (!input) return false;
@@ -62,6 +62,11 @@ window.HubAvatar = (function(){
       var label0 = document.querySelector('label[for="' + inputId + '"]') || input.closest("label");
       if (label0) label0.style.display = "";
       input.style.display = "";
+      input.readOnly = false;
+      input.removeAttribute("aria-readonly");
+      input.removeAttribute("title");
+      input.style.opacity = "";
+      input.style.cursor = "";
       /* 共通名で上書きする（ゲームごとに古い名前が残って右上と食い違うのを防ぐ） */
       var saved = myName();
       if (saved && saved !== "ゲスト") input.value = saved;
@@ -69,6 +74,12 @@ window.HubAvatar = (function(){
       return false;
     }
     input.value = name;
+    /* ログイン中は名前入力欄を変更不可にする（アカウント名で固定） */
+    input.readOnly = true;
+    input.setAttribute("aria-readonly", "true");
+    input.title = "ログイン中は名前を変更できません";
+    input.style.opacity = ".75";
+    input.style.cursor = "not-allowed";
     currentName = name;
     var label = document.querySelector('label[for="' + inputId + '"]') || input.closest("label");
     if (oldNote){
