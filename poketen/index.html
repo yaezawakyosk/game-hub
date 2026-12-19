@@ -544,16 +544,21 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   mask-image:radial-gradient(ellipse 90% 70% at 50% 32%,#000 30%,transparent 78%);
   -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 32%,#000 30%,transparent 78%)}
 .wrap{position:relative;z-index:1}
-.hero.pten-hero{display:block;text-align:center;padding:6px 4px 24px}
-.pten-logo{--pten-size:clamp(46px,13.5vw,112px);--pten-mag:clamp(76px,19.5vw,156px);
+html,body{overflow-x:clip}
+.hero.pten-hero{display:block;text-align:center;padding:72px 4px 24px;
+  width:min(1320px,calc(100vw - 32px));margin-left:calc(50% - min(660px,50vw - 16px))}
+/* 2倍サイズ（文字最大112px→224px・虫眼鏡最大156px→312px）。
+   狭い画面では画面幅に収まるよう比例して縮む */
+.pten-logo{--pten-size:clamp(52px,16.8vw,224px);--pten-mag:clamp(72px,23.4vw,312px);
   position:relative;width:fit-content;max-width:100%;margin:0 auto;
   padding-right:calc(var(--pten-mag) + 14px);min-height:var(--pten-mag);
   display:flex;align-items:center;line-height:1}
 .pten-logo .pten-ghost{position:absolute;z-index:0;pointer-events:none;user-select:none;
   font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1;color:rgba(111,211,242,.15)}
-.pten-logo .pten-ghost.q1{left:-2%;top:-34%;font-size:calc(var(--pten-size)*.52);transform:rotate(-12deg)}
-.pten-logo .pten-ghost.q2{left:39%;top:58%;font-size:calc(var(--pten-size)*.40);color:rgba(255,210,63,.11);transform:rotate(10deg)}
-.pten-logo .pten-ghost.q3{right:calc(var(--pten-mag)*.72);top:-30%;font-size:calc(var(--pten-size)*.46);color:rgba(111,211,242,.12);transform:rotate(14deg)}
+/* 背景の「？」はあくまで背景。ロゴを2倍にしても大きくせず、薄く後ろに置く */
+.pten-logo .pten-ghost.q1{left:2%;top:0;font-size:58px;transform:rotate(-12deg)}
+.pten-logo .pten-ghost.q2{left:42%;top:64%;font-size:45px;color:rgba(255,210,63,.10);transform:rotate(10deg)}
+.pten-logo .pten-ghost.q3{right:16%;top:2%;font-size:52px;color:rgba(111,211,242,.11);transform:rotate(14deg)}
 .pten-logo.play .pten-ghost{animation:ptenGhostFloat 3.4s ease-in-out infinite alternate}
 .pten-logo.play .pten-ghost.q2{animation-delay:-.9s}
 .pten-logo.play .pten-ghost.q3{animation-delay:-1.8s}
@@ -596,6 +601,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   93%{transform:translate(0,-3px) rotate(1deg);opacity:1}
   100%{transform:translate(0,0) rotate(0deg);opacity:1}}
 .pten-zoom-num{transform-box:fill-box;transform-origin:center;transform:scale(.3);opacity:0}
+.pten-zoom-num text{stroke:#7a5400;stroke-width:1.5;paint-order:stroke}
 .pten-logo.play .pten-zoom-num{animation:ptenZoomNum .42s ease-out 2.27s forwards}
 @keyframes ptenZoomNum{0%{transform:scale(.3);opacity:0}35%{opacity:1}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
 .pten-catch{margin:14px auto 0;font-size:clamp(16px,4.3vw,28px);font-weight:800;
@@ -619,7 +625,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
   background:rgba(56,182,227,.18);border:1.5px solid #38b6e3;color:#8fe0fb;
   font-family:"Baloo 2",sans-serif;font-weight:800;font-size:15px;line-height:1;padding-bottom:1px}
 @media (max-width:640px){
-  .hero.pten-hero{padding-bottom:20px}
+  .hero.pten-hero{padding-top:64px;padding-bottom:20px}
   .pten-logo{padding-right:calc(var(--pten-mag) + 8px)}
   .pten-catch{letter-spacing:.02em;text-indent:.02em}
 }
