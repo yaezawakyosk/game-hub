@@ -319,7 +319,7 @@
 :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch:nth-child(4){animation-delay:.98s}
 :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch:nth-child(5){animation-delay:1.27s}
 @keyframes esiTileDraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
-@keyframes esiTilePencil{0%{opacity:0;transform:translate(18px,84px) rotate(-3deg)}10%{opacity:1;transform:translate(47.1px,77.3px) rotate(3deg)}20%{transform:translate(76.8px,77.4px) rotate(-3deg)}30%{transform:translate(106.3px,81.5px) rotate(3deg)}40%{transform:translate(135.9px,85px) rotate(-3deg)}50%{transform:translate(165.4px,83.4px) rotate(3deg)}60%{transform:translate(194.4px,76.1px) rotate(-3deg)}70%{transform:translate(223.7px,71.3px) rotate(3deg)}80%{transform:translate(253.5px,69.1px) rotate(-3deg)}90%{opacity:1;transform:translate(283px,66.6px) rotate(3deg)}100%{opacity:0;transform:translate(312px,60px) rotate(-3deg)}}
+@keyframes esiTilePencil{0%{opacity:0;transform:translate(18px,84px) rotate(-3deg)}10%{opacity:1;transform:translate(47.1px,77.3px) rotate(3deg)}20%{transform:translate(76.8px,77.4px) rotate(-3deg)}30%{transform:translate(106.3px,81.5px) rotate(3deg)}40%{transform:translate(135.9px,85px) rotate(-3deg)}50%{transform:translate(165.4px,83.4px) rotate(3deg)}60%{transform:translate(194.4px,76.1px) rotate(-3deg)}70%{transform:translate(223.7px,71.3px) rotate(3deg)}80%{transform:translate(253.5px,69.1px) rotate(-3deg)}90%{opacity:1;transform:translate(283px,66.6px) rotate(3deg)}100%{opacity:1;transform:translate(312px,60px) rotate(-3deg)}}
 @keyframes esiTileLetter{0%,100%{transform:rotate(var(--r,0deg)) translateY(0) scale(1)}40%{transform:rotate(calc(var(--r,0deg) - 4deg)) translateY(-7px) scale(1.06)}}
 /* PokeHi-Lo: Hiが上がりLoが下がる */
 .logo.hilo{display:flex;align-items:center}
@@ -340,7 +340,8 @@
   :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-pencil,
   :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch{animation:none}
   .logo.esiritori .esi-chain{stroke-dashoffset:0}
-  .logo.esiritori .esi-pencil{transform:translate(312px,60px)}
+  .logo.esiritori .esi-pencil{opacity:0;transform:translate(312px,60px)}
+  :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-pencil{opacity:1}
 }
 </style>
 </head>
@@ -488,7 +489,7 @@
           <text class="esi-ch" style="--r:3deg" x="180" y="56" font-size="54" fill="#ffffff">と</text>
           <text class="esi-ch" style="--r:-3deg" x="232" y="64" font-size="54" fill="#ffffff">り</text>
         </g>
-        <g class="esi-pencil" aria-hidden="true" stroke="rgba(33,63,74,.28)" stroke-width="1.4" stroke-linejoin="round"><polygon points="0,0 18,-8 8,-18" fill="#f3d9a0"/><polygon points="0,0 8,-3.5 3.5,-8" fill="#333" stroke="none"/><polygon points="18,-8 39,-29 29,-39 8,-18" fill="#ff8a3d"/><polygon points="18,-8 39,-29 34,-34 13,-13" fill="#ffb35c" stroke="none" opacity=".9"/><polygon points="36,-26 39,-29 29,-39 26,-36" fill="#d9dee8"/><polygon points="39,-29 45,-35 35,-45 29,-39" fill="#ff5d8f"/></g>
+        <g class="esi-pencil" aria-hidden="true" stroke="rgba(33,63,74,.28)" stroke-width="1.4" stroke-linejoin="round"><polygon points="0,0 18,-8 8,-18" fill="#f3d9a0"/><polygon points="0,0 8,-3.5 3.5,-8" fill="#17a2b8" stroke="none"/><polygon points="18,-8 39,-29 29,-39 8,-18" fill="#17a2b8"/><polygon points="18,-8 39,-29 34,-34 13,-13" fill="#ffffff" stroke="none" opacity=".22"/><polygon points="36,-26 39,-29 29,-39 26,-36" fill="#0f7d8f"/><polygon points="39,-29 45,-35 35,-45 29,-39" fill="#17a2b8"/></g>
       </svg></div>
       <p class="desc">前の人の絵を見て続きを描こう<br>最後までつながるかな？</p>
       <span class="play">Play</span>
