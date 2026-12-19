@@ -563,7 +563,10 @@ html,body{overflow-x:clip}
 .pten-logo.play .pten-ghost.q2{animation-delay:-.9s}
 .pten-logo.play .pten-ghost.q3{animation-delay:-1.8s}
 @keyframes ptenGhostFloat{from{opacity:.55;translate:0 2px}to{opacity:1;translate:0 -4px}}
-.pten-word{position:relative;z-index:1;display:flex;align-items:baseline;margin:0;
+/* .hero h1（font-size最大68px・M PLUS Rounded）より詳細度を上げないと
+   ロゴ文字だけ小さいままになり、虫眼鏡の移動距離（--pten-size基準）とずれて
+   虫眼鏡が通る前に文字が大きくなって見える。見本はspanだったため起きなかった */
+.pten-logo .pten-word{position:relative;z-index:1;display:flex;align-items:baseline;margin:0;
   font-family:"Baloo 2","M PLUS Rounded 1c",sans-serif;font-weight:800;
   font-size:var(--pten-size);letter-spacing:.01em;line-height:1}
 .pten-word .pten-l{display:inline-block;transform:scale(.34);transform-origin:center 72%;opacity:.5}
