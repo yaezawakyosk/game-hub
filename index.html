@@ -137,6 +137,7 @@
 
   .chips{flex-wrap:nowrap;gap:5px}
   .chip{font-size:11px;padding:4px 8px;letter-spacing:0}
+  .card.esiritori-card::before{background:radial-gradient(420px 220px at 85% -10%,rgba(255,179,205,.34),transparent 62%),radial-gradient(360px 200px at 0% 110%,rgba(168,236,196,.26),transparent 62%)}
   .card.hitokotoba::before{background:radial-gradient(420px 220px at 85% -10%,rgba(255,255,255,.16),transparent 62%),radial-gradient(360px 200px at 0% 110%,rgba(239,71,111,.22),transparent 62%)}
   .logo.kotoba{display:flex;align-items:center;gap:5px;white-space:nowrap;font-family:"M PLUS Rounded 1c","Zen Maru Gothic",sans-serif;margin-bottom:6px;filter:none}
   .logo.kotoba .kch{position:relative;display:inline-grid;place-items:center;width:47px;height:43px;border-radius:18px;
@@ -320,7 +321,7 @@
       
     </a>
     <a class="card" href="dasen/">
-      <div class="chips"><span class="chip main">パーティー</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
+      <div class="chips"><span class="chip main">パーティー</span><span class="chip">オンライン協力</span><span class="chip">2〜6人</span></div>
       <div class="logo dasen">打線<span class="hl">組んだ</span></div>
       
       <p class="desc">お題に沿ったワード9つで打線を組み<br>みんなと一致させられるか？</p>
@@ -333,7 +334,7 @@
       <p class="desc">みんなで1文字ずつヒントを出して<br>被ったら消える協力ワード当て！</p>
       <span class="play">Play</span>
     </a>
-    <a class="card" href="esiritori/">
+    <a class="card esiritori-card" href="esiritori/">
       <div class="chips"><span class="chip main">お絵描き</span><span class="chip">オンライン協力</span><span class="chip">2〜6人</span></div>
       <div class="logo esiritori" aria-label="絵しりとり"><svg  viewBox="0 0 360 104" aria-hidden="true">
         <path class="chain" d="M18 84 C80 62 120 98 180 80 C232 64 272 74 312 60" fill="none" stroke="#7dd3fc" stroke-width="5" stroke-linecap="round"/>

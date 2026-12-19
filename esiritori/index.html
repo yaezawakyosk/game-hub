@@ -538,6 +538,131 @@ body.drawing-mode .topbar,body.waiting-mode .topbar,body.reveal-mode .topbar{pad
 .member-row .deco-av,.player-row .deco-av,#lobbyPlayers .deco-av{width:56px!important;height:56px!important;margin:0!important;flex:0 0 56px!important}
 .host-tag{background:#ffc928;color:#16213c;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto;white-space:nowrap}
 </style>
+
+<style>
+/* ===== ヒトコトバ寄せ: クリーム〜淡いピンク背景＋プラム文字の可愛い配色 =====
+   レイアウト・寸法は変えず、色だけを明るい方へ寄せる */
+body{color:#43304d;
+  background-image:radial-gradient(rgba(255,179,205,.5) 2px,transparent 2.2px),
+    radial-gradient(rgba(168,236,196,.55) 2px,transparent 2.2px),
+    linear-gradient(180deg,#fff3e6 0%,#ffeef5 340px,#fff8ec 100%);
+  background-size:34px 34px,34px 34px,auto;background-position:0 0,17px 17px,0 0}
+.card{background:#fffdf8;color:#43304d;border:1px solid #ffe0ec;
+  box-shadow:0 14px 34px rgba(214,120,160,.28)}
+#seBtn{background:#fff;color:#43304d;border:2px solid #ffb3cd;box-shadow:0 6px 16px rgba(214,120,160,.3)}
+#seBtn.off{color:#b99bb0}
+#toast{background:#fff;color:#43304d;border:2px solid #ffb3cd;box-shadow:0 10px 24px rgba(214,120,160,.35)}
+.logo-sub{color:#e5487f}
+#entryScreen{position:relative;overflow:hidden;border:2px solid #ffe0ec;
+  background-image:radial-gradient(rgba(255,179,205,.35) 1.6px,transparent 1.7px);
+  background-size:22px 22px;background-color:#fffdf8;
+  box-shadow:0 22px 44px rgba(214,120,160,.3),inset 0 1px 0 #fff}
+#entryScreen::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;
+  background:linear-gradient(90deg,#ffb3cd,#ffd98a,#a8ecc4,#a5dcff,#d3bfff)}
+.lobby-card{background:#fffdf8;color:#43304d;border:2px solid #ffe0ec;
+  box-shadow:0 22px 44px rgba(214,120,160,.3),inset 0 1px 0 #fff}
+.field-label{color:#43304d}
+.text-input,#entryScreen .text-input{background:#fff;color:#43304d;border:2px solid #f0d7e4}
+.text-input::placeholder,#entryScreen .text-input::placeholder{color:#b99bb0}
+.text-input:focus{border-color:#e5487f;box-shadow:0 0 0 4px rgba(229,72,127,.16)}
+#entryScreen .text-input:focus{border-color:#22a06b;background:#fff;box-shadow:0 0 0 4px rgba(31,157,99,.16)}
+.text-input.error{border-color:#e5484d}
+.entry-panel.create,.panel.green{background:#e4f9ec;border-color:#8fe0b3}
+.entry-panel.join,.panel.blue{background:#e3f3ff;border-color:#8ecdf7}
+.entry-panel.create .entry-title{color:#167a4d}
+.entry-panel.join .entry-title{color:#1f6fb8}
+.entry-panel.create .entry-desc{color:#4a7a5f}
+.entry-panel.join .entry-desc{color:#4a6f8f}
+.entry-desc{color:#8a6d84}
+.big-btn.green,.btn-green{background:#2fb673;color:#fff;box-shadow:0 5px 0 #1d7f50}
+.big-btn.blue,.btn-blue{background:#3d9be9;color:#fff;box-shadow:0 5px 0 #2470b3}
+.big-btn.yellow{background:#ffc928;color:#43304d;box-shadow:0 5px 0 #c79500}
+.big-btn.red{background:#ff7a9c;color:#fff;box-shadow:0 5px 0 #d14d73}
+.ghost-btn,#entryScreen .ghost-btn{background:#f6e3ef;color:#43304d;border:1px solid #f0d7e4}
+.err-msg{color:#d6336c}
+#entryScreen .err-msg,#lobbyError{background:#ffe3e8;color:#b02a4a}
+.rules{border-top:2px dashed #f0d7e4}
+.rules h2{display:inline-block;padding:5px 18px;border-radius:999px;background:#ffc928;color:#43304d;
+  transform:rotate(-1deg);box-shadow:0 4px 0 #c79500}
+.rules ol{color:#43304d}
+.rules li::marker{color:#e5487f}
+.topbar,.lobbyTop{color:#43304d}
+.room-code .label{color:#8a6d84}
+.room-code .code{color:#e5487f}
+.copy-btn,.btn-yellow{background:#ffc928;color:#43304d;box-shadow:0 5px 0 #c79500}
+.pill,.lobbyPill{background:#fff;color:#43304d;box-shadow:0 3px 10px rgba(214,120,160,.25)}
+#reconnectBar{background:#ffe3e8;border:1px solid #ffb3cd;color:#b02a4a}
+.phase-title{color:#43304d}
+.member-row,#lobbyPlayers li{background:#fff8fb;border:1px solid #f0d7e4;color:#43304d}
+.member-row .you,.member-row .small{color:#8a6d84}
+.tag-off{background:#f0e2ec;color:#8a6d84}
+.kick-btn{border:2px solid #e5484d;background:#fff;color:#d6336c}
+.settings,.lobby-settings{border-top:2px dashed #f0d7e4}
+.setting-row{border-bottom:1px solid #f6e3ef}
+.setting-row .setting-label{color:#43304d}
+.seg button,.segmented button,.round-btn{border:2px solid #f0d7e4;background:#fff;color:#43304d}
+.seg button.selected,.segmented button.on,.round-btn.selected{background:#ffc928;color:#43304d;border-color:#ffc928}
+.seg button.selected:disabled,.segmented button.on:disabled,.round-btn.selected:disabled{background:#ffc928;color:#43304d}
+.hint{color:#8a6d84}
+#guestWait{color:#43304d}
+.member{background:#fff8fb;border:2px solid #f0d7e4;color:#43304d}
+.member.turn{border-color:#ffc928;background:#fff8e1}
+.tag{background:#f0e2ec;color:#8a6d84}
+.tag.host,.host-tag{background:#ffc928;color:#43304d}
+.tag.turn-tag{background:#2fb673;color:#fff}
+.tag.off{background:#e5484d;color:#fff}
+.tag.gacha{background:#ffc928;color:#43304d}
+.progress-label{color:#43304d}
+.pdot{border:2px solid #f0d7e4;color:#8a6d84;background:#fff}
+.pdot.done{background:#2fb673;border-color:#2fb673;color:#fff}
+.pdot.current{background:#ffc928;border-color:#ffc928;color:#43304d}
+.pdot.skipped{background:#f0e2ec;border-color:#f0d7e4;color:#b99bb0}
+.timer-chip{background:#fff3c4;color:#8a5a00;border:2px solid #ffc928;box-shadow:0 8px 22px rgba(214,120,160,.35)}
+.timer-chip.urgent{background:#ff5d7e;border-color:#ff8fab;color:#fff}
+.event-line,.wait-sub,.context-note{color:#8a6d84}
+.wait-title{color:#43304d}
+#drawCanvas,#doodleCanvas{border:3px solid #f0c9da;box-shadow:0 10px 24px rgba(214,120,160,.25)}
+#doodleCanvas{border-style:dashed;border-color:#a8ecc4}
+.tool-panel{background:#fff8fb;border:1px solid #f0d7e4}
+.context-label,.tool-section-label,.slider-row .s-head{color:#8a6d84}
+.prompt-card{background:#fff3c4;border:1px solid #ffd98a;color:#43304d}
+.prompt-card .word{color:#b77900}
+.prompt-card .note{color:#8a6d84}
+.prev-thumb{border:3px solid #f0c9da}
+.tool-btn{border:2px solid #f0d7e4;background:#fff;color:#43304d}
+.tool-btn.selected{background:#ffc928;color:#43304d;border-color:#ffc928}
+.color-preview{border:2px solid #f0d7e4}
+.swatch{border:2px solid rgba(67,48,77,.18)}
+.swatch.selected{border-color:#e5487f;box-shadow:0 0 0 2px rgba(229,72,127,.45)}
+.slider-row input[type=range]::-webkit-slider-runnable-track{border:1px solid rgba(67,48,77,.2)}
+.slider-row input[type=range]::-webkit-slider-thumb{border:3px solid #43304d}
+.slider-row input[type=range]::-moz-range-track{border:1px solid rgba(67,48,77,.2)}
+.slider-row input[type=range]::-moz-range-thumb{border:3px solid #43304d}
+.width-preview .wdot{background:#43304d}
+.p-avatar{border:2px solid #fff}
+.reveal-card .r-head{color:#43304d}
+.reveal-card img{border:3px solid #f0c9da;box-shadow:0 10px 24px rgba(214,120,160,.25)}
+.reveal-prompt{background:#fff3c4;border:1px solid #ffd98a;color:#43304d}
+.reveal-prompt .word{color:#b77900}
+.skipped-box{border:3px dashed #f0d7e4;color:#b99bb0;background:#fff8fb}
+.reveal-word{color:#43304d}
+.reveal-word .masked{color:#b99bb0}
+.chain-note.ok{color:#1f9d63}
+.chain-note.ng{color:#e5484d}
+.finished-prompt{color:#e5487f}
+.verdict-banner.success{background:#d9f6e6;border:2px solid #2fb673;color:#11663e}
+.verdict-banner.fail{background:#ffe3e8;border:2px solid #ff8fab;color:#b02a4a}
+.g-card{background:#fff8fb;border:1px solid #f0d7e4;color:#43304d}
+.g-card .g-skip{border:2px dashed #f0d7e4;color:#b99bb0;background:#fff}
+.g-card .g-num{color:#8a6d84}
+.g-card .g-word .ok{color:#1f9d63}
+.g-card .g-word .ng{color:#e5484d}
+.modal-back{background:rgba(67,48,77,.45)}
+.modal{background:#fffdf8;color:#43304d;border:2px solid #ffe0ec;box-shadow:0 30px 70px rgba(214,120,160,.45)}
+.modal img.preview{border:3px solid #f0c9da}
+.confirm-text{color:#43304d}
+.modal .word-note{color:#8a6d84}
+</style>
 </head>
 <body>
 <button id="seBtn" type="button" aria-label="効果音の切り替え"></button>
@@ -548,13 +673,13 @@ body.drawing-mode .topbar,body.waiting-mode .topbar,body.reveal-mode .topbar{pad
   <header class="hero" id="entryHero">
     <div>
       <h1 class="logo-title"><svg class="esiri-logo" role="img" aria-label="絵しりとり" viewBox="0 0 360 104" aria-hidden="true">
-        <path class="chain" d="M18 84 C80 62 120 98 180 80 C232 64 272 74 312 60" fill="none" stroke="#7dd3fc" stroke-width="5" stroke-linecap="round"/>
+        <path class="chain" d="M18 84 C80 62 120 98 180 80 C232 64 272 74 312 60" fill="none" stroke="#ff8fab" stroke-width="5" stroke-linecap="round"/>
         <g font-family="'M PLUS Rounded 1c',sans-serif" font-weight="800">
-          <text x="6" y="62" font-size="62" fill="#f2c531" transform="rotate(-4 34 40)">絵</text>
-          <text x="76" y="58" font-size="54" fill="#ffffff" transform="rotate(3 102 40)">し</text>
-          <text x="128" y="66" font-size="54" fill="#ffffff" transform="rotate(-3 154 44)">り</text>
-          <text x="180" y="56" font-size="54" fill="#ffffff" transform="rotate(3 206 38)">と</text>
-          <text x="232" y="64" font-size="54" fill="#ffffff" transform="rotate(-3 258 42)">り</text>
+          <text x="6" y="62" font-size="62" fill="#eda90c" transform="rotate(-4 34 40)">絵</text>
+          <text x="76" y="58" font-size="54" fill="#43304d" transform="rotate(3 102 40)">し</text>
+          <text x="128" y="66" font-size="54" fill="#43304d" transform="rotate(-3 154 44)">り</text>
+          <text x="180" y="56" font-size="54" fill="#43304d" transform="rotate(3 206 38)">と</text>
+          <text x="232" y="64" font-size="54" fill="#43304d" transform="rotate(-3 258 42)">り</text>
         </g>
         <g transform="rotate(38 322 34)"><rect x="315" y="6" width="14" height="38" rx="3" fill="#ff8a3d"/><path d="M315 44 L322 60 L329 44 Z" fill="#f3d9a0"/><path d="M319 53 L322 60 L325 53 Z" fill="#333"/><rect x="315" y="6" width="14" height="8" fill="#ff5d8f"/></g>
       </svg></h1>
