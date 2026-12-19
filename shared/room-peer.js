@@ -992,9 +992,12 @@
 
   /* ブラウザを閉じる／タブを閉じる／ページを離れるときに、相手へ
      即座に退室を通知する。これが無いと、切断検知（ping途絶・ICE切断）
-     まで幽霊プレイヤーが残る。pagehide はモバイルでも確実に発火し、
-     beforeunload はデスクトップの閉じる操作を補う。bfcache に入る
-     場合（persisted）は戻ってくる可能性があるため通知しない。 */
+     まで幽霊プレイヤーが残る。通知は pagehide で行う。beforeunload は
+     ゲーム中の離脱確認ダイアログ（hub-avatar.js）が出る段階で、まだ
+     離れるかどうか決まっていないため、ここで通知・切断してしまうと
+     キャンセルして留まっても接続が壊れてしまう。pagehide は実際に
+     離れることが決まった後に発火する。bfcache に入る場合（persisted）
+     は戻ってくる可能性があるため通知しない。 */
   var livePeers = [];
   RoomPeer.prototype._notifyLeave = function(){
     if (this.destroyed || this._leaveNotified) return;
@@ -1017,7 +1020,6 @@
       if (ev && ev.persisted) return;
       notifyAllLeave();
     });
-    window.addEventListener("beforeunload", function(){ notifyAllLeave(); });
   }
 
   window.RoomPeer = RoomPeer;

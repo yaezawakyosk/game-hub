@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <script src="../shared/peerjs.min.js?v=20261219f"></script>
-<script src="../shared/room-peer.js?v=20261219i"></script>
+<script src="../shared/room-peer.js?v=20261219j"></script>
 <style>
   *{box-sizing:border-box}
   :root{--navy:#43304d;--ink:#43304d;--line:#f0d7e4;--muted:#8a6d84;
@@ -247,12 +247,12 @@
 </style>
 <link rel="stylesheet" href="../shared/deco.css?v=20261219f">
 <script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261219g"></script>
+<script src="../shared/hub-avatar.js?v=20261219h"></script>
 <script src="../account.js?v=20261219f"></script>
 <script src="../shared/coin-award.js?v=20261219g"></script>
 <link rel="stylesheet" href="../shared/deco.css?v=20261219f">
 <script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261219g"></script>
+<script src="../shared/hub-avatar.js?v=20261219h"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 </head>
 <body>
@@ -1766,6 +1766,7 @@ HubAvatar.mountBar({
     var inp = document.getElementById("name-input");
     return (inp && inp.value.trim()) ? { name: inp.value.trim() } : null;
   },
+  confirmUnload: true,
   isStarted: function(){ var st=(typeof G!=="undefined" && G) ? G : me.state; return !!(me.roomCode && st && st.phase && st.phase!=="lobby" && st.phase!=="final" && st.phase!=="finalResult"); },
   onPresence: function(open){
     if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; broadcast(); } }

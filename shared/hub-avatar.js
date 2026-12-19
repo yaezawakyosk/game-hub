@@ -95,6 +95,8 @@ window.HubAvatar = (function(){
 
   /* ゲームページ右上の共通バー: アカウント情報 + ガチャボタン + ゲーム置き場へ戻る
      opts.isStarted(): ゲーム開始中なら true（ガチャボタン無効化）
+     opts.confirmUnload: ゲーム中に閉じる／戻る／再読み込みしたら
+       ブラウザ標準の確認ダイアログを出す（オンラインゲーム用）
      opts.onPresence(open): 自分がガチャを開いた/閉じた時に呼ばれる
      opts.onLeave(): ゲーム置き場へ戻る直前に呼ばれる（退出処理）
      opts.getSelf(): 室内の自分 {name, color}（右上バーとリンク） */
@@ -205,6 +207,104 @@ window.HubAvatar = (function(){
       '<button class="gbtn" id="hubBarGacha" type="button">ガチャ</button>' +
       '<button class="bbtn" id="hubBarBack" type="button">ゲーム置き場へ</button>';
     document.body.appendChild(bar);
+    /* ゲーム中の離脱確認（オンラインゲーム用）。
+       動作ごとにメッセージを分ける:
+       - 「ゲーム置き場へ」ボタン: 自前ポップアップ
+         「ゲーム置き場へ戻りますか？」
+       - ブラウザの「戻る」: 履歴に罠を1つ仕掛けて捕まえ、自前
+         ポップアップ「前のページへ戻りますか？」を出す
+       - ブラウザを閉じる／再読み込み: beforeunload のブラウザ標準
+         ダイアログしか出せず、文言指定も閉じる／再読み込みの判別も
+         できない（returnValue の文言は多くのブラウザで無視される）。
+       キャンセルして留まった場合は何も切断しないよう、退室通知は
+       room-peer.js 側で pagehide（実際に離れることが決まった後）に行う。
+       確認済みの遷移では標準ダイアログを二重に出さない。 */
+    var allowUnload = false;
+    var trapArmed = false;      /* 「戻る」捕捉用の履歴を仕掛け済みか */
+    var trapRemoving = false;   /* ゲーム終了時に罠を外すための戻る操作中 */
+    var backConfirmOpen = false;
+    function isStartedNow(){
+      try { return !!(opts.isStarted && opts.isStarted()); } catch(e){ return false; }
+    }
+    function showLeaveConfirm(title, body, okLabel, onOk, onCancel){
+      var old = document.getElementById("hubLeaveConfirm");
+      if (old) old.remove();
+      var ov = document.createElement("div");
+      ov.id = "hubLeaveConfirm";
+      ov.setAttribute("role", "dialog");
+      ov.setAttribute("aria-modal", "true");
+      ov.setAttribute("aria-label", title);
+      ov.style.cssText = "position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;background:rgba(5,8,18,.62);backdrop-filter:blur(3px)";
+      ov.innerHTML =
+        '<div style="width:min(360px,100%);background:#16213d;color:#f5f7ff;border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.55);text-align:center;font-family:inherit">' +
+          '<div style="font-size:18px;font-weight:900;margin-bottom:8px">' + title + '</div>' +
+          '<div style="font-size:13.5px;line-height:1.6;color:#cbd6f5;margin-bottom:18px">' + body + '</div>' +
+          '<div style="display:flex;gap:10px;justify-content:center">' +
+            '<button type="button" id="hubLeaveOk" style="flex:1;padding:11px 14px;border-radius:999px;border:0;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);color:#2b1d00;font-weight:900;cursor:pointer">' + okLabel + '</button>' +
+            '<button type="button" id="hubLeaveCancel" style="flex:1;padding:11px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#eaf0ff;font-weight:800;cursor:pointer">キャンセル</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(ov);
+      var done = false;
+      function close(){ ov.remove(); document.removeEventListener("keydown", onKey); }
+      function cancel(){ if (done) return; done = true; close(); if (onCancel) onCancel(); }
+      function onKey(e){ if (e.key === "Escape") cancel(); }
+      document.addEventListener("keydown", onKey);
+      ov.addEventListener("click", function(e){ if (e.target === ov) cancel(); });
+      ov.querySelector("#hubLeaveCancel").addEventListener("click", cancel);
+      ov.querySelector("#hubLeaveOk").addEventListener("click", function(){
+        if (done) return; done = true; close(); onOk();
+      });
+      ov.querySelector("#hubLeaveCancel").focus();
+    }
+    function armBackTrap(){
+      if (trapArmed) return;
+      try { history.pushState({ hubLeaveTrap: true }, "", location.href); trapArmed = true; } catch(e){}
+    }
+    function disarmBackTrap(){
+      if (!trapArmed) return;
+      trapArmed = false;
+      /* 罠の履歴に今いる場合だけ、黙って1つ戻って罠を外す
+         （結果画面やロビーで「戻る」が1回空振りしないように） */
+      try {
+        if (history.state && history.state.hubLeaveTrap){ trapRemoving = true; history.back(); }
+      } catch(e){}
+    }
+    if (opts.confirmUnload){
+      window.addEventListener("beforeunload", function(ev){
+        if (allowUnload || !isStartedNow()) return;
+        ev.preventDefault();
+        ev.returnValue = "ゲーム中です。閉じると部屋やゲームから退出します。";
+      });
+      window.addEventListener("popstate", function(){
+        if (trapRemoving){ trapRemoving = false; return; }
+        if (allowUnload || backConfirmOpen) return;
+        trapArmed = false; /* 罠を踏んで戻ってきた */
+        if (!isStartedNow()) return;
+        backConfirmOpen = true;
+        showLeaveConfirm(
+          "前のページへ戻りますか？",
+          "ゲーム中です。戻ると部屋やゲームから退出します。",
+          "戻る",
+          function(){
+            backConfirmOpen = false;
+            allowUnload = true;
+            try { if (opts.onLeave) opts.onLeave(); } catch(e){}
+            if (history.length > 2){
+              history.back();
+              /* 戻り先が無くて留まった場合は確認を再び有効にする */
+              setTimeout(function(){ if (!isStartedNow()) return; allowUnload = false; armBackTrap(); }, 800);
+            } else {
+              location.href = "../" + (isDemoLogin() ? "?demo=1" : "");
+            }
+          },
+          function(){
+            backConfirmOpen = false;
+            if (isStartedNow()) armBackTrap(); /* 留まるので罠を仕掛け直す */
+          }
+        );
+      });
+    }
     var gbtn = bar.querySelector("#hubBarGacha");
     gbtn.addEventListener("click", function(){
       if (gbtn.disabled) return;
@@ -212,42 +312,27 @@ window.HubAvatar = (function(){
       window.open("../gacha/" + (isDemoLogin() ? "?demo=1" : ""), "_blank");
     });
     bar.querySelector("#hubBarBack").addEventListener("click", function(){
-      /* 事故防止: 一度確認してから戻る（全ゲーム共通） */
-      var old = document.getElementById("hubLeaveConfirm");
-      if (old) old.remove();
-      var ov = document.createElement("div");
-      ov.id = "hubLeaveConfirm";
-      ov.setAttribute("role", "dialog");
-      ov.setAttribute("aria-modal", "true");
-      ov.setAttribute("aria-label", "ゲーム置き場へ戻る確認");
-      ov.style.cssText = "position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;background:rgba(5,8,18,.62);backdrop-filter:blur(3px)";
-      ov.innerHTML =
-        '<div style="width:min(360px,100%);background:#16213d;color:#f5f7ff;border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.55);text-align:center;font-family:inherit">' +
-          '<div style="font-size:18px;font-weight:900;margin-bottom:8px">ゲーム置き場へ戻りますか？</div>' +
-          '<div style="font-size:13.5px;line-height:1.6;color:#cbd6f5;margin-bottom:18px">部屋やゲームから退出します。</div>' +
-          '<div style="display:flex;gap:10px;justify-content:center">' +
-            '<button type="button" id="hubLeaveOk" style="flex:1;padding:11px 14px;border-radius:999px;border:0;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);color:#2b1d00;font-weight:900;cursor:pointer">戻る</button>' +
-            '<button type="button" id="hubLeaveCancel" style="flex:1;padding:11px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#eaf0ff;font-weight:800;cursor:pointer">キャンセル</button>' +
-          '</div>' +
-        '</div>';
-      document.body.appendChild(ov);
-      function close(){ ov.remove(); document.removeEventListener("keydown", onKey); }
-      function onKey(e){ if (e.key === "Escape") close(); }
-      document.addEventListener("keydown", onKey);
-      ov.addEventListener("click", function(e){ if (e.target === ov) close(); });
-      ov.querySelector("#hubLeaveCancel").addEventListener("click", close);
-      ov.querySelector("#hubLeaveOk").addEventListener("click", function(){
-        close();
-        try { if (opts.onLeave) opts.onLeave(); } catch(e){}
-        location.href = "../" + (isDemoLogin() ? "?demo=1" : "");
-      });
-      ov.querySelector("#hubLeaveCancel").focus();
+      showLeaveConfirm(
+        "ゲーム置き場へ戻りますか？",
+        "部屋やゲームから退出します。",
+        "戻る",
+        function(){
+          allowUnload = true;
+          try { if (opts.onLeave) opts.onLeave(); } catch(e){}
+          location.href = "../" + (isDemoLogin() ? "?demo=1" : "");
+        },
+        null
+      );
     });
     var lastOpen = false;
     function tick(){
       var loggedIn = !!accountName();
       var started = false;
       try { started = !!(opts.isStarted && opts.isStarted()); } catch(e){}
+      if (opts.confirmUnload){
+        if (started && !backConfirmOpen && !allowUnload) armBackTrap();
+        else if (!started) disarmBackTrap();
+      }
       gbtn.disabled = started;
       gbtn.setAttribute("aria-disabled", started ? "true" : "false");
       gbtn.title = started ? "ゲーム中は開けません" : "";
