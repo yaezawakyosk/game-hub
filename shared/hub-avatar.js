@@ -46,6 +46,16 @@ window.HubAvatar = (function(){
   function setSelf(name, color){ setName(name, color); }
   /* ログイン中は名前入力欄にアカウント名を入れて変更不可にし、ログイン中表示を出す。
      未ログインでも全ゲーム共通の名前を入れておき、入力したら右上バーと同期する */
+  /* ログイン中の名前欄: フォーカス時の枠ハイライトを消し、欄を暗くする（全ゲーム共通） */
+  function ensureNameLockStyle(){
+    if (document.getElementById("hubNameLockStyle")) return;
+    var st = document.createElement("style");
+    st.id = "hubNameLockStyle";
+    st.textContent =
+      ".hub-name-locked{opacity:.45 !important;filter:brightness(.65) saturate(.55) !important}" +
+      ".hub-name-locked:focus{outline:none !important;border-color:rgba(140,155,190,.35) !important;box-shadow:none !important}";
+    document.head.appendChild(st);
+  }
   function applyLoginName(inputId){
     var input = document.getElementById(inputId); if (!input) return false;
     if (loginInputs.indexOf(inputId) < 0) loginInputs.push(inputId);
@@ -53,6 +63,9 @@ window.HubAvatar = (function(){
       input.dataset.hubNameSync = "1";
       input.addEventListener("input", function(){
         if (!accountName()) setName(input.value);
+      });
+      input.addEventListener("focus", function(){
+        if (accountName()) input.blur();
       });
     }
     var name = accountName();
@@ -65,6 +78,8 @@ window.HubAvatar = (function(){
       input.readOnly = false;
       input.removeAttribute("aria-readonly");
       input.removeAttribute("title");
+      input.classList.remove("hub-name-locked");
+      input.removeAttribute("tabindex");
       input.style.opacity = "";
       input.style.cursor = "";
       /* 共通名で上書きする（ゲームごとに古い名前が残って右上と食い違うのを防ぐ） */
@@ -78,7 +93,12 @@ window.HubAvatar = (function(){
     input.readOnly = true;
     input.setAttribute("aria-readonly", "true");
     input.title = "ログイン中は名前を変更できません";
-    input.style.opacity = ".75";
+    /* ログイン中はクリックしてもフォーカス・ハイライトが付かず、欄自体も暗く見せる */
+    ensureNameLockStyle();
+    input.classList.add("hub-name-locked");
+    input.setAttribute("tabindex", "-1");
+    if (document.activeElement === input) input.blur();
+    input.style.opacity = "";
     input.style.cursor = "not-allowed";
     currentName = name;
     var label = document.querySelector('label[for="' + inputId + '"]') || input.closest("label");
