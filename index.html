@@ -230,11 +230,9 @@
 
 <style>
 /* ===== タイルのタイトルアニメーション（ホバー／フォーカス時） ===== */
-/* PokeTap: モンスターボールが跳ねて揺れる＋ロゴが少し跳ねる */
-.pt-card-logo img{transition:transform .35s ease;transform-origin:18% 60%}
-:is(.card:hover,.card:focus-visible) .pt-card-logo img{transform:scale(1.03) rotate(-.7deg)}
-:is(.card:hover,.card:focus-visible) .pt-card-ball svg{animation:ptCardBallHover .85s ease-in-out infinite}
-@keyframes ptCardBallHover{0%,100%{transform:rotate(-18deg) translateY(2%)}25%{transform:rotate(16deg) translateY(-14%) scale(1.06)}50%{transform:rotate(-12deg) translateY(1%)}75%{transform:rotate(18deg) translateY(-11%) scale(1.05)}}
+/* PokeTap: ゲームページと同じモンスターボールの揺れ（タイルはホバー／フォーカス時だけ） */
+:is(.card:hover,.card:focus-visible) .pt-card-ball svg{animation:ptBallWiggle 1.7s ease-in-out infinite}
+@keyframes ptBallWiggle{0%,100%{transform:rotate(-15deg) translateY(1.5%) scale(1,1)}20%{transform:rotate(12deg) translateY(-3.5%) scale(1.02,.98)}40%{transform:rotate(-10deg) translateY(1%) scale(.99,1.01)}60%{transform:rotate(15deg) translateY(-3%) scale(1.02,.98)}80%{transform:rotate(-6deg) translateY(.5%) scale(1,1)}}
 /* POKETEN: 文字が左から順に跳ねる（モンスターボールはPokeTap側） */
 .logo.poketen{display:flex;align-items:center}
 .pten-ch{display:inline-block}
@@ -288,7 +286,7 @@
 :is(.card:hover,.card:focus-visible) .logo.hilo .hyphen{transform:scaleX(1.6)}
 :is(.card:hover,.card:focus-visible) .logo.hilo .lo{transform:translateY(8px)}
 @media (prefers-reduced-motion:reduce){
-  .pt-card-logo img,.logo.hilo>span{transition:none}
+  .logo.hilo>span{transition:none}
   :is(.card:hover,.card:focus-visible) .pt-card-ball svg,
   :is(.card:hover,.card:focus-visible) .pten-ch,
   :is(.card:hover,.card:focus-visible) .dasen-ch,
