@@ -229,6 +229,79 @@
 @keyframes ptCardBall{0%,100%{transform:rotate(-15deg) translateY(1.5%)}20%{transform:rotate(12deg) translateY(-3.5%)}40%{transform:rotate(-10deg) translateY(1%)}60%{transform:rotate(15deg) translateY(-3%)}80%{transform:rotate(-6deg) translateY(.5%)}}
 @media(prefers-reduced-motion:reduce){.pt-card-ball svg{animation:none}}
 </style>
+
+<style>
+/* ===== タイルのタイトルアニメーション（ホバー／フォーカス時） ===== */
+/* PokeTap: ボールの揺れを速く＋ロゴが少し跳ねる */
+.pt-card-logo img{transition:transform .35s ease;transform-origin:18% 60%}
+:is(.card:hover,.card:focus-visible) .pt-card-logo img{transform:scale(1.03) rotate(-.7deg)}
+:is(.card:hover,.card:focus-visible) .pt-card-ball svg{animation-duration:.75s}
+/* POKETEN: Oのモンスターボールが跳ねて転がり、文字が順に跳ねる */
+.logo.poketen{display:flex;align-items:center}
+.pten-ch{display:inline-block}
+.pten-ball{display:inline-block;width:.84em;height:.84em;margin:0 .02em;flex:0 0 auto;transform-origin:50% 55%}
+.pten-ball svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 4px 5px rgba(0,0,0,.35))}
+:is(.card:hover,.card:focus-visible) .pten-ball{animation:ptenBallRoll .95s cubic-bezier(.34,1.4,.64,1)}
+:is(.card:hover,.card:focus-visible) .pten-ch{animation:ptenLetterPop .7s cubic-bezier(.34,1.6,.64,1) both}
+:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(1){animation-delay:0s}
+:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(3){animation-delay:.16s}
+:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(4){animation-delay:.24s}
+:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(5){animation-delay:.32s}
+:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(6){animation-delay:.4s}
+:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(7){animation-delay:.48s}
+@keyframes ptenBallRoll{0%{transform:translateY(0) rotate(0)}25%{transform:translateY(-11px) rotate(-30deg)}50%{transform:translateY(1px) rotate(20deg)}72%{transform:translateY(-6px) rotate(-11deg)}100%{transform:translateY(0) rotate(0)}}
+@keyframes ptenLetterPop{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-8px) scale(1.07)}}
+/* 打線組んだ: 文字が左から順に跳ねる */
+.logo.dasen{display:flex;align-items:center}
+.dasen-ch{display:inline-block}
+:is(.card:hover,.card:focus-visible) .dasen-ch{animation:dasenLetterPop .7s cubic-bezier(.34,1.6,.64,1) both}
+:is(.card:hover,.card:focus-visible) .dasen-ch:nth-child(2){animation-delay:.09s}
+:is(.card:hover,.card:focus-visible) .dasen-ch:nth-child(3){animation-delay:.18s}
+:is(.card:hover,.card:focus-visible) .dasen-ch:nth-child(4){animation-delay:.27s}
+:is(.card:hover,.card:focus-visible) .dasen-ch:nth-child(5){animation-delay:.36s}
+@keyframes dasenLetterPop{0%,100%{transform:translateY(0) rotate(0) scale(1)}40%{transform:translateY(-9px) rotate(-4deg) scale(1.08)}}
+/* ヒトコトバ: 吹き出しが左から順に大きく跳ねる波 */
+.logo.kotoba .k1{--y:0px}.logo.kotoba .k2{--y:3px}.logo.kotoba .k3{--y:0px}.logo.kotoba .k4{--y:3px}.logo.kotoba .k5{--y:0px}
+:is(.card:hover,.card:focus-visible) .logo.kotoba .kch{animation:kotobaTileWave .8s cubic-bezier(.34,1.6,.64,1) both}
+:is(.card:hover,.card:focus-visible) .logo.kotoba .kch:nth-child(1){animation-delay:0s}
+:is(.card:hover,.card:focus-visible) .logo.kotoba .kch:nth-child(2){animation-delay:.1s}
+:is(.card:hover,.card:focus-visible) .logo.kotoba .kch:nth-child(3){animation-delay:.2s}
+:is(.card:hover,.card:focus-visible) .logo.kotoba .kch:nth-child(4){animation-delay:.3s}
+:is(.card:hover,.card:focus-visible) .logo.kotoba .kch:nth-child(5){animation-delay:.4s}
+@keyframes kotobaTileWave{0%,100%{transform:rotate(var(--r)) translateY(var(--y,0px)) scale(1)}35%{transform:rotate(calc(var(--r) - 6deg)) translateY(calc(var(--y,0px) - 16px)) scale(1.12)}62%{transform:rotate(calc(var(--r) + 4deg)) translateY(calc(var(--y,0px) - 5px)) scale(1.04)}}
+/* 絵しりとり: 鉛筆が下の線を左から右へ書き、文字が順に跳ねる */
+.logo.esiritori .esi-chain{stroke-dasharray:100;stroke-dashoffset:0}
+.logo.esiritori .esi-ch{transform-box:fill-box;transform-origin:50% 62%;transform:rotate(var(--r,0deg))}
+.logo.esiritori .esi-pencil{transform:translate(312px,60px)}
+:is(.card:hover,.card:focus-visible) .logo.esiritori .esi-chain{animation:esiTileDraw 1.55s ease-in-out both}
+:is(.card:hover,.card:focus-visible) .logo.esiritori .esi-pencil{animation:esiTilePencil 1.55s ease-in-out both}
+:is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch{animation:esiTileLetter .65s cubic-bezier(.34,1.6,.64,1) both}
+:is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch:nth-child(1){animation-delay:.05s}
+:is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch:nth-child(2){animation-delay:.35s}
+:is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch:nth-child(3){animation-delay:.65s}
+:is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch:nth-child(4){animation-delay:.95s}
+:is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch:nth-child(5){animation-delay:1.2s}
+@keyframes esiTileDraw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes esiTilePencil{0%{transform:translate(18px,84px) rotate(-4deg)}18%{transform:translate(72px,73px) rotate(3deg)}38%{transform:translate(126px,87px) rotate(-3deg)}58%{transform:translate(182px,80px) rotate(3deg)}78%{transform:translate(240px,68px) rotate(-2deg)}100%{transform:translate(312px,60px) rotate(0)}}
+@keyframes esiTileLetter{0%,100%{transform:rotate(var(--r,0deg)) translateY(0) scale(1)}40%{transform:rotate(calc(var(--r,0deg) - 4deg)) translateY(-7px) scale(1.06)}}
+/* PokeHi-Lo: Hiが上がりLoが下がる */
+.logo.hilo{display:flex;align-items:center}
+.logo.hilo>span{display:inline-block;transition:transform .35s cubic-bezier(.34,1.6,.64,1)}
+:is(.card:hover,.card:focus-visible) .logo.hilo .y{transform:translateY(-3px) rotate(-2deg)}
+:is(.card:hover,.card:focus-visible) .logo.hilo .hi{transform:translateY(-10px)}
+:is(.card:hover,.card:focus-visible) .logo.hilo .hyphen{transform:scaleX(1.6)}
+:is(.card:hover,.card:focus-visible) .logo.hilo .lo{transform:translateY(8px)}
+@media (prefers-reduced-motion:reduce){
+  .pt-card-logo img,.logo.hilo>span{transition:none}
+  :is(.card:hover,.card:focus-visible) .pten-ball,
+  :is(.card:hover,.card:focus-visible) .pten-ch,
+  :is(.card:hover,.card:focus-visible) .dasen-ch,
+  :is(.card:hover,.card:focus-visible) .logo.kotoba .kch,
+  :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-chain,
+  :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-pencil,
+  :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-ch{animation:none}
+}
+</style>
 </head>
 <body>
 <div class="hubbar"><span class="self" id="hubSelf"></span><span id="hubAuth"></span><a class="gachabtn" href="gacha/" id="gachaBtn">ガチャ</a></div>
@@ -343,7 +416,7 @@
     </a>
     <a class="card" href="poketen/">
       <div class="chips"><span class="chip main">クイズ</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
-      <div class="logo poketen">POKE<span class="hl">TEN</span></div>
+      <div class="logo poketen" aria-label="POKETEN"><span class="pten-ch">P</span><span class="pten-ball" aria-hidden="true"><svg viewBox="0 0 100 100" focusable="false"><defs><clipPath id="ptenBallClip"><circle cx="50" cy="50" r="45"/></clipPath></defs><g clip-path="url(#ptenBallClip)"><rect x="0" y="0" width="100" height="50" fill="#e63946"/><rect x="0" y="50" width="100" height="50" fill="#ffffff"/><rect x="0" y="43" width="100" height="14" fill="#16213c"/><ellipse cx="34" cy="24" rx="20" ry="10" fill="#ffffff" opacity=".4" transform="rotate(-18 34 24)"/></g><circle cx="50" cy="50" r="45" fill="none" stroke="#16213c" stroke-width="7"/><circle cx="50" cy="50" r="15" fill="#16213c"/><circle cx="50" cy="50" r="9.5" fill="#ffffff"/><circle cx="50" cy="50" r="4" fill="#d2e1ff"/></svg></span><span class="pten-ch">K</span><span class="pten-ch">E</span><span class="hl pten-ch">T</span><span class="hl pten-ch">E</span><span class="hl pten-ch">N</span></div>
       
       <p class="desc">そのポケモン、誰？<br>10個の質問でポケモン推理！</p>
       <span class="play">Play</span>
@@ -351,7 +424,7 @@
     </a>
     <a class="card" href="dasen/">
       <div class="chips"><span class="chip main">パーティー</span><span class="chip">オンライン協力</span><span class="chip">2〜6人</span></div>
-      <div class="logo dasen">打線<span class="hl">組んだ</span></div>
+      <div class="logo dasen" aria-label="打線組んだ"><span class="dasen-ch">打</span><span class="dasen-ch">線</span><span class="hl dasen-ch">組</span><span class="hl dasen-ch">ん</span><span class="hl dasen-ch">だ</span></div>
       
       <p class="desc">お題に沿ったワード9つで打線を組み<br>みんなと一致させられるか？</p>
       <span class="play">Play</span>
@@ -365,16 +438,16 @@
     </a>
     <a class="card esiritori-card" href="esiritori/">
       <div class="chips"><span class="chip main">お絵描き</span><span class="chip">オンライン協力</span><span class="chip">2〜6人</span></div>
-      <div class="logo esiritori" aria-label="絵しりとり"><svg  viewBox="0 0 360 104" aria-hidden="true">
-        <path class="chain" d="M18 84 C80 62 120 98 180 80 C232 64 272 74 312 60" fill="none" stroke="#7dd3fc" stroke-width="5" stroke-linecap="round"/>
+      <div class="logo esiritori" aria-label="絵しりとり"><svg viewBox="0 0 360 104" aria-hidden="true">
+        <path class="esi-chain" pathLength="100" d="M18 84 C80 62 120 98 180 80 C232 64 272 74 312 60" fill="none" stroke="#7dd3fc" stroke-width="5" stroke-linecap="round"/>
         <g font-family="'M PLUS Rounded 1c',sans-serif" font-weight="800">
-          <text x="6" y="62" font-size="62" fill="#f2c531" transform="rotate(-4 34 40)">絵</text>
-          <text x="76" y="58" font-size="54" fill="#ffffff" transform="rotate(3 102 40)">し</text>
-          <text x="128" y="66" font-size="54" fill="#ffffff" transform="rotate(-3 154 44)">り</text>
-          <text x="180" y="56" font-size="54" fill="#ffffff" transform="rotate(3 206 38)">と</text>
-          <text x="232" y="64" font-size="54" fill="#ffffff" transform="rotate(-3 258 42)">り</text>
+          <text class="esi-ch" style="--r:-4deg" x="6" y="62" font-size="62" fill="#f2c531">絵</text>
+          <text class="esi-ch" style="--r:3deg" x="76" y="58" font-size="54" fill="#ffffff">し</text>
+          <text class="esi-ch" style="--r:-3deg" x="128" y="66" font-size="54" fill="#ffffff">り</text>
+          <text class="esi-ch" style="--r:3deg" x="180" y="56" font-size="54" fill="#ffffff">と</text>
+          <text class="esi-ch" style="--r:-3deg" x="232" y="64" font-size="54" fill="#ffffff">り</text>
         </g>
-        <g transform="rotate(38 322 34)"><rect x="315" y="6" width="14" height="38" rx="3" fill="#ff8a3d"/><path d="M315 44 L322 60 L329 44 Z" fill="#f3d9a0"/><path d="M319 53 L322 60 L325 53 Z" fill="#333"/><rect x="315" y="6" width="14" height="8" fill="#ff5d8f"/></g>
+        <g class="esi-pencil" aria-hidden="true" stroke="rgba(33,63,74,.28)" stroke-width="1.4" stroke-linejoin="round"><polygon points="0,0 18,-8 8,-18" fill="#f3d9a0"/><polygon points="0,0 8,-3.5 3.5,-8" fill="#333" stroke="none"/><polygon points="18,-8 39,-29 29,-39 8,-18" fill="#ff8a3d"/><polygon points="18,-8 39,-29 34,-34 13,-13" fill="#ffb35c" stroke="none" opacity=".9"/><polygon points="36,-26 39,-29 29,-39 26,-36" fill="#d9dee8"/><polygon points="39,-29 45,-35 35,-45 29,-39" fill="#ff5d8f"/></g>
       </svg></div>
       <p class="desc">前の人の絵を見て続きを描こう<br>最後までつながるかな？</p>
       <span class="play">Play</span>
