@@ -840,7 +840,7 @@ body.reveal-mode .gallery{flex:1 1 auto;min-height:0;height:auto}
 </style>
 
 <style>
-/* ===== ロゴ作り直し: 鉛筆が下の線を左から右へ書く（開いたとき＋ホバーで再生） ===== */
+/* ===== ロゴ作り直し: 鉛筆が下の線を左から右へ書く（ページを開いたときだけ再生） ===== */
 .esiri-logo .esi-chain{stroke-dasharray:100;stroke-dashoffset:100}
 .esiri-logo.esi-play .esi-chain{animation:esiPageDraw 1.55s .2s linear both}
 .esiri-logo .esi-ch{transform-box:fill-box;transform-origin:50% 62%;transform:rotate(var(--r,0deg))}
@@ -860,6 +860,36 @@ body.reveal-mode .gallery{flex:1 1 auto;min-height:0;height:auto}
   .esiri-logo .esi-chain{stroke-dashoffset:0}
   .esiri-logo .esi-pencil{transform:translate(312px,60px)}
 }
+</style>
+<style>
+
+/* ===== 絵しりとりロゴを大きく・中央に（開いたときだけ再生） ===== */
+.wrap{padding:62px 16px 28px}
+body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0}
+.hero{justify-content:center;text-align:center;padding:2px 4px 14px}
+.hero>div{display:flex;flex-direction:column;align-items:center}
+.esiri-logo{width:min(560px,88vw)}
+.logo-sub.catchcopy{margin:8px 0 0;font-size:clamp(18px,3.4vw,24px)}
+#entryScreen{padding:22px 26px}
+#entryScreen .entry-grid{margin-top:16px}
+#entryScreen .entry-panel{padding:17px 20px 19px}
+#entryScreen .entry-desc{margin:5px 0 13px}
+#entryScreen .solo-row{margin-top:14px}
+#entryScreen .rules{margin-top:18px;padding-top:13px}
+#entryScreen .rules ol{margin-top:8px;line-height:1.65}
+@media(max-height:860px) and (min-width:721px){
+  .wrap{padding-top:58px}
+  .esiri-logo{width:min(470px,88vw)}
+  .logo-sub.catchcopy{font-size:clamp(17px,3vw,21px);margin-top:5px}
+  .hero{padding-bottom:11px}
+  #entryScreen{padding:19px 24px}
+}
+@media(max-width:640px){
+  .wrap{padding:62px 12px 28px}
+  body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0}
+  #entryScreen{padding:20px 16px}
+}
+
 </style>
 </head>
 <body>
@@ -2899,20 +2929,6 @@ HubAvatar.mountBar({
   },
   onLeave: function(){ try{ notifyLeaving(); }catch(e){} }
 });
-</script>
-<script>
-/* 絵しりとりロゴ: ヘッダーにカーソルを合わせたら鉛筆アニメーションを再生 */
-(function(){
-  var hero=document.getElementById("entryHero");
-  if(!hero) return;
-  var logo=hero.querySelector(".esiri-logo");
-  if(!logo) return;
-  hero.addEventListener("mouseenter",function(){
-    logo.classList.remove("esi-play");
-    void logo.getBoundingClientRect().width;
-    logo.classList.add("esi-play");
-  });
-})();
 </script>
 </body>
 </html>

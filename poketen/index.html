@@ -638,20 +638,72 @@ html,body{overflow-x:clip}
   .pten-catch.play + .pten-catch-underline{animation:none;opacity:.75;transform:none}
 }
 </style>
+<style>
+
+/* ===== POKETENタイトル見本を再実装（背景の？・大きさ・余白・動き） ===== */
+.pten-clue-line{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:.5;z-index:0}
+.pten-bg-questions{position:fixed;inset:0;z-index:0;pointer-events:none;user-select:none;overflow:hidden}
+.pten-bg-questions .pten-bg-q{position:absolute;font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1;color:rgba(111,211,242,.13);animation:ptenBgQFloat 5.5s ease-in-out infinite alternate}
+.pten-bg-questions .bq1{left:4%;top:6%;font-size:54px;color:rgba(111,211,242,.10);transform:rotate(-12deg)}
+.pten-bg-questions .bq4{right:3%;top:54%;font-size:60px;color:rgba(111,211,242,.08);transform:rotate(-9deg);animation-delay:-.8s}
+.pten-bg-questions .bq5{left:7%;bottom:5%;font-size:40px;color:rgba(255,210,63,.07);transform:rotate(13deg);animation-delay:-3.4s}
+@keyframes ptenBgQFloat{from{opacity:.55;translate:0 3px}to{opacity:1;translate:0 -5px}}
+.wrap{width:min(900px,100%);max-width:900px;padding:18px 18px 26px}
+.hero.pten-hero{padding:42px 4px 0}
+.pten-logo{--pten-size:clamp(48px,min(13.5vw,15vh),124px);--pten-mag:clamp(80px,min(18.5vw,20.5vh),172px);padding-right:calc(var(--pten-mag) + 10px)}
+.pten-mag-svg{transform:translate(0,0) rotate(0deg);will-change:transform}
+.pten-logo.play .pten-mag-svg{animation:ptenSearchSweep 2.17s linear forwards}
+@keyframes ptenSearchSweep{
+  0%{transform:translate(calc(var(--pten-size)*-5.45),-10px) rotate(-10deg);opacity:0}
+  5%{opacity:1}
+  8%{transform:translate(calc(var(--pten-size)*-4.85),0) rotate(-5deg);opacity:1}
+  19%{transform:translate(calc(var(--pten-size)*-4.22),-3px) rotate(-3deg);opacity:1}
+  30%{transform:translate(calc(var(--pten-size)*-3.58),0) rotate(-5deg);opacity:1}
+  41%{transform:translate(calc(var(--pten-size)*-2.95),-3px) rotate(-3deg);opacity:1}
+  52%{transform:translate(calc(var(--pten-size)*-2.32),0) rotate(-5deg);opacity:1}
+  63%{transform:translate(calc(var(--pten-size)*-1.68),-3px) rotate(-3deg);opacity:1}
+  74%{transform:translate(calc(var(--pten-size)*-1.05),0) rotate(-5deg);opacity:1}
+  86%{transform:translate(calc(var(--pten-size)*-.30),-2px) rotate(-2deg);opacity:1}
+  100%{transform:translate(0,0) rotate(0deg);opacity:1}}
+.pten-zoom-num{transform-box:view-box;transform-origin:62px 62px}
+.pten-logo.play .pten-zoom-num{animation:ptenZoomNum .42s ease-out 2.25s both}
+.pten-catch{margin:10px auto 0;font-size:clamp(16px,min(4.3vw,4.6vh),32px)}
+.pten-catch-underline{margin-top:11px}
+#screen-home{margin-top:20px;padding:24px 28px 26px;border-radius:24px;background:linear-gradient(180deg,rgba(23,48,80,.92),rgba(13,32,56,.96));border:1px solid rgba(111,211,242,.28);box-shadow:0 24px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)}
+#screen-home .entry-grid{margin-top:18px}
+#screen-home .entry-panel{padding:19px 22px 20px;border-radius:18px}
+#screen-home .entry-title{text-align:center}
+#screen-home .entry-desc{margin:7px 0 15px;text-align:center}
+#screen-home .rules{margin-top:22px;padding-top:0;border-top:none}
+#screen-home .rules h2{text-align:center;letter-spacing:.14em;text-indent:.14em;color:#bfe9fb}
+#screen-home .rules ol{width:fit-content;max-width:100%;margin:11px auto 0;gap:9px}
+@media(max-width:640px){
+  .wrap{padding:14px 12px 24px}
+  .hero.pten-hero{padding:48px 2px 0}
+  .pten-logo{padding-right:calc(var(--pten-mag) + 8px)}
+  #screen-home{padding:22px 18px 24px}
+  .pten-bg-questions .bq1{font-size:36px}
+  .pten-bg-questions .bq4{font-size:40px}
+  .pten-bg-questions .bq5{display:none}
+}
+@media(prefers-reduced-motion:reduce){.pten-bg-questions .pten-bg-q{animation:none}}
+
+</style>
 </head>
 <body>
+<svg class="pten-clue-line" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true"><path d="M-40 620 C 260 520, 420 700, 700 560 S 1080 420, 1260 500" fill="none" stroke="rgba(255,210,63,.16)" stroke-width="2.5" stroke-dasharray="2 12" stroke-linecap="round"/><circle cx="180" cy="566" r="5" fill="rgba(255,210,63,.35)"/><circle cx="700" cy="560" r="5" fill="rgba(111,211,242,.4)"/><circle cx="1060" cy="452" r="5" fill="rgba(255,210,63,.35)"/></svg>
+<div class="pten-bg-questions" aria-hidden="true"><span class="pten-bg-q bq1">?</span><span class="pten-bg-q bq4">?</span><span class="pten-bg-q bq5">?</span></div>
 <div class="wrap">
 
   <header class="hero pten-hero" id="hero">
     <div class="pten-logo play" id="ptenLogo" aria-label="POKETEN">
-      <span class="pten-ghost q1" aria-hidden="true">?</span><span class="pten-ghost q2" aria-hidden="true">?</span><span class="pten-ghost q3" aria-hidden="true">?</span>
       <h1 class="pten-word" aria-hidden="true"><span class="pten-l l0 poke">P</span><span class="pten-l l1 poke">O</span><span class="pten-l l2 poke">K</span><span class="pten-l l3 poke">E</span><span class="pten-l l4 ten">T</span><span class="pten-l l5 ten">E</span><span class="pten-l l6 ten">N</span></h1>
       <svg class="pten-mag-svg" viewBox="0 0 150 150" role="img" aria-label="虫眼鏡で拡大される10">
         <defs><clipPath id="ptenLensClip"><circle cx="62" cy="62" r="43"/></clipPath></defs>
         <line x1="102" y1="102" x2="132" y2="132" stroke="#2f7de1" stroke-width="18" stroke-linecap="round"/>
         <line x1="114" y1="114" x2="132" y2="132" stroke="#174a86" stroke-width="18" stroke-linecap="round"/>
         <circle cx="62" cy="62" r="48" fill="rgba(111,211,242,.08)"/>
-        <g clip-path="url(#ptenLensClip)"><g class="pten-zoom-num"><text x="62" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="54" fill="#ffd23f">10</text></g></g>
+        <g clip-path="url(#ptenLensClip)"><g class="pten-zoom-num"><text x="62" y="62" dy="0.35em" text-anchor="middle" letter-spacing="0" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="54" fill="#ffd23f">10</text></g></g>
         <circle cx="62" cy="62" r="48" fill="none" stroke="#6fd3f2" stroke-width="10"/>
       </svg>
     </div>
@@ -3258,21 +3310,5 @@ HubAvatar.mountBar({
 });
 </script>
 
-<script>
-(function(){
-  var hero=document.getElementById("hero"),logo=document.getElementById("ptenLogo"),catchEl=document.getElementById("ptenCatch");
-  if(!hero||!logo||!catchEl) return;
-  var ready=false;
-  setTimeout(function(){ready=true;},3300);
-  hero.addEventListener("pointerenter",function(){
-    if(!ready||hero.hidden) return;
-    ready=false;
-    logo.classList.remove("play");catchEl.classList.remove("play");
-    void hero.offsetWidth;
-    logo.classList.add("play");catchEl.classList.add("play");
-    setTimeout(function(){ready=true;},3300);
-  });
-})();
-</script>
 </body>
 </html>

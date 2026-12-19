@@ -514,6 +514,37 @@ main{position:relative;z-index:1}
 @media(max-width:640px){.title{padding-top:26px}.pt-catch{font-size:18px;letter-spacing:0}.tooltip{transform:translateX(-30%) translateY(4px)}.help:hover .tooltip{transform:translateX(-30%) translateY(0)}}
 @media(prefers-reduced-motion:reduce){.pt-spot,.pt-bulbs i,.pt-logo-wrap,.pt-logo-ball svg,.pt-catch .phrase,.pt-catch-line{animation:none!important}.pt-catch .phrase{opacity:1}.pt-catch-line{transform:scaleX(1)}}
 </style>
+<style>
+
+/* ===== タイトル画面をスクロールなしに収める（赤枠の線は削除済み） ===== */
+main{padding:62px 16px 22px}
+body.in-game main{padding-top:92px}
+.title{padding:0 4px}
+.pt-logo-wrap{width:min(620px,94vw)}
+.pt-catch{margin:10px 0 0;font-size:clamp(20px,4.2vw,34px)}
+.pt-catch-line{margin-top:8px}
+.setup{margin-top:16px;padding:22px 26px}
+#titleScreen .onlineActions{margin-top:16px}
+#titleScreen .onlinePanel{padding:17px 20px 19px}
+#titleScreen .entryDesc{margin:5px 0 13px}
+#titleScreen .rules{margin-top:18px;padding-top:13px}
+#titleScreen .rules ol{gap:7px;margin-top:8px}
+@media(max-height:860px) and (min-width:721px){
+  main{padding-top:58px}
+  .pt-logo-wrap{width:min(545px,94vw)}
+  .pt-catch{font-size:clamp(19px,3.8vw,30px);margin-top:7px}
+  .setup{margin-top:13px;padding:19px 24px}
+  #titleScreen .onlineActions{margin-top:13px}
+  #titleScreen .onlinePanel{padding:15px 18px 17px}
+  #titleScreen .rules{margin-top:14px;padding-top:11px}
+  #titleScreen .rules ol{gap:5px}
+}
+@media(max-width:720px){
+  main{padding:62px 12px 28px}
+  .setup{padding:20px 16px}
+}
+
+</style>
 </head>
 <body>
 <button id="seToggle" class="sound-toggle" type="button" aria-label="効果音のオン・オフ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -541,7 +572,6 @@ main{position:relative;z-index:1}
           <circle cx="100" cy="100" r="20" fill="#ffffff"/>
           <circle cx="100" cy="100" r="9" fill="#d2e1ff" stroke="#101a3d" stroke-width="5"/>
         </svg></span></span></div>
-    <div class="pt-logo-shadow" aria-hidden="true"></div>
     <p class="pt-catch"><span class="phrase"><span class="gold">閃いた</span>時が、</span><span class="phrase"><span class="red">勝負</span>の瞬間。</span></p>
     <div class="pt-catch-line" aria-hidden="true"></div>
   </div>
