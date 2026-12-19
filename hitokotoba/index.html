@@ -244,6 +244,18 @@
   @media (prefers-reduced-motion: reduce){
     .hero h1 .ch,.hint-card.flip,.fade-later,.suspense .answer-word,.suspense .suspense-text,.logo-sub{animation-duration:.01s}
   }
+
+  /* POKETENレイアウト統一（入室・ロビー） */
+  .wrap{max-width:860px}
+  .entry-card{padding:28px;border-radius:22px}
+  .phase-title{font-size:clamp(24px,4.6vw,32px);margin:0 0 18px}
+  .member-list{gap:10px;margin:0}
+  .member-row{gap:11px;min-height:56px;padding:10px 14px}
+  .lobby-settings{margin-top:18px;border-top:2px dashed var(--line);padding-top:8px}
+  .lobby-settings h3{margin:10px 0 4px;font-size:14px;letter-spacing:.04em}
+  .room-code .code{font-size:32px}
+  .topbar{padding-bottom:16px}
+  @media(max-width:680px){.entry-card{padding:20px 16px;border-radius:18px}.room-code .code{font-size:26px}}
 </style>
 <link rel="stylesheet" href="../shared/deco.css?v=20261219f">
 <script src="../shared/deco.js?v=20261219f"></script>
@@ -265,7 +277,7 @@
       <p class="logo-sub">たった<em>1文字</em>、されど<em>1文字</em></p>
     </div>
     <div class="card entry-card">
-      <label class="field-label" for="name-input">なまえ</label>
+      <label class="field-label" for="name-input">名前</label>
       <input type="text" id="name-input" maxlength="12" autocomplete="off">
       <div class="entry-grid">
         <div class="entry-panel create">
@@ -1537,7 +1549,7 @@ function lobbyHtml(state){
           + (p.id===me.id ? '<span class="you">あなた</span>' : '') + tag + kick + '</div>';
       }).join("")
     + '</div>';
-  html += '<label class="field-label">ジャンル</label><div class="seg genre-seg">';
+  html += '<div class="lobby-settings"><h3>設定</h3><label class="field-label">ジャンル</label><div class="seg genre-seg">';
   GENRES.forEach(function(g){
     html += '<button data-genre-setting="'+g.id+'" class="'+(normalizeGenreId(state.genreId)===g.id?"selected":"")+'"'
       + (me.isHost?"":" disabled") + '>'+esc(g.name)+'</button>';
@@ -1551,6 +1563,7 @@ function lobbyHtml(state){
     html += '<button data-questions="'+v+'" class="'+(state.questionsSetting===v?"selected":"")+'"'
       + (me.isHost?"":" disabled") + '>'+v+'問</button>';
   });
+  html += '</div>';
   html += '</div>';
   if (me.isHost){
     var n = connectedIds(state).length;
