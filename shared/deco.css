@@ -1,6 +1,13 @@
 /* Deco (gacha decoration) shared styles. Ring diameter is the size unit;
    icon/background circle = ring * 238/280 (dressup stage geometry). */
-.deco-av{position:relative;display:inline-block;flex:0 0 auto;vertical-align:middle;overflow:visible;margin:5px 2px}
+.deco-av{position:relative;display:inline-block;flex:0 0 auto;vertical-align:middle;overflow:visible;margin:0;line-height:0}
+/* ページ側の汎用imgルール（絵の枠線・白背景・幅指定など）がアバター画像に当たって
+   アイコンが小さく/ずれて見えないよう、アバター内の画像はここで固定する */
+.deco-av img,.deco-circle>img.deco-iconimg{border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;aspect-ratio:auto!important;flex:none!important}
+.deco-iconimg{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important}
+.deco-iconimg.bigicon{width:150%!important;height:150%!important;margin:-25% 0 0 -25%!important}
+.deco-frame img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important}
+.deco-av .da-sparkleov{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important}
 .deco-circle{position:absolute;border-radius:50%;overflow:hidden}
 .deco-circle>img{position:absolute}
 .deco-iconimg{inset:0;width:100%;height:100%;object-fit:contain;display:block}.deco-iconimg.bigicon{width:150%;height:150%;max-width:none;margin:-25% 0 0 -25%}

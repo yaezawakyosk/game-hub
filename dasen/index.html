@@ -364,12 +364,12 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<link rel="stylesheet" href="../shared/deco.css?v=20261219l">
 <script src="../shared/deco.js?v=20261219f"></script>
 <script src="../shared/hub-avatar.js?v=20261219k"></script>
 <script src="../account.js?v=20261219f"></script>
 <script src="../shared/coin-award.js?v=20261219g"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<link rel="stylesheet" href="../shared/deco.css?v=20261219l">
 <script src="../shared/deco.js?v=20261219f"></script>
 <script src="../shared/hub-avatar.js?v=20261219k"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
@@ -595,9 +595,9 @@ function playerColor(state,id){
   if (state) for (var i=0;i<state.players.length;i++) if (state.players[i].id===id) idx=i;
   return PLAYER_COLORS[idx % PLAYER_COLORS.length];
 }
-function avatarHtml(state, id){
+function avatarHtml(state, id, size){
   var p = playerById(state, id);
-  return HubAvatar.html(p, 56, playerColor(state, id));
+  return HubAvatar.html(p, size || 56, playerColor(state, id));
 }
 function connectedIds(state){
   return state.players.filter(function(p){ return p.connected; }).map(function(p){ return p.id; });
@@ -1450,7 +1450,7 @@ function renderMembers(state){
     var kick = (me.isHost && !p.connected && p.id!==me.id)
       ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
     return '<span class="member'+(p.connected?"":" off")+(done?" done":"")+'">'
-      + avatarHtml(state,p.id) + esc(p.name) + tag + score + kick + '</span>';
+      + avatarHtml(state,p.id,36) + esc(p.name) + tag + score + kick + '</span>';
   }).join("");
 }
 function lobbyHtml(state){
@@ -1860,7 +1860,7 @@ function scoreListHtml(state, reveal){
     var gain = reveal ? reveal.roundScores[id] : null;
     var perfect = reveal && reveal.perfectIds.indexOf(id)>=0;
     html += '<div class="score-row"><span class="rank">'+(i+1)+'位</span>'
-      + avatarHtml(state,id)
+      + avatarHtml(state,id,40)
       + '<span class="name">'+esc(playerName(state,id))
       + (perfect?' <span class="perfect">パーフェクト×2</span>':"")+'</span>'
       + (gain!==null ? '<span class="gain">+'+gain+'</span>' : '')

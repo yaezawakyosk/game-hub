@@ -257,12 +257,12 @@
   .topbar{padding-bottom:16px}
   @media(max-width:680px){.entry-card{padding:20px 16px;border-radius:18px}.room-code .code{font-size:26px}}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<link rel="stylesheet" href="../shared/deco.css?v=20261219l">
 <script src="../shared/deco.js?v=20261219f"></script>
 <script src="../shared/hub-avatar.js?v=20261219k"></script>
 <script src="../account.js?v=20261219f"></script>
 <script src="../shared/coin-award.js?v=20261219g"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<link rel="stylesheet" href="../shared/deco.css?v=20261219l">
 <script src="../shared/deco.js?v=20261219f"></script>
 <script src="../shared/hub-avatar.js?v=20261219k"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
@@ -843,9 +843,9 @@ function playerColor(state,id){
   if (state) for (var i=0;i<state.players.length;i++) if (state.players[i].id===id) idx=i;
   return PLAYER_COLORS[idx % PLAYER_COLORS.length];
 }
-function avatarHtml(state, id){
+function avatarHtml(state, id, size){
   var p = playerById(state, id);
-  return HubAvatar.html(p, 56, playerColor(state, id));
+  return HubAvatar.html(p, size || 56, playerColor(state, id));
 }
 function connectedIds(state){
   return state.players.filter(function(p){ return p.connected; }).map(function(p){ return p.id; });
@@ -1595,7 +1595,7 @@ function renderMembers(state){
     var kick = (me.isHost && !p.connected && p.id !== me.id)
       ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
     return '<span class="member'+(p.connected?"":" off")+(done?" done":"")+'">'
-      + avatarHtml(state,p.id) + '<span class="nm">'+esc(p.name)+'</span>'
+      + avatarHtml(state,p.id,36) + '<span class="nm">'+esc(p.name)+'</span>'
       +  tag + kick + '</span>';
   }).join("");
   document.querySelectorAll("#members [data-kick]").forEach(function(btn){
@@ -1646,7 +1646,7 @@ function statusListHtml(state){
   givers.forEach(function(p){
     var done = state.hintDoneIds.indexOf(p.id) >= 0;
     html += '<div class="status-row'+(done?" done":"")+(p.connected?"":" off")+'">'
-      + avatarHtml(state,p.id) + '<span class="nm">'+esc(p.name)+'</span>'
+      + avatarHtml(state,p.id,40) + '<span class="nm">'+esc(p.name)+'</span>'
       + '<span class="st">'+(!p.connected ? "接続切れ" : done ? "入力完了 ✓" : "考え中…")+'</span></div>';
   });
   html += '</div>';

@@ -203,7 +203,7 @@
     width:min(100%,104px);margin:0 auto;padding:0;border:3px solid rgba(255,255,255,.35);border-radius:14px;overflow:hidden;
     background:#fff;display:block;min-height:0;line-height:0;
   }
-  .prev-thumb img{width:100%;aspect-ratio:1/1;object-fit:contain;display:block}
+  .prev-thumb>img{width:100%;aspect-ratio:1/1;object-fit:contain;display:block}
   .context-note{font-size:12px;color:#bcd0f5;font-weight:700;line-height:1.5;margin-top:4px}
   .tool-section-label{font-weight:800;font-size:13px;color:#bcd0f5;margin-bottom:4px}
   .tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -272,7 +272,7 @@
   .g-author{display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:3px;min-height:20px;min-width:0}
   .g-author .p-avatar{width:18px;height:18px;font-size:10px;border-width:1px}
   .g-author .g-num{margin:0;min-width:0}
-  .reveal-card img{
+  .reveal-card>img{
     width:min(560px,100%,max(150px,calc(100dvh - 335px)));aspect-ratio:1/1;object-fit:contain;background:#fff;border-radius:14px;
     border:3px solid rgba(255,255,255,.35);display:block;margin:0 auto;
   }
@@ -304,7 +304,7 @@
   .verdict-banner.fail{background:linear-gradient(180deg,rgba(229,72,77,.35),rgba(180,40,50,.35));border:2px solid #ff5d6c;color:#ffe1e4}
   .gallery{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:8px;height:max(140px,calc(100dvh - 285px))}
   .g-card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:6px;text-align:center;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-  .g-card img{width:100%;flex:1;min-height:0;object-fit:contain;background:#fff;border-radius:9px;display:block}
+  .g-card>img{width:100%;flex:1;min-height:0;object-fit:contain;background:#fff;border-radius:9px;display:block}
   .g-card .g-skip{width:100%;flex:1;min-height:0;border-radius:9px;border:2px dashed rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;color:#8fa3c8;font-weight:800}
   .g-card .g-num{font-weight:800;color:#bcd0f5;font-size:11.5px;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .g-card .g-word{font-size:15.5px;font-weight:800;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
@@ -426,7 +426,7 @@
     .room-code .code{font-size:26px}
   }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<link rel="stylesheet" href="../shared/deco.css?v=20261219l">
 <script src="../shared/deco.js?v=20261219f"></script>
 <script src="../shared/hub-avatar.js?v=20261219k"></script>
 <script src="../account.js?v=20261219f"></script>
@@ -437,7 +437,7 @@
   body.drawing-mode,body.waiting-mode,body.reveal-mode{padding-top:66px}
   #toast{top:calc(66px + env(safe-area-inset-top,0px))}
   #drawCanvas,#doodleCanvas{width:min(100%,calc(100dvh - 294px))}
-  .reveal-card img,.skipped-box{width:min(560px,100%,max(150px,calc(100dvh - 391px)))}
+  .reveal-card>img,.skipped-box{width:min(560px,100%,max(150px,calc(100dvh - 391px)))}
   .gallery{height:max(140px,calc(100dvh - 341px))}
   #finishedPanel:has(.coin-row) .gallery{height:max(120px,calc(100dvh - 405px))}
   .member .m-head{display:flex;align-items:center;gap:8px;min-width:0}
@@ -641,7 +641,7 @@ body{color:#43304d;
 .width-preview .wdot{background:#43304d}
 .p-avatar{border:2px solid #fff}
 .reveal-card .r-head{color:#43304d}
-.reveal-card img{border:3px solid #f0c9da;box-shadow:0 10px 24px rgba(214,120,160,.25)}
+.reveal-card>img{border:3px solid #f0c9da;box-shadow:0 10px 24px rgba(214,120,160,.25)}
 .reveal-prompt{background:#fff3c4;border:1px solid #ffd98a;color:#43304d}
 .reveal-prompt .word{color:#b77900}
 .skipped-box{border:3px dashed #f0d7e4;color:#b99bb0;background:#fff8fb}
@@ -767,7 +767,7 @@ section.rules h2,.rules h2{background:#ffd23f;color:#213f4a;box-shadow:0 4px 0 #
 .slider-row input[type=range]::-moz-range-thumb{border:3px solid #213f4a}
 .width-preview .wdot{background:#213f4a}
 .reveal-card .r-head{color:#213f4a}
-.reveal-card img{border:3px solid #9fd8ce;box-shadow:0 10px 24px rgba(20,110,120,.22)}
+.reveal-card>img{border:3px solid #9fd8ce;box-shadow:0 10px 24px rgba(20,110,120,.22)}
 .reveal-prompt{background:#fff3c4;border:1px solid #ffd98a;color:#213f4a}
 .reveal-prompt .word{color:#9a6500}
 .skipped-box{border:3px dashed #b9dcd6;color:#7d9aa3;background:#f4fcf8}
@@ -803,7 +803,7 @@ body.reveal-mode #gamePanel{flex:1 1 auto;min-height:0;display:flex;flex-directi
 body.reveal-mode .progress-row{flex:none}
 body.reveal-mode #revealPanel,body.reveal-mode #finishedPanel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 body.reveal-mode .reveal-card{flex:1 1 auto;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center}
-body.reveal-mode .reveal-card img,body.reveal-mode .skipped-box{flex:0 1 auto;min-height:0;width:auto;height:auto;max-width:min(560px,100%);max-height:100%}
+body.reveal-mode .reveal-card>img,body.reveal-mode .skipped-box{flex:0 1 auto;min-height:0;width:auto;height:auto;max-width:min(560px,100%);max-height:100%}
 body.reveal-mode .reveal-author,body.reveal-mode .reveal-word,body.reveal-mode .chain-note,body.reveal-mode .reveal-actions{flex:none}
 body.reveal-mode .reveal-actions{width:100%}
 body.reveal-mode .verdict-banner,body.reveal-mode .finished-prompt,body.reveal-mode .coin-row,body.reveal-mode #finishedPanel .reveal-actions{flex:none}

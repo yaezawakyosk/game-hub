@@ -516,7 +516,7 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<link rel="stylesheet" href="../shared/deco.css?v=20261219l">
 <script src="../shared/deco.js?v=20261219f"></script>
 <script src="../shared/hub-avatar.js?v=20261219k"></script>
 <script src="../account.js?v=20261219f"></script>
@@ -1161,9 +1161,9 @@ function playerColor(state, id){
   if (state) for (var i=0;i<state.players.length;i++) if (state.players[i].id === id) idx = i;
   return PLAYER_COLORS[idx % PLAYER_COLORS.length];
 }
-function avatarHtml(state, id){
+function avatarHtml(state, id, size){
   var p = playerById(state, id);
-  return HubAvatar.html(p, 56, playerColor(state, id));
+  return HubAvatar.html(p, size || 56, playerColor(state, id));
 }
 function chipHtml(key){
   var d = answerDef(key);
@@ -2340,7 +2340,7 @@ function memberStatusHtml(s, p){
 function renderMembers(s){
   $("members").hidden = s.phase === "lobby" || s.phase === "parentReveal" || s.phase === "finalResult";
   $("members").innerHTML = s.players.map(function(p){
-    return '<span class="member' + (p.connected ? "" : " off") + '">' + avatarHtml(s, p.id) +
+    return '<span class="member' + (p.connected ? "" : " off") + '">' + avatarHtml(s, p.id, 36) +
       esc(p.name) + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
       (s.parentId === p.id && s.phase !== "lobby" ? '<span class="tag-parent">親</span>' : '') +
       (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
@@ -2382,7 +2382,7 @@ function decidedLinesHtml(s){
   ids.forEach(function(id){
     var d = s.decided[id];
     if (d.prevGuess){
-      html += '<div class="decided-line">' + avatarHtml(s, id) + esc(playerName(s, id)) +
+      html += '<div class="decided-line">' + avatarHtml(s, id, 40) + esc(playerName(s, id)) +
         markHtml(false) + '<span>' + esc(d.prevGuess) + '</span>' +
         '<span class="small">折り返し</span>' +
         '<span class="pts-badge child">' + esc(playerName(s, id)) + ' +1pt</span></div>';
@@ -2392,7 +2392,7 @@ function decidedLinesHtml(s){
     else if (d.correct) extra = '<span class="pts-badge">親 +' + pointsForStage(d.stage, s) + 'pt</span>';
     else extra = '<span class="pts-badge child">' + esc(playerName(s, id)) + ' +1pt</span>' +
       (d.retry ? '<span class="pts-badge">最終で再挑戦可</span>' : '');
-    html += '<div class="decided-line">' + avatarHtml(s, id) + esc(playerName(s, id)) +
+    html += '<div class="decided-line">' + avatarHtml(s, id, 40) + esc(playerName(s, id)) +
       markHtml(d.correct) + '<span>' + esc(d.guess) + '</span>' + extra + '</div>';
   });
   return html + '</div>';
@@ -2451,7 +2451,7 @@ function rankingHtml(s, title){
     var score = s.scores[p.id] || 0;
     if (score !== prevScore){ rank = i + 1; prevScore = score; }
     return '<div class="rank-row"><span class="rank-badge' + (rank <= 3 ? " r" + rank : "") + '">' + rank + '</span>' +
-      avatarHtml(s, p.id) + '<span>' + esc(p.name) + '</span>' + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
+      avatarHtml(s, p.id, 40) + '<span>' + esc(p.name) + '</span>' + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
       
       (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
       '<span class="rscore">' + score + '点</span></div>';
@@ -2630,7 +2630,7 @@ function phaseHtml(s){
       htmlH += '<div class="stage-banner"><span class="star">★</span>' +
         '<span>今当てれば +' + setH.halfwayPoints + 'pt。' + riskText + '</span></div>' +
         '<div class="guess-rows">' + restH.map(function(cid){
-          return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid) +
+          return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid, 40) +
             '<span>' + esc(playerName(s, cid)) + '</span></div>' +
             '<div class="grow">' + pokemonInputHtml("guess-" + cid, "ポケモン名（空欄でもOK）") + '</div>' +
             '<button class="btn btn-yellow" data-action="guess" data-id="' + esc(cid) + '">回答</button></div>';
@@ -2658,7 +2658,7 @@ function phaseHtml(s){
         '<button class="btn btn-ghost" data-action="cancel-final">やめる</button></div></div>';
     } else if (iAmParent && rest.length){
       html4 += '<div class="guess-rows">' + rest.map(function(cid){
-        return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid) +
+        return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid, 40) +
           '<span>' + esc(playerName(s, cid)) + '</span></div>' +
           '<div class="grow">' + pokemonInputHtml("final-" + cid, "ポケモン名") + '</div></div>';
       }).join("") + '</div>' +
@@ -2673,7 +2673,7 @@ function phaseHtml(s){
           '<p class="small">待ってる間に予想してみよう。結果発表で公開されます（点は付きません）</p>' +
           otherRest.map(function(cid){
             var mine = ui.myChildGuesses[cid];
-            return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid) +
+            return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid, 40) +
               '<span>' + esc(playerName(s, cid)) + '</span></div>' +
               '<div class="grow">' + pokemonInputHtml("childguess-" + cid, "ポケモン名") + '</div>' +
               '<button class="btn btn-yellow" data-action="child-guess" data-id="' + esc(cid) + '">' +
@@ -2715,7 +2715,7 @@ function phaseHtml(s){
           (r.childPoints > 0
             ? '<span class="pts-badge child">' + esc(playerName(s, r.childId)) + ' +' + r.childPoints + 'pt</span>' : '');
         return '<div class="result-line">' + spriteImgHtml(spriteName, "sprite-thumb") +
-          avatarHtml(s, r.childId) +
+          avatarHtml(s, r.childId, 40) +
           '<span class="rname">' + esc(playerName(s, r.childId)) + '</span>' + markHtml(r.correct) +
           '<span class="answer-name">' + esc(r.answer || r.guess) + '</span>' +
           (r.correct ? '' : '<span class="guess-name">（親：' + esc(r.guess) + '）</span>') +

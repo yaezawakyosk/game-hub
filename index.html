@@ -214,7 +214,7 @@
   .loginbox .row button[data-busy="1"]:disabled{opacity:.6;filter:none;cursor:wait}
   .loginbox .close{margin-top:10px;width:100%;background:transparent;border:0;color:#c9d4f2;font-weight:800;cursor:pointer}
 </style>
-<link rel="stylesheet" href="shared/deco.css?v=20261219f">
+<link rel="stylesheet" href="shared/deco.css?v=20261219l">
 <script src="shared/deco.js?v=20261219f"></script>
 <script src="shared/hub-avatar.js?v=20261219k"></script>
 <script src="account.js?v=20261219f"></script>
@@ -241,7 +241,7 @@
   function esc(s){return String(s).replace(/[<>&"]/g,"");}
   function render(){
     var name=HubAvatar.accountName();
-    selfEl.innerHTML = HubAvatar.selfHTML(56) + "<span>" + esc(HubAvatar.myName()) + "</span>";
+    selfEl.innerHTML = HubAvatar.selfHTML(40) + "<span>" + esc(HubAvatar.myName()) + "</span>";
     var gbtn=document.querySelector(".gachabtn");
     if(gbtn && HubAvatar.isDemoLogin && HubAvatar.isDemoLogin()) gbtn.href="gacha/?demo=1";
     if(gbtn){ if(name){ gbtn.style.opacity=""; gbtn.style.pointerEvents=""; gbtn.removeAttribute("title"); } else { gbtn.style.opacity=".4"; gbtn.style.pointerEvents=""; gbtn.title="ログインすると使えます"; } }

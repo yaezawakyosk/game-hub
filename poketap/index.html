@@ -345,7 +345,7 @@
 </style>
 <script src="../shared/peerjs.min.js?v=20261219f"></script>
 <script src="../shared/room-peer.js?v=20261219j"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261219f">
+<link rel="stylesheet" href="../shared/deco.css?v=20261219l">
 <script src="../shared/deco.js?v=20261219f"></script>
 <script src="../shared/hub-avatar.js?v=20261219k"></script>
 <script src="../account.js?v=20261219f"></script>
@@ -1165,7 +1165,7 @@ function renderRanking(deltas){
   box.innerHTML = sorted.map((p,i)=>{
     const d = deltas[p.id];
     const dHtml = d ? '<span class="delta '+(d>0?"plus":"minus")+'">'+(d>0?"+":"")+d+'</span>' : '<span class="delta"></span>';
-    return '<div class="rankRow'+(p.me?" me":"")+(p.connected===false?" disconnected":"")+'" data-id="'+p.id+'"><span class="pos">'+(i+1)+'</span>' + HubAvatar.html(p, 56, "#4361ee") + '<span class="name" title="'+esc(p.name)+'">'+esc(p.name)+(p.connected===false?'（接続切れ）':'')+'</span>'+(online.role==="host"&&p.connected===false&&p.id!==online.myId?'<button class="kickBtn" data-kick="'+p.id+'">キック</button>':'')+dHtml+'<span class="pts">'+p.score+'点</span></div>';
+    return '<div class="rankRow'+(p.me?" me":"")+(p.connected===false?" disconnected":"")+'" data-id="'+p.id+'"><span class="pos">'+(i+1)+'</span>' + HubAvatar.html(p, 44, "#4361ee") + '<span class="name" title="'+esc(p.name)+'">'+esc(p.name)+(p.connected===false?'（接続切れ）':'')+'</span>'+(online.role==="host"&&p.connected===false&&p.id!==online.myId?'<button class="kickBtn" data-kick="'+p.id+'">キック</button>':'')+dHtml+'<span class="pts">'+p.score+'点</span></div>';
   }).join("");
   box.querySelectorAll(".rankRow").forEach(el=>{
     el.classList.toggle("answering", el.dataset.id === answeringId);
