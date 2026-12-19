@@ -8,7 +8,7 @@
 <title>POKETEN | そのポケモン、10個の質問で当てられる？</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <script src="../shared/peerjs.min.js?v=20261219f"></script>
 <script src="../shared/room-peer.js?v=20261219j"></script>
 <style>
@@ -528,16 +528,129 @@
 .member-row .deco-av,.player-row .deco-av,#lobbyPlayers .deco-av{width:56px!important;height:56px!important;margin:0!important;flex:0 0 56px!important}
 .host-tag{background:#ffc928;color:#16213c;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto;white-space:nowrap}
 </style>
+
+<style>
+/* ===== POKETENタイトル（見本反映） =====
+   推理風の深い紺×水色×黄色。最初は全文字が小さく、虫眼鏡が左から右へ
+   1ターンなぞるたびに通った文字が本来の大きさへズームする。
+   虫眼鏡が定位置に収まってから「10」が出る。薄い「？」はロゴの後ろの飾り */
+body{background:
+  radial-gradient(900px 520px at 50% -120px, rgba(56,182,227,.28), transparent 62%),
+  radial-gradient(700px 500px at 92% 108%, rgba(255,210,63,.10), transparent 60%),
+  linear-gradient(165deg,#0a1e38 0%,#071426 52%,#050f1f 100%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(rgba(111,211,242,.13) 1.2px,transparent 1.3px);
+  background-size:34px 34px;
+  mask-image:radial-gradient(ellipse 90% 70% at 50% 32%,#000 30%,transparent 78%);
+  -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 32%,#000 30%,transparent 78%)}
+.wrap{position:relative;z-index:1}
+.hero.pten-hero{display:block;text-align:center;padding:6px 4px 24px}
+.pten-logo{--pten-size:clamp(44px,11.5vw,96px);--pten-mag:clamp(72px,17vw,136px);
+  position:relative;width:fit-content;max-width:100%;margin:0 auto;
+  padding-right:calc(var(--pten-mag) + 14px);min-height:var(--pten-mag);
+  display:flex;align-items:center;line-height:1}
+.pten-logo .pten-ghost{position:absolute;z-index:0;pointer-events:none;user-select:none;
+  font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1;color:rgba(111,211,242,.15)}
+.pten-logo .pten-ghost.q1{left:-2%;top:-34%;font-size:calc(var(--pten-size)*.52);transform:rotate(-12deg)}
+.pten-logo .pten-ghost.q2{left:39%;top:58%;font-size:calc(var(--pten-size)*.40);color:rgba(255,210,63,.11);transform:rotate(10deg)}
+.pten-logo .pten-ghost.q3{right:calc(var(--pten-mag)*.72);top:-30%;font-size:calc(var(--pten-size)*.46);color:rgba(111,211,242,.12);transform:rotate(14deg)}
+.pten-logo.play .pten-ghost{animation:ptenGhostFloat 3.4s ease-in-out infinite alternate}
+.pten-logo.play .pten-ghost.q2{animation-delay:-.9s}
+.pten-logo.play .pten-ghost.q3{animation-delay:-1.8s}
+@keyframes ptenGhostFloat{from{opacity:.55;translate:0 2px}to{opacity:1;translate:0 -4px}}
+.pten-word{position:relative;z-index:1;display:flex;align-items:baseline;margin:0;
+  font-family:"Baloo 2","M PLUS Rounded 1c",sans-serif;font-weight:800;
+  font-size:var(--pten-size);letter-spacing:.01em;line-height:1}
+.pten-word .pten-l{display:inline-block;transform:scale(.34);transform-origin:center 72%;opacity:.5}
+.pten-word .poke{color:#fff;text-shadow:0 4px 0 rgba(5,15,31,.55),0 10px 26px rgba(0,0,0,.45)}
+.pten-word .ten{color:#ffd23f;text-shadow:0 4px 0 rgba(122,84,0,.55),0 10px 26px rgba(0,0,0,.45)}
+.pten-logo.play .pten-l{animation-duration:2.17s;animation-timing-function:cubic-bezier(.2,.9,.3,1.25);animation-fill-mode:forwards}
+.pten-logo.play .l0{animation-name:ptenZoomL0}
+.pten-logo.play .l1{animation-name:ptenZoomL1}
+.pten-logo.play .l2{animation-name:ptenZoomL2}
+.pten-logo.play .l3{animation-name:ptenZoomL3}
+.pten-logo.play .l4{animation-name:ptenZoomL4}
+.pten-logo.play .l5{animation-name:ptenZoomL5}
+.pten-logo.play .l6{animation-name:ptenZoomL6}
+@keyframes ptenZoomL0{0%,5%{transform:scale(.34);opacity:.5}11%{transform:scale(1.16);opacity:1}17%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL1{0%,16%{transform:scale(.34);opacity:.5}22%{transform:scale(1.16);opacity:1}28%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL2{0%,27%{transform:scale(.34);opacity:.5}33%{transform:scale(1.16);opacity:1}39%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL3{0%,38%{transform:scale(.34);opacity:.5}44%{transform:scale(1.16);opacity:1}50%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL4{0%,49%{transform:scale(.34);opacity:.5}55%{transform:scale(1.16);opacity:1}61%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL5{0%,60%{transform:scale(.34);opacity:.5}66%{transform:scale(1.16);opacity:1}72%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL6{0%,71%{transform:scale(.34);opacity:.5}77%{transform:scale(1.16);opacity:1}83%,100%{transform:scale(1);opacity:1}}
+.pten-mag-svg{position:absolute;right:0;top:50%;margin-top:calc(var(--pten-mag)/-2);z-index:2;
+  width:var(--pten-mag);height:auto;overflow:visible;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
+.pten-logo.play .pten-mag-svg{animation:ptenSearchSweep 2.17s ease-in-out forwards}
+@keyframes ptenSearchSweep{
+  0%{transform:translate(calc(var(--pten-size)*-5.45),-10px) rotate(-10deg);opacity:0}
+  5%{opacity:1}
+  8%{transform:translate(calc(var(--pten-size)*-4.85),0) rotate(-5deg);opacity:1}
+  19%{transform:translate(calc(var(--pten-size)*-4.22),-3px) rotate(-3deg);opacity:1}
+  30%{transform:translate(calc(var(--pten-size)*-3.58),0) rotate(-5deg);opacity:1}
+  41%{transform:translate(calc(var(--pten-size)*-2.95),-3px) rotate(-3deg);opacity:1}
+  52%{transform:translate(calc(var(--pten-size)*-2.32),0) rotate(-5deg);opacity:1}
+  63%{transform:translate(calc(var(--pten-size)*-1.68),-3px) rotate(-3deg);opacity:1}
+  74%{transform:translate(calc(var(--pten-size)*-1.05),0) rotate(-5deg);opacity:1}
+  86%{transform:translate(calc(var(--pten-size)*-.28),-5px) rotate(-2deg);opacity:1}
+  93%{transform:translate(0,-3px) rotate(1deg);opacity:1}
+  100%{transform:translate(0,0) rotate(0deg);opacity:1}}
+.pten-zoom-num{transform-box:fill-box;transform-origin:center;transform:scale(.3);opacity:0}
+.pten-logo.play .pten-zoom-num{animation:ptenZoomNum .42s ease-out 2.27s forwards}
+@keyframes ptenZoomNum{0%{transform:scale(.3);opacity:0}35%{opacity:1}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
+.pten-catch{margin:14px auto 0;font-size:clamp(16px,4.3vw,28px);font-weight:800;
+  letter-spacing:.04em;text-indent:.04em;color:#eaf5ff;
+  text-shadow:0 2px 14px rgba(0,0,0,.5);white-space:nowrap}
+.pten-catch .ch{display:inline-block;opacity:0;transform:translateY(10px)}
+.pten-catch.play .ch{animation:ptenChIn .38s cubic-bezier(.2,.9,.3,1.2) forwards}
+.pten-catch .num{color:#ffd23f}
+@keyframes ptenChIn{to{opacity:1;transform:translateY(0)}}
+.pten-catch-underline{width:210px;max-width:60%;height:3px;margin:14px auto 0;border-radius:99px;
+  background:repeating-linear-gradient(90deg,#6fd3f2 0 10px,transparent 10px 18px);
+  opacity:0;transform:scaleX(0);transform-origin:center}
+.pten-catch.play + .pten-catch-underline{animation:ptenUnderlineIn .54s cubic-bezier(.2,.9,.3,1) 2.71s forwards}
+@keyframes ptenUnderlineIn{from{opacity:0;transform:scaleX(0)}to{opacity:.75;transform:scaleX(1)}}
+/* 遊び方は番号の丸バッジ付き（見本） */
+.rules ol{list-style:none;padding-left:0;display:flex;flex-direction:column;gap:11px;line-height:1.5}
+.rules li{display:flex;align-items:center;gap:12px;counter-increment:pten-rule}
+.rules{counter-reset:pten-rule}
+.rules li::before{content:counter(pten-rule);flex:none;width:28px;height:28px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(56,182,227,.18);border:1.5px solid #38b6e3;color:#8fe0fb;
+  font-family:"Baloo 2",sans-serif;font-weight:800;font-size:15px;line-height:1;padding-bottom:1px}
+@media (max-width:640px){
+  .hero.pten-hero{padding-bottom:20px}
+  .pten-logo{padding-right:calc(var(--pten-mag) + 8px)}
+  .pten-catch{letter-spacing:.02em;text-indent:.02em}
+}
+@media (prefers-reduced-motion:reduce){
+  .pten-logo.play .pten-l,.pten-logo.play .pten-mag-svg,.pten-logo.play .pten-zoom-num,
+  .pten-logo.play .pten-ghost{animation:none}
+  .pten-word .pten-l{transform:none;opacity:1}
+  .pten-zoom-num{transform:scale(1);opacity:1}
+  .pten-catch .ch{opacity:1;transform:none;animation:none}
+  .pten-catch.play + .pten-catch-underline{animation:none;opacity:.75;transform:none}
+}
+</style>
 </head>
 <body>
 <div class="wrap">
 
-  <header class="hero" id="hero">
-    <div class="q-badge" aria-hidden="true"><svg viewBox="0 0 96 96" focusable="false"><line x1="60" y1="60" x2="83" y2="83" stroke="#7dd3fc" stroke-width="14" stroke-linecap="round"/><circle cx="38" cy="38" r="29" fill="#14204a" stroke="#7dd3fc" stroke-width="8"/><text x="38" y="49" text-anchor="middle" font-family="'M PLUS Rounded 1c',sans-serif" font-size="30" font-weight="800" fill="#fff">10</text></svg></div>
-    <div>
-      <h1>POKE<span class="hl">TEN</span></h1>
-      <p class="logo-sub">そのポケモン、10個の質問で当てられる？</p>
+  <header class="hero pten-hero" id="hero">
+    <div class="pten-logo play" id="ptenLogo" aria-label="POKETEN">
+      <span class="pten-ghost q1" aria-hidden="true">?</span><span class="pten-ghost q2" aria-hidden="true">?</span><span class="pten-ghost q3" aria-hidden="true">?</span>
+      <h1 class="pten-word" aria-hidden="true"><span class="pten-l l0 poke">P</span><span class="pten-l l1 poke">O</span><span class="pten-l l2 poke">K</span><span class="pten-l l3 poke">E</span><span class="pten-l l4 ten">T</span><span class="pten-l l5 ten">E</span><span class="pten-l l6 ten">N</span></h1>
+      <svg class="pten-mag-svg" viewBox="0 0 150 150" role="img" aria-label="虫眼鏡で拡大される10">
+        <defs><clipPath id="ptenLensClip"><circle cx="62" cy="62" r="43"/></clipPath></defs>
+        <line x1="102" y1="102" x2="132" y2="132" stroke="#2f7de1" stroke-width="18" stroke-linecap="round"/>
+        <line x1="114" y1="114" x2="132" y2="132" stroke="#174a86" stroke-width="18" stroke-linecap="round"/>
+        <circle cx="62" cy="62" r="48" fill="rgba(111,211,242,.08)"/>
+        <g clip-path="url(#ptenLensClip)"><g class="pten-zoom-num"><text x="62" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="54" fill="#ffd23f">10</text></g></g>
+        <circle cx="62" cy="62" r="48" fill="none" stroke="#6fd3f2" stroke-width="10"/>
+      </svg>
     </div>
+    <p class="logo-sub pten-catch play" id="ptenCatch" aria-label="そのポケモン、10個の質問で当てられる？"><span aria-hidden="true"><span class="ch" style="animation-delay:1.710s">そ</span><span class="ch" style="animation-delay:1.752s">の</span><span class="ch" style="animation-delay:1.794s">ポ</span><span class="ch" style="animation-delay:1.836s">ケ</span><span class="ch" style="animation-delay:1.878s">モ</span><span class="ch" style="animation-delay:1.920s">ン</span><span class="ch" style="animation-delay:1.962s">、</span><span class="ch num" style="animation-delay:2.004s">1</span><span class="ch num" style="animation-delay:2.046s">0</span><span class="ch" style="animation-delay:2.088s">個</span><span class="ch" style="animation-delay:2.130s">の</span><span class="ch" style="animation-delay:2.172s">質</span><span class="ch" style="animation-delay:2.214s">問</span><span class="ch" style="animation-delay:2.256s">で</span><span class="ch" style="animation-delay:2.298s">当</span><span class="ch" style="animation-delay:2.340s">て</span><span class="ch" style="animation-delay:2.382s">ら</span><span class="ch" style="animation-delay:2.424s">れ</span><span class="ch" style="animation-delay:2.466s">る</span><span class="ch" style="animation-delay:2.508s">？</span></span></p>
+    <div class="pten-catch-underline" aria-hidden="true"></div>
   </header>
 
   <section id="screen-home" class="card">
@@ -3137,6 +3250,23 @@ HubAvatar.mountBar({
   },
   onLeave: function(){ try{ if(me.peer) me.peer.destroy(); }catch(e){} }
 });
+</script>
+
+<script>
+(function(){
+  var hero=document.getElementById("hero"),logo=document.getElementById("ptenLogo"),catchEl=document.getElementById("ptenCatch");
+  if(!hero||!logo||!catchEl) return;
+  var ready=false;
+  setTimeout(function(){ready=true;},3300);
+  hero.addEventListener("pointerenter",function(){
+    if(!ready||hero.hidden) return;
+    ready=false;
+    logo.classList.remove("play");catchEl.classList.remove("play");
+    void hero.offsetWidth;
+    logo.classList.add("play");catchEl.classList.add("play");
+    setTimeout(function(){ready=true;},3300);
+  });
+})();
 </script>
 </body>
 </html>

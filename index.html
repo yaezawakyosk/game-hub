@@ -233,18 +233,61 @@
 /* PokeTap: ゲームページと同じモンスターボールの揺れ（タイルはホバー／フォーカス時だけ） */
 :is(.card:hover,.card:focus-visible) .pt-card-ball svg{animation:ptBallWiggle 1.7s ease-in-out infinite}
 @keyframes ptBallWiggle{0%,100%{transform:rotate(-15deg) translateY(1.5%) scale(1,1)}20%{transform:rotate(12deg) translateY(-3.5%) scale(1.02,.98)}40%{transform:rotate(-10deg) translateY(1%) scale(.99,1.01)}60%{transform:rotate(15deg) translateY(-3%) scale(1.02,.98)}80%{transform:rotate(-6deg) translateY(.5%) scale(1,1)}}
-/* POKETEN: 文字が左から順に跳ねる（モンスターボールはPokeTap側） */
-.logo.poketen{display:flex;align-items:center}
-.pten-ch{display:inline-block}
-:is(.card:hover,.card:focus-visible) .pten-ch{animation:ptenLetterPop .7s cubic-bezier(.34,1.6,.64,1) both}
-:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(1){animation-delay:0s}
-:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(2){animation-delay:.08s}
-:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(3){animation-delay:.16s}
-:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(4){animation-delay:.24s}
-:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(5){animation-delay:.32s}
-:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(6){animation-delay:.4s}
-:is(.card:hover,.card:focus-visible) .logo.poketen>:nth-child(7){animation-delay:.48s}
-@keyframes ptenLetterPop{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-8px) scale(1.07)}}
+/* POKETEN: 触れるまでは完成形（本来の文字サイズ＋定位置の虫眼鏡と「10」）。
+   ホバー／フォーカスで、虫眼鏡が左から右へ1ターンなぞり、
+   通った文字から順に小さい状態から本来の大きさへズームする。
+   虫眼鏡が定位置に収まってから「10」が出る（ゲームページと同じ動き） */
+.logo.poketen{--pten-size:34px;--pten-mag:58px;position:relative;display:flex;align-items:center;
+  width:fit-content;max-width:100%;padding-right:calc(var(--pten-mag) + 8px);line-height:1}
+.logo.poketen .pten-ghost{position:absolute;z-index:0;pointer-events:none;user-select:none;
+  font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1;color:rgba(111,211,242,.15)}
+.logo.poketen .pten-ghost.q1{left:-2%;top:-30%;font-size:calc(var(--pten-size)*.52);transform:rotate(-12deg)}
+.logo.poketen .pten-ghost.q2{left:39%;top:58%;font-size:calc(var(--pten-size)*.40);color:rgba(255,210,63,.11);transform:rotate(10deg)}
+.logo.poketen .pten-ghost.q3{right:calc(var(--pten-mag)*.72);top:-26%;font-size:calc(var(--pten-size)*.46);color:rgba(111,211,242,.12);transform:rotate(14deg)}
+:is(.card:hover,.card:focus-visible) .logo.poketen .pten-ghost{animation:ptenGhostFloat 3.4s ease-in-out infinite alternate}
+:is(.card:hover,.card:focus-visible) .logo.poketen .pten-ghost.q2{animation-delay:-.9s}
+:is(.card:hover,.card:focus-visible) .logo.poketen .pten-ghost.q3{animation-delay:-1.8s}
+@keyframes ptenGhostFloat{from{opacity:.55;translate:0 2px}to{opacity:1;translate:0 -4px}}
+.pten-word{position:relative;z-index:1;display:flex;align-items:baseline;
+  font-family:"Baloo 2","M PLUS Rounded 1c",sans-serif;font-weight:800;
+  font-size:var(--pten-size);letter-spacing:.01em;line-height:1}
+.pten-ch{display:inline-block;transform-origin:center 72%}
+.pten-ch.poke{color:#fff;text-shadow:0 3px 0 rgba(5,15,31,.55),0 8px 20px rgba(0,0,0,.45)}
+.pten-ch.ten{color:#ffd23f;text-shadow:0 3px 0 rgba(122,84,0,.55),0 8px 20px rgba(0,0,0,.45)}
+:is(.card:hover,.card:focus-visible) .pten-ch{animation-duration:2.17s;animation-timing-function:cubic-bezier(.2,.9,.3,1.25);animation-fill-mode:forwards}
+:is(.card:hover,.card:focus-visible) .pten-ch.l0{animation-name:ptenZoomL0}
+:is(.card:hover,.card:focus-visible) .pten-ch.l1{animation-name:ptenZoomL1}
+:is(.card:hover,.card:focus-visible) .pten-ch.l2{animation-name:ptenZoomL2}
+:is(.card:hover,.card:focus-visible) .pten-ch.l3{animation-name:ptenZoomL3}
+:is(.card:hover,.card:focus-visible) .pten-ch.l4{animation-name:ptenZoomL4}
+:is(.card:hover,.card:focus-visible) .pten-ch.l5{animation-name:ptenZoomL5}
+:is(.card:hover,.card:focus-visible) .pten-ch.l6{animation-name:ptenZoomL6}
+@keyframes ptenZoomL0{0%,5%{transform:scale(.34);opacity:.5}11%{transform:scale(1.16);opacity:1}17%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL1{0%,16%{transform:scale(.34);opacity:.5}22%{transform:scale(1.16);opacity:1}28%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL2{0%,27%{transform:scale(.34);opacity:.5}33%{transform:scale(1.16);opacity:1}39%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL3{0%,38%{transform:scale(.34);opacity:.5}44%{transform:scale(1.16);opacity:1}50%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL4{0%,49%{transform:scale(.34);opacity:.5}55%{transform:scale(1.16);opacity:1}61%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL5{0%,60%{transform:scale(.34);opacity:.5}66%{transform:scale(1.16);opacity:1}72%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL6{0%,71%{transform:scale(.34);opacity:.5}77%{transform:scale(1.16);opacity:1}83%,100%{transform:scale(1);opacity:1}}
+.pten-mag-svg{position:absolute;right:0;top:50%;margin-top:calc(var(--pten-mag)/-2);z-index:2;
+  width:var(--pten-mag);height:auto;overflow:visible;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+:is(.card:hover,.card:focus-visible) .pten-mag-svg{animation:ptenSearchSweep 2.17s ease-in-out forwards}
+@keyframes ptenSearchSweep{
+  0%{transform:translate(calc(var(--pten-size)*-5.45),-6px) rotate(-10deg);opacity:0}
+  5%{opacity:1}
+  8%{transform:translate(calc(var(--pten-size)*-4.85),0) rotate(-5deg);opacity:1}
+  19%{transform:translate(calc(var(--pten-size)*-4.22),-2px) rotate(-3deg);opacity:1}
+  30%{transform:translate(calc(var(--pten-size)*-3.58),0) rotate(-5deg);opacity:1}
+  41%{transform:translate(calc(var(--pten-size)*-2.95),-2px) rotate(-3deg);opacity:1}
+  52%{transform:translate(calc(var(--pten-size)*-2.32),0) rotate(-5deg);opacity:1}
+  63%{transform:translate(calc(var(--pten-size)*-1.68),-2px) rotate(-3deg);opacity:1}
+  74%{transform:translate(calc(var(--pten-size)*-1.05),0) rotate(-5deg);opacity:1}
+  86%{transform:translate(calc(var(--pten-size)*-.28),-3px) rotate(-2deg);opacity:1}
+  93%{transform:translate(0,-2px) rotate(1deg);opacity:1}
+  100%{transform:translate(0,0) rotate(0deg);opacity:1}}
+.pten-zoom-num{transform-box:fill-box;transform-origin:center;transform:scale(1);opacity:1}
+:is(.card:hover,.card:focus-visible) .pten-zoom-num{animation:ptenZoomNum .42s ease-out 2.27s both}
+@keyframes ptenZoomNum{0%{transform:scale(.3);opacity:0}35%{opacity:1}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
 /* 打線組んだ: 文字が左から順に跳ねる */
 .logo.dasen{display:flex;align-items:center}
 .dasen-ch{display:inline-block}
@@ -289,6 +332,9 @@
   .logo.hilo>span{transition:none}
   :is(.card:hover,.card:focus-visible) .pt-card-ball svg,
   :is(.card:hover,.card:focus-visible) .pten-ch,
+  :is(.card:hover,.card:focus-visible) .logo.poketen .pten-ghost,
+  :is(.card:hover,.card:focus-visible) .pten-mag-svg,
+  :is(.card:hover,.card:focus-visible) .pten-zoom-num,
   :is(.card:hover,.card:focus-visible) .dasen-ch,
   :is(.card:hover,.card:focus-visible) .logo.kotoba .kch,
   :is(.card:hover,.card:focus-visible) .logo.esiritori .esi-chain,
@@ -412,7 +458,7 @@
     </a>
     <a class="card" href="poketen/">
       <div class="chips"><span class="chip main">クイズ</span><span class="chip">オンライン対戦</span><span class="chip">2〜6人</span></div>
-      <div class="logo poketen" aria-label="POKETEN"><span class="pten-ch">P</span><span class="pten-ch">O</span><span class="pten-ch">K</span><span class="pten-ch">E</span><span class="hl pten-ch">T</span><span class="hl pten-ch">E</span><span class="hl pten-ch">N</span></div>
+      <div class="logo poketen" aria-label="POKETEN"><span class="pten-ghost q1" aria-hidden="true">?</span><span class="pten-ghost q2" aria-hidden="true">?</span><span class="pten-ghost q3" aria-hidden="true">?</span><span class="pten-word" aria-hidden="true"><span class="pten-ch l0 poke">P</span><span class="pten-ch l1 poke">O</span><span class="pten-ch l2 poke">K</span><span class="pten-ch l3 poke">E</span><span class="pten-ch l4 ten">T</span><span class="pten-ch l5 ten">E</span><span class="pten-ch l6 ten">N</span></span><svg class="pten-mag-svg" viewBox="0 0 150 150" aria-hidden="true" focusable="false"><defs><clipPath id="ptenTileLensClip"><circle cx="62" cy="62" r="43"/></clipPath></defs><line x1="102" y1="102" x2="132" y2="132" stroke="#2f7de1" stroke-width="18" stroke-linecap="round"/><line x1="114" y1="114" x2="132" y2="132" stroke="#174a86" stroke-width="18" stroke-linecap="round"/><circle cx="62" cy="62" r="48" fill="rgba(111,211,242,.08)"/><g clip-path="url(#ptenTileLensClip)"><g class="pten-zoom-num"><text x="62" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="54" fill="#ffd23f">10</text></g></g><circle cx="62" cy="62" r="48" fill="none" stroke="#6fd3f2" stroke-width="10"/></svg></div>
       
       <p class="desc">そのポケモン、誰？<br>10個の質問でポケモン推理！</p>
       <span class="play">Play</span>
