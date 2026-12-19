@@ -266,6 +266,66 @@
 <script src="../shared/deco.js?v=20261219f"></script>
 <script src="../shared/hub-avatar.js?v=20261219i"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
+<style>
+/* ===== 入室・ロビーをPOKETENと同一レイアウトに統一（数値はPOKETEN実測） ===== */
+
+.wrap{max-width:860px;margin:0 auto;padding:78px 16px 56px}
+.hero{padding:8px 4px 24px}
+.logo-sub{margin-top:18px}
+.entry-card,#phase-card{background:#fffdf8;border:1px solid var(--line);border-radius:22px;box-shadow:0 14px 34px rgba(214,120,160,.28);padding:28px;color:var(--ink)}
+.entry-card::before{display:none}
+label.field-label{display:block;font-weight:900;font-size:14px;margin:0 0 8px}
+input[type="text"]{width:100%;min-height:56px;border:2px solid var(--line);border-radius:14px;padding:12px 16px;font-size:18px;font-weight:700;color:var(--ink);background:#fff;outline:none;margin:0}
+.code-input{text-transform:uppercase;letter-spacing:.35em;text-align:center;font-size:22px}
+.entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.entry-panel{border:2px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;transition:none}
+.entry-panel.create{background:#e4f9ec;border-color:#8fe0b3}
+.entry-panel.join{background:#e3f3ff;border-color:#8ecdf7}
+.entry-title{margin:0;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:21px;line-height:1.3}
+.entry-desc{margin:6px 0 18px;font-size:14px;font-weight:700;line-height:1.6}
+.entry-panel .btn-create{margin-top:auto;min-height:56px}
+.entry-panel .form-row{margin-top:auto;display:flex;gap:10px;align-items:flex-start}
+.entry-panel .form-row .grow{flex:1;min-width:0}
+.entry-panel .form-row .btn{flex:0 0 auto;min-height:56px}
+.btn{border:none;border-radius:14px;padding:14px 24px;font-weight:900;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:none}
+.btn:hover{transform:none;filter:none}
+.btn-green{background:#22a06b;color:#fff;box-shadow:0 5px 0 #11663e}
+.btn-blue{background:#3a86ff;color:#fff;box-shadow:0 5px 0 #1c56a3}
+.btn-yellow{background:#ffc928;color:#43304d;box-shadow:0 5px 0 #c79500}
+.btn-sm{padding:9px 16px;font-size:14px;border-radius:11px;min-height:40px}
+.error-text{margin-top:18px;border-radius:14px;padding:14px 18px;background:#ffe3e8;color:#b02a4a;font-weight:700;font-size:15px;line-height:1.6}
+.rules{margin-top:26px;border-top:2px dashed var(--line);padding-top:18px}
+.rules h2{margin:0;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:19px;background:none;box-shadow:none;padding:0;transform:none;display:block;color:var(--ink)}
+.rules ol{margin:10px 0 0;padding-left:24px;line-height:1.85;font-size:15px;font-weight:700}
+.topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:2px 4px 16px;color:var(--ink)}
+.room-code{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.room-code .label{font-size:12px;font-weight:900;letter-spacing:.12em;color:var(--muted)}
+.room-code .code{font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:32px;letter-spacing:.22em;color:var(--pink);line-height:1}
+.topbar .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{background:#fff;color:var(--ink);box-shadow:0 3px 10px rgba(214,120,160,.25);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:900;white-space:nowrap}
+.phase-title{margin:0 0 18px;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:clamp(24px,4.6vw,32px);line-height:1.3}
+.member-list{display:flex;flex-direction:column;gap:10px;margin:0}
+.member-row{display:flex;align-items:center;gap:11px;background:#fff8fb;border:1px solid var(--line);border-radius:14px;padding:10px 14px;min-height:56px;min-width:0;font-weight:900;font-size:17px}
+.member-row b{font-weight:900;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.member-row .small{color:var(--muted);font-size:13px;font-weight:700;flex:0 0 auto}
+.tag-off{background:#f0e2ec;color:#8a6d84;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto}
+.kick-btn{margin-left:auto;padding:2px 10px;border-radius:999px;border:2px solid #e5484d;background:#fff;color:#d6336c;font-weight:900;cursor:pointer;font-size:12px;min-height:28px;flex:0 0 auto}
+.lobby-settings{margin-top:18px;border-top:2px dashed var(--line);padding-top:8px}
+.lobby-settings h3{margin:10px 0 4px;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:14px;letter-spacing:.04em}
+.setting-row{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 0;margin:0;border-bottom:1px solid var(--line)}
+.setting-row:last-child{border-bottom:none}
+.setting-row .setting-label{font-weight:900;font-size:15px;margin:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;margin:0}
+.seg button{border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:10px 22px;font-weight:900;font-size:14px;min-height:44px}
+.seg button.selected{background:#ffc928;color:#43304d;border-color:#ffc928}
+.seg button:disabled{opacity:1;cursor:default}
+.waiting{text-align:center;padding:22px 10px}
+.waiting .big{font-family:"M PLUS Rounded 1c",sans-serif;font-size:24px;font-weight:800;margin:0 0 10px}
+@media(max-width:960px){.hero,.topbar{padding-right:68px}}
+@media(max-width:720px){.entry-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.wrap{padding:78px 12px 48px}.entry-card,#phase-card{padding:20px 16px;border-radius:18px}.hero{padding-bottom:18px}.room-code .code{font-size:26px}}
+
+</style>
 </head>
 <body>
 <button class="sound-toggle" id="sound-toggle" type="button" aria-label="効果音のオン・オフ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -278,7 +338,7 @@
     </div>
     <div class="card entry-card">
       <label class="field-label" for="name-input">名前</label>
-      <input type="text" id="name-input" maxlength="12" autocomplete="off">
+      <input type="text" id="name-input" maxlength="12" placeholder="例：はなこ" autocomplete="off">
       <div class="entry-grid">
         <div class="entry-panel create">
           <h2 class="entry-title">部屋を作る</h2>
@@ -1517,12 +1577,13 @@ function scheduleUnlock(state){
   ui.unlockTimer = setTimeout(function(){ render(); }, remain + 30);
 }
 function renderMembers(state){
+  $("members").hidden = state.phase === "lobby";
   $("members").innerHTML = state.players.map(function(p){
     var tag = "";
     if (p.id === state.hostId) tag += '<span class="tag">ホスト</span>';
     if (state.phase !== "lobby" && p.id === state.guesserId) tag += '<span class="tag green">回答者</span>';
     if (!p.connected) tag += '<span class="tag gray">接続切れ</span>';
-        if (p.gachaOpen) tag += '<span class="tag gray">ガチャ中</span>';
+        if (p.gachaOpen) tag += '<span class="tag-off">ガチャ中</span>';
     var done = state.phase === "hint" && p.id !== state.guesserId
       && state.hintDoneIds.indexOf(p.id) >= 0;
     var kick = (me.isHost && !p.connected && p.id !== me.id)
@@ -1536,41 +1597,38 @@ function renderMembers(state){
   });
 }
 function lobbyHtml(state){
-  var html = '<h2 class="phase-title">メンバー（'+state.players.length+'人）</h2>'
+  var html = '<h2 class="phase-title">メンバー（'+state.players.filter(function(p){return p.connected;}).length+'人）</h2>'
     + '<div class="member-list">'
     + state.players.map(function(p){
         var tag = "";
-        if (p.id === state.hostId) tag += '<span class="tag">ホスト</span>';
-        if (!p.connected) tag += '<span class="tag gray">接続切れ</span>';
+        if (!p.connected) tag += '<span class="tag-off">接続切れ</span>';
         var kick = (me.isHost && !p.connected && p.id !== me.id)
           ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
         return '<div class="member-row'+(p.connected?"":" off")+'">'
           + avatarHtml(state,p.id) + '<b>'+esc(p.name)+'</b>'
-          + (p.id===me.id ? '<span class="you">あなた</span>' : '') + tag + kick + '</div>';
+          + (p.id===me.id ? '<span class="small">あなた</span>' : '') + tag + kick + '</div>';
       }).join("")
     + '</div>';
-  html += '<div class="lobby-settings"><h3>設定</h3><label class="field-label">ジャンル</label><div class="seg genre-seg">';
+  html += '<div class="lobby-settings"><h3>設定</h3><div class="setting-row"><span class="setting-label">ジャンル</span><div class="seg genre-seg">';
   GENRES.forEach(function(g){
     html += '<button data-genre-setting="'+g.id+'" class="'+(normalizeGenreId(state.genreId)===g.id?"selected":"")+'"'
       + (me.isHost?"":" disabled") + '>'+esc(g.name)+'</button>';
   });
-  html += '</div>';
-  html += '<div class="seg-omakase">'
-    + '<button data-genre-setting="all" class="'+(normalizeGenreId(state.genreId)==="all"?"selected":"")+'"'
-    + (me.isHost?"":" disabled") + '>おまかせ</button></div>';
-  html += '<label class="field-label">問題数</label><div class="seg">';
+  html += '<button data-genre-setting="all" class="'+(normalizeGenreId(state.genreId)==="all"?"selected":"")+'"'
+    + (me.isHost?"":" disabled") + '>おまかせ</button></div></div>';
+  html += '<div class="setting-row"><span class="setting-label">問題数</span><div class="seg">';
   [5,10,15,20].forEach(function(v){
     html += '<button data-questions="'+v+'" class="'+(state.questionsSetting===v?"selected":"")+'"'
       + (me.isHost?"":" disabled") + '>'+v+'問</button>';
   });
-  html += '</div>';
+  html += '</div></div>';
   html += '</div>';
   if (me.isHost){
     var n = connectedIds(state).length;
-    html += '<button class="btn btn-green btn-block" id="btn-start" style="min-height:60px;font-size:19px"'
+    html += '<button class="btn btn-green btn-block" id="btn-start" style="margin-top:22px;min-height:60px;font-size:19px"'
       + (state.players.some(function(p){ return p.gachaOpen; }) ? ' disabled>ガチャを開いている人がいます' : (n<2 ? ' disabled>あと1人必要です（2人から開始できます）' : '>ゲーム開始（'+n+'人）')) + '</button>';
   } else {
-    html += '<div class="waiting"><div class="big">待機中…</div><p class="muted">ホストが開始すると始まります。</p></div>';
+      html += '<div class="waiting"><p class="big">開始を待っています</p></div>';
   }
   return html;
 }

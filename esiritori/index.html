@@ -8,7 +8,7 @@
 <title>絵しりとり</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <script src="../shared/peerjs.min.js?v=20261219f"></script>
 <script src="../shared/room-peer.js?v=20261219j"></script>
 <style>
@@ -450,6 +450,88 @@
     #finishedPanel:has(.coin-row) .gallery{height:max(110px,calc(100dvh - 390px))}
   }
 </style>
+<style>
+/* ===== 入室・ロビーをPOKETENと同一レイアウトに統一（数値はPOKETEN実測） ===== */
+
+body{padding:0;font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN",sans-serif;background:radial-gradient(900px 480px at 85% -120px,rgba(47,125,225,.5),transparent 60%),radial-gradient(760px 420px at -10% 10%,rgba(239,62,74,.3),transparent 55%),linear-gradient(180deg,#0d1734 0%,#101b3c 340px,#16224e 100%)}
+body.drawing-mode,body.waiting-mode,body.reveal-mode{padding:66px 12px 10px}
+.wrap{max-width:860px;margin:0 auto;padding:78px 16px 56px}
+body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{max-width:1180px;padding:0}
+.hero{display:flex;gap:18px;align-items:center;padding:8px 4px 24px;margin:0;max-width:none}
+.esiri-logo{width:min(330px,76vw)}
+.logo-sub{margin:8px 0 0 4px;font-weight:900;font-size:clamp(14px,2.6vw,17px);letter-spacing:.14em;color:#c9d6ff}
+#entryScreen,.lobby-card{background:linear-gradient(165deg,rgba(43,60,99,.92),rgba(23,34,59,.95) 58%,rgba(17,26,46,.97));border:1px solid rgba(255,255,255,.20);border-radius:22px;box-shadow:0 26px 56px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.16);color:#eef2ff;padding:28px;max-width:none;margin:0}
+.field-label{display:block;font-weight:900;font-size:14px;margin:0 0 8px}
+#entryScreen .text-input{width:100%;min-height:56px;border:2px solid rgba(255,255,255,.26);border-radius:14px;padding:12px 16px;font-size:18px;font-weight:700;color:#eef2ff;background:rgba(11,18,34,.78);outline:none;margin:0}
+#entryScreen .text-input::placeholder{color:#7f8bb3}
+#entryScreen .text-input:focus{border-color:#4cc9f0;background:rgba(11,18,34,.9);box-shadow:0 0 0 4px rgba(76,201,240,.25)}
+#entryScreen .code-input{text-transform:uppercase;letter-spacing:.35em;text-align:center;font-size:22px}
+.entry-panel .btn-create{margin-top:auto;min-height:56px;width:100%}
+.entry-panel .form-row{margin-top:auto;display:flex;gap:10px;align-items:flex-start}
+.entry-panel .form-row .grow{flex:1;min-width:0}
+.entry-panel .form-row .big-btn{width:auto;flex:0 0 auto;min-height:56px}
+#entryScreen .err-msg{display:none;margin-top:18px;border-radius:14px;padding:14px 18px;background:rgba(239,71,111,.18);color:#ffb3c2;font-weight:700;font-size:15px;line-height:1.6;text-align:left;min-height:0}
+#entryScreen .err-msg:not(:empty){display:block}
+#entryScreen .solo-row{margin-top:18px;text-align:center}
+#entryScreen .ghost-btn{background:rgba(255,255,255,.10);color:#eef2ff;border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:14px 24px;font-weight:900;font-size:17px;min-height:56px}
+.topbar{max-width:none;margin:0}
+body.drawing-mode .topbar,body.waiting-mode .topbar,body.reveal-mode .topbar{padding:0 72px 6px 4px}
+.lobby-card .hint{display:none}
+#lobbyError{margin:18px 0 0;border-radius:14px;padding:14px 18px;background:rgba(239,71,111,.18);color:#ffb3c2;font-weight:700;font-size:15px;line-height:1.6;min-height:0}
+#lobbyError:empty{display:none}
+#startBtn{margin-top:22px;min-height:60px;font-size:19px;width:100%}
+#guestWait{text-align:center;padding:22px 10px;font-family:"M PLUS Rounded 1c",sans-serif;font-size:24px;font-weight:800;color:#eef2ff}
+@media(max-width:640px){.wrap{padding:78px 12px 48px}#entryScreen,.lobby-card{padding:20px 16px;border-radius:18px}.hero{gap:13px;padding-bottom:18px}.logo-sub{font-size:13px;letter-spacing:.03em;margin-left:2px;white-space:nowrap}}
+
+.entry-grid,.onlineActions{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
+.entry-panel,.onlinePanel{border:2px solid rgba(255,255,255,.18);border-radius:18px;padding:20px;display:flex;flex-direction:column;background:rgba(11,18,34,.55)}
+.entry-panel.create,.onlinePanel:not(.join){background:#123526;border-color:#1f9d63}
+.entry-panel.join,.onlinePanel.join{background:#14294f;border-color:#2f7de1}
+.entry-title,.onlinePanel h3{margin:0;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:21px;line-height:1.3;color:#eef2ff}
+.entry-desc,.entryDesc{margin:6px 0 18px;color:#aebadd;font-size:14px;font-weight:700;line-height:1.6}
+.rules{margin-top:26px;border-top:2px dashed rgba(255,255,255,.20);padding-top:18px;background:none;border-left:none;border-right:none;border-bottom:none;border-radius:0}
+.rules h2{margin:0;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:19px;background:none;box-shadow:none;padding:0;transform:none;color:#eef2ff;display:block}
+.rules ol{margin:10px 0 0;padding-left:24px;line-height:1.85;font-size:15px;font-weight:700;color:#eef2ff}
+.rules li::marker{color:#6db3ff;font-weight:900}
+@media(max-width:720px){.entry-grid,.onlineActions{grid-template-columns:1fr}}
+@media(max-width:640px){.room-code .code,#roomCode{font-size:26px}}
+
+.btn,.big-btn{border:none;border-radius:14px;padding:14px 24px;font-weight:900;font-size:17px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn-green,.big-btn.green{background:#1f9d63;color:#fff;box-shadow:0 5px 0 #11663e}
+.btn-blue,.big-btn.blue{background:#2f7de1;color:#fff;box-shadow:0 5px 0 #1c56a3}
+.btn:active,.big-btn:active{transform:translateY(2px)}
+
+.topbar,.lobbyTop{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;color:#fff;padding:2px 4px 16px;margin:0}
+.room-code,.roomCodeWrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.room-code .label,#lobbyTop .codeLabel,.lobbyTop .codeLabel{font-size:12px;font-weight:900;letter-spacing:.12em;color:#b9c7f5}
+.room-code .code,#roomCode{font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:32px;letter-spacing:.22em;color:#ffc928;line-height:1}
+.topbar .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill,.lobbyPill{background:rgba(255,255,255,.14);color:#fff;border:none;box-shadow:none;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:900;white-space:nowrap}
+.btn-yellow,.copy-btn,.copyBtn{background:#ffc928;color:#101b3c;box-shadow:0 5px 0 #c79500;border:none;border-radius:11px;padding:9px 16px;font-size:14px;font-weight:900;min-height:40px}
+@media(max-width:960px){.hero,.topbar,.lobbyTop{padding-right:68px}}
+
+.member-list,#lobbyPlayers{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.member-row,#lobbyPlayers li{display:flex;align-items:center;gap:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:10px 14px;min-height:56px;min-width:0;font-weight:900;font-size:17px}
+.member-row b,.member-row .m-name{font-weight:900;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.member-row .you,.member-row .small,#lobbyPlayers .small{color:#aebadd;font-size:13px;font-weight:700;flex:0 0 auto}
+.tag-off{background:rgba(255,255,255,.12);color:#aebadd;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto}
+.kick-btn,.kickBtn{margin-left:auto;padding:2px 10px;border-radius:999px;border:2px solid #e5484d;background:transparent;color:#ff8fab;font-weight:900;cursor:pointer;font-size:12px;min-height:28px;flex:0 0 auto}
+.phase-title,.memberTitle{margin:0 0 18px;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:clamp(24px,4.6vw,32px);line-height:1.3}
+
+.lobby-settings,.settings,.settingsBlock{margin-top:18px;border-top:2px dashed rgba(255,255,255,.20);padding-top:8px}
+.lobby-settings h3,.settings h3,.settingsBlock .settingsTitle{margin:10px 0 4px;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:14px;letter-spacing:.04em}
+.setting-row,.settingGroup{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 0;margin:0;border-bottom:1px solid rgba(255,255,255,.12)}
+.setting-row:last-child,.settingGroup:last-child{border-bottom:none}
+.setting-row .setting-label,.settingGroup .settingLabel,.lobby-settings .field-label{font-weight:900;font-size:15px;margin:0;color:#eef2ff}
+
+.seg,.segmented,.round-btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;background:transparent;padding:0;margin:0}
+.seg button,.segmented button,.round-btn{border:2px solid rgba(255,255,255,.16);background:transparent;color:#eef2ff;border-radius:999px;padding:10px 22px;font-weight:900;font-size:14px;min-height:44px;box-shadow:none}
+.seg button.selected,.segmented button.on,.round-btn.selected{background:#ffc928;color:#101b3c;border-color:#ffc928;box-shadow:none}
+.seg button:disabled,.segmented button:disabled,.round-btn:disabled{opacity:1;cursor:default}
+.seg button.selected:disabled,.segmented button.on:disabled,.round-btn.selected:disabled{background:#ffc928;color:#101b3c}
+
+
+</style>
 </head>
 <body>
 <button id="seBtn" type="button" aria-label="効果音の切り替え"></button>
@@ -483,7 +565,7 @@
   </header>
   <section id="entryScreen" class="card">
     <label class="field-label" for="nameInput">名前</label>
-    <input id="nameInput" class="text-input" type="text" maxlength="12" autocomplete="off">
+    <input id="nameInput" class="text-input" type="text" maxlength="12" placeholder="例：はなこ" autocomplete="off">
     <div class="panels entry-grid">
       <div class="panel green entry-panel create">
         <h2 class="entry-title">部屋を作る</h2>
@@ -2145,11 +2227,13 @@ function memberHtml(p,st,lobby){
   if(!p.online) tags+='<span class="tag off">切断中</span>';
   if(p.gachaOpen) tags+='<span class="tag gacha">ガチャ中</span>';
   var kick=(isHost && !st.solo && !p.online && p.id!==myId)
-    ? '<button class="kick-btn" type="button" data-act="kick" data-pid="'+esc(p.id)+'">外す（キック）</button>' : "";
+    ? '<button class="kick-btn" type="button" data-act="kick" data-pid="'+esc(p.id)+'">キック</button>' : "";
   if(lobby){
     return '<div class="member-row'+(!p.online?" offline":"")+'">'
-      +avatarHtml(p,44)+'<span class="m-name">'+esc(p.name)+'</span>'
-      +(tags?'<span class="m-tags">'+tags+'</span>':"")+kick+'</div>';
+      +avatarHtml(p,56)+'<span class="m-name">'+esc(p.name)+'</span>'
+      +(p.id===myId?'<span class="small">あなた</span>':"")
+      +(!p.online?'<span class="tag-off">接続切れ</span>':"")
+      +(p.gachaOpen?'<span class="tag-off">ガチャ中</span>':"")+kick+'</div>';
   }
   return '<div class="member'+(isTurn?" turn":"")+(!p.online?" offline":"")+'">'
     +'<div class="m-head">'+avatarHtml(p,44)+'<div class="m-name">'+esc(p.name)+'</div></div>'
@@ -2273,7 +2357,7 @@ function render(){
     document.body.classList.remove("waiting-mode");
     document.body.classList.remove("reveal-mode");
     $("lobbyMembers").innerHTML=st.players.map(function(p){return memberHtml(p,st,true);}).join("");
-    $("lobbyCount").textContent=st.players.length;
+     $("lobbyCount").textContent=st.players.filter(function(p){return p.online;}).length;
     $("lapBtns").innerHTML=[1,2].map(function(n){
       return '<button type="button" class="round-btn'+(st.laps===n?" selected":"")+'" data-act="laps" data-n="'+n+'"'
         +(isHost?"":" disabled")+">"+n+"周</button>";
