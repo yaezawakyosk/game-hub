@@ -522,6 +522,12 @@
 <script src="../account.js?v=20261219f"></script>
 <script src="../shared/coin-award.js?v=20261219g"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
+<style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
+.members[hidden]{display:none!important}
+.topbar,.lobbyTop{background:transparent!important;border:none!important;box-shadow:none!important}
+.member-row .deco-av,.player-row .deco-av,#lobbyPlayers .deco-av{width:56px!important;height:56px!important;margin:0!important;flex:0 0 56px!important}
+.host-tag{background:#ffc928;color:#16213c;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto;white-space:nowrap}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -2335,7 +2341,7 @@ function renderMembers(s){
   $("members").hidden = s.phase === "lobby" || s.phase === "parentReveal" || s.phase === "finalResult";
   $("members").innerHTML = s.players.map(function(p){
     return '<span class="member' + (p.connected ? "" : " off") + '">' + avatarHtml(s, p.id) +
-      esc(p.name) +
+      esc(p.name) + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
       (s.parentId === p.id && s.phase !== "lobby" ? '<span class="tag-parent">親</span>' : '') +
       (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
       memberStatusHtml(s, p) +
@@ -2445,8 +2451,8 @@ function rankingHtml(s, title){
     var score = s.scores[p.id] || 0;
     if (score !== prevScore){ rank = i + 1; prevScore = score; }
     return '<div class="rank-row"><span class="rank-badge' + (rank <= 3 ? " r" + rank : "") + '">' + rank + '</span>' +
-      avatarHtml(s, p.id) + '<span>' + esc(p.name) + '</span>' +
-      (p.id === me.id ? '<span class="small">あなた</span>' : '') +
+      avatarHtml(s, p.id) + '<span>' + esc(p.name) + '</span>' + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
+      
       (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
       '<span class="rscore">' + score + '点</span></div>';
   }).join("") + '</div>';
@@ -2507,8 +2513,8 @@ function phaseHtml(s){
     var html = '<h2 class="phase-title">メンバー（' + count + '人）</h2>' +
       '<ul class="player-list">' + s.players.map(function(p){
         return '<li class="player-row" style="' + (p.connected ? "" : "opacity:.5;") + '">' +
-          avatarHtml(s, p.id) + '<span class="pname">' + esc(p.name) + '</span>' +
-          (p.id === me.id ? '<span class="small">あなた</span>' : '') +
+          avatarHtml(s, p.id) + '<span class="pname">' + esc(p.name) + '</span>' + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
+          
           (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
           (p.gachaOpen ? '<span class="tag-off">ガチャ中</span>' : '') +
           '</li>';

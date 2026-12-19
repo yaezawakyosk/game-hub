@@ -460,6 +460,12 @@ input[type="text"]:focus{border-color:#4cc9f0;background:rgba(11,18,34,.9);box-s
 
 
 </style>
+<style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
+.members[hidden]{display:none!important}
+.topbar,.lobbyTop{background:transparent!important;border:none!important;box-shadow:none!important}
+.member-row .deco-av,.player-row .deco-av,#lobbyPlayers .deco-av{width:56px!important;height:56px!important;margin:0!important;flex:0 0 56px!important}
+.host-tag{background:#ffc928;color:#16213c;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto;white-space:nowrap}
+</style>
 </head>
 <body>
 <button class="sound-toggle" id="sound-toggle" type="button" aria-label="効果音のオン・オフ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -1535,7 +1541,7 @@ function renderMembers(state){
     var kick = (me.isHost && !p.connected && p.id!==me.id)
       ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
     return '<span class="member'+(p.connected?"":" off")+(done?" done":"")+'">'
-      + avatarHtml(state,p.id) + esc(p.name) + (p.id===me.id?"（自分）":"") + tag + score + kick + '</span>';
+      + avatarHtml(state,p.id) + esc(p.name) + tag + score + kick + '</span>';
   }).join("");
 }
 function lobbyHtml(state){
@@ -1543,13 +1549,14 @@ function lobbyHtml(state){
     + '<div class="member-list">'
     + state.players.map(function(p){
         var tag = "";
+        if (p.id===state.hostId) tag += '<span class="host-tag">ホスト</span>';
         if (!p.connected) tag += '<span class="tag-off">接続切れ</span>';
         if (p.gachaOpen) tag += '<span class="tag-off">ガチャ中</span>';
         var kick = (me.isHost && !p.connected && p.id!==me.id)
           ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
         return '<div class="member-row'+(p.connected?"":" off")+'">'
           + avatarHtml(state,p.id) + '<b>'+esc(p.name)+'</b>'
-          + (p.id===me.id ? '<span class="small">あなた</span>' : '') + tag + kick + '</div>';
+          +  tag + kick + '</div>';
       }).join("")
     + '</div>';
   html += '<div class="lobby-settings"><h3>設定</h3><div class="setting-row"><span class="setting-label">モード</span><div class="seg">';
@@ -1627,7 +1634,7 @@ function sidePanelHtml(state){
       + '<span class="pdot2" style="background:'+playerColor(state,p.id)+'"></span>'
       + '<span class="who"><span class="nm">'
       + (state.phase==="final" && state.mode!=="allmatch" ? (i+1)+"位 " : "")
-      + esc(p.name)+(p.id===me.id?"（自分）":"")
+      + esc(p.name)
       + (state.mode==="guess" && p.id===state.repId && state.phase!=="lobby" ? " 監督" : "")
       + '</span>'
       + (st ? '<br><span class="st">'+st.text+'</span>' : '')
@@ -1946,7 +1953,7 @@ function scoreListHtml(state, reveal){
     var perfect = reveal && reveal.perfectIds.indexOf(id)>=0;
     html += '<div class="score-row"><span class="rank">'+(i+1)+'位</span>'
       + avatarHtml(state,id)
-      + '<span class="name">'+esc(playerName(state,id))+(id===me.id?"（自分）":"")
+      + '<span class="name">'+esc(playerName(state,id))
       + (perfect?' <span class="perfect">パーフェクト×2</span>':"")+'</span>'
       + (gain!==null ? '<span class="gain">+'+gain+'</span>' : '')
       + '<span class="total">'+(state.scores[id]||0)+'点</span></div>';

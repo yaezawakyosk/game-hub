@@ -326,6 +326,12 @@ input[type="text"]{width:100%;min-height:56px;border:2px solid var(--line);borde
 @media(max-width:640px){.wrap{padding:78px 12px 48px}.entry-card,#phase-card{padding:20px 16px;border-radius:18px}.hero{padding-bottom:18px}.room-code .code{font-size:26px}}
 
 </style>
+<style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
+.members[hidden]{display:none!important}
+.topbar,.lobbyTop{background:transparent!important;border:none!important;box-shadow:none!important}
+.member-row .deco-av,.player-row .deco-av,#lobbyPlayers .deco-av{width:56px!important;height:56px!important;margin:0!important;flex:0 0 56px!important}
+.host-tag{background:#ffc928;color:#16213c;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto;white-space:nowrap}
+</style>
 </head>
 <body>
 <button class="sound-toggle" id="sound-toggle" type="button" aria-label="効果音のオン・オフ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -1590,7 +1596,7 @@ function renderMembers(state){
       ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
     return '<span class="member'+(p.connected?"":" off")+(done?" done":"")+'">'
       + avatarHtml(state,p.id) + '<span class="nm">'+esc(p.name)+'</span>'
-      + (p.id===me.id ? '<span class="tag gray">あなた</span>' : '') + tag + kick + '</span>';
+      +  tag + kick + '</span>';
   }).join("");
   document.querySelectorAll("#members [data-kick]").forEach(function(btn){
     btn.addEventListener("click", function(){ hostKickPlayer(btn.dataset.kick); });
@@ -1601,12 +1607,13 @@ function lobbyHtml(state){
     + '<div class="member-list">'
     + state.players.map(function(p){
         var tag = "";
+        if (p.id===state.hostId) tag += '<span class="host-tag">ホスト</span>';
         if (!p.connected) tag += '<span class="tag-off">接続切れ</span>';
         var kick = (me.isHost && !p.connected && p.id !== me.id)
           ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
         return '<div class="member-row'+(p.connected?"":" off")+'">'
           + avatarHtml(state,p.id) + '<b>'+esc(p.name)+'</b>'
-          + (p.id===me.id ? '<span class="small">あなた</span>' : '') + tag + kick + '</div>';
+          +  tag + kick + '</div>';
       }).join("")
     + '</div>';
   html += '<div class="lobby-settings"><h3>設定</h3><div class="setting-row"><span class="setting-label">ジャンル</span><div class="seg genre-seg">';
@@ -1639,7 +1646,7 @@ function statusListHtml(state){
   givers.forEach(function(p){
     var done = state.hintDoneIds.indexOf(p.id) >= 0;
     html += '<div class="status-row'+(done?" done":"")+(p.connected?"":" off")+'">'
-      + avatarHtml(state,p.id) + '<span class="nm">'+esc(p.name)+(p.id===me.id?"（あなた）":"")+'</span>'
+      + avatarHtml(state,p.id) + '<span class="nm">'+esc(p.name)+'</span>'
       + '<span class="st">'+(!p.connected ? "接続切れ" : done ? "入力完了 ✓" : "考え中…")+'</span></div>';
   });
   html += '</div>';

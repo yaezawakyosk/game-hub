@@ -422,6 +422,12 @@ body.in-game main{max-width:1440px;padding:92px 18px 300px}
 
 
 </style>
+<style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
+.members[hidden]{display:none!important}
+.topbar,.lobbyTop{background:transparent!important;border:none!important;box-shadow:none!important}
+.member-row .deco-av,.player-row .deco-av,#lobbyPlayers .deco-av{width:56px!important;height:56px!important;margin:0!important;flex:0 0 56px!important}
+.host-tag{background:#ffc928;color:#16213c;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto;white-space:nowrap}
+</style>
 </head>
 <body>
 <button id="seToggle" class="sound-toggle" type="button" aria-label="効果音のオン・オフ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -1408,8 +1414,8 @@ function renderLobby(list){
   const avatarColors = ["#4361ee"];
   $("lobbyPlayers").innerHTML = list.map((p,i)=>
     "<li>" + HubAvatar.html(p, 56, avatarColors[i % avatarColors.length])
-    + '<span class="pname">' + esc(p.name) + '</span>' +
-    (p.id === online.myId ? '<span class="small">あなた</span>' : "") +
+    + '<span class="pname">' + esc(p.name) + '</span>' + (p.id === online.hostId ? '<span class="host-tag">ホスト</span>' : "") +
+    
     (p.connected === false ? '<span class="tag-off">接続切れ</span>' : "") +
     (p.gachaOpen ? '<span class="tag-off">ガチャ中</span>' : "") +
     (online.role === "host" && p.connected === false && p.id !== online.myId

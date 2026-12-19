@@ -532,6 +532,12 @@ body.drawing-mode .topbar,body.waiting-mode .topbar,body.reveal-mode .topbar{pad
 
 
 </style>
+<style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
+.members[hidden]{display:none!important}
+.topbar,.lobbyTop{background:transparent!important;border:none!important;box-shadow:none!important}
+.member-row .deco-av,.player-row .deco-av,#lobbyPlayers .deco-av{width:56px!important;height:56px!important;margin:0!important;flex:0 0 56px!important}
+.host-tag{background:#ffc928;color:#16213c;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto;white-space:nowrap}
+</style>
 </head>
 <body>
 <button id="seBtn" type="button" aria-label="効果音の切り替え"></button>
@@ -618,17 +624,14 @@ body.drawing-mode .topbar,body.waiting-mode .topbar,body.reveal-mode .topbar{pad
         <div class="setting-row">
           <span class="s-label setting-label">周回数</span>
           <div class="round-btns segmented" id="lapBtns"></div>
-          <span class="hint" id="lapHint"></span>
         </div>
         <div class="setting-row">
           <span class="s-label setting-label">最初</span>
           <div class="round-btns segmented" id="firstModeBtns"></div>
-          <span class="hint" id="firstModeHint"></span>
         </div>
         <div class="setting-row">
           <span class="s-label setting-label">時間制限</span>
           <div class="round-btns segmented" id="timeLimitBtns"></div>
-          <span class="hint" id="timeLimitHint"></span>
         </div>
       </div>
       <p id="lobbyError" class="err-msg" style="text-align:left"></p>
@@ -1271,7 +1274,6 @@ function createRoom(){
       setBusy(false);
       enterRoomScreen();
       broadcast();
-      toast("部屋を作りました。コードを友達に教えてね");
     });
     peer.on("connection",function(conn){ hostAccept(conn); });
     peer.on("error",function(err){
@@ -2222,7 +2224,6 @@ function memberHtml(p,st,lobby){
   var isTurn=st.phase==="drawing" && entry && entry.playerId===p.id;
   var tags="";
   if(p.id===st.hostId && !st.solo) tags+='<span class="tag host">ホスト</span>';
-  if(p.id===myId) tags+='<span class="tag">あなた</span>';
   if(isTurn) tags+='<span class="tag turn-tag">描き手</span>';
   if(!p.online) tags+='<span class="tag off">切断中</span>';
   if(p.gachaOpen) tags+='<span class="tag gacha">ガチャ中</span>';
@@ -2230,8 +2231,7 @@ function memberHtml(p,st,lobby){
     ? '<button class="kick-btn" type="button" data-act="kick" data-pid="'+esc(p.id)+'">キック</button>' : "";
   if(lobby){
     return '<div class="member-row'+(!p.online?" offline":"")+'">'
-      +avatarHtml(p,56)+'<span class="m-name">'+esc(p.name)+'</span>'
-      +(p.id===myId?'<span class="small">あなた</span>':"")
+      +avatarHtml(p,56)+'<span class="m-name">'+esc(p.name)+'</span>'+(p.id===st.hostId && !st.solo?'<span class="host-tag">ホスト</span>':"")
       +(!p.online?'<span class="tag-off">接続切れ</span>':"")
       +(p.gachaOpen?'<span class="tag-off">ガチャ中</span>':"")+kick+'</div>';
   }
@@ -2362,23 +2362,16 @@ function render(){
       return '<button type="button" class="round-btn'+(st.laps===n?" selected":"")+'" data-act="laps" data-n="'+n+'"'
         +(isHost?"":" disabled")+">"+n+"周</button>";
     }).join("");
-    $("lapHint").textContent="絵は全部で "+(st.players.length*st.laps)+" 枚";
     var firstMode=st.firstMode||"prompt";
     $("firstModeBtns").innerHTML=[["prompt","お題"],["free","自由"]].map(function(o){
       return '<button type="button" class="round-btn'+(firstMode===o[0]?" selected":"")+'" data-act="firstMode" data-v="'+o[0]+'"'
         +(isHost?"":" disabled")+">"+o[1]+"</button>";
     }).join("");
-    $("firstModeHint").textContent=firstMode==="free"
-      ? "最初の人が自由に描いて言葉を決める"
-      : "最初の人は秘密のお題を描く";
     var timeLimit=Number(st.timeLimit)||0;
     $("timeLimitBtns").innerHTML=[[0,"なし"],[60,"60秒"],[120,"120秒"],[180,"180秒"]].map(function(o){
       return '<button type="button" class="round-btn'+(timeLimit===o[0]?" selected":"")+'" data-act="timeLimit" data-n="'+o[0]+'"'
         +(isHost?"":" disabled")+">"+o[1]+"</button>";
     }).join("");
-    $("timeLimitHint").innerHTML=timeLimit>0
-      ? '<span class="phrase">1枚 '+timeLimit+'秒。</span><span class="phrase">時間切れで自動送信</span><span class="phrase">（言葉を決める画面へ）</span>'
-      : "じっくり描ける";
     $("startBtn").classList.toggle("hidden",!isHost);
     $("guestWait").classList.toggle("hidden",isHost);
     if(isHost){
