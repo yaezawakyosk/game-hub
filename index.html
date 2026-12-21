@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- build 20261221a tile-dasen-fivebomber -->
+<!-- build 20261222a tile-hover-line-fix -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -49,7 +49,7 @@
   .logo{filter:drop-shadow(2px 0 0 #2a75bb) drop-shadow(-2px 0 0 #2a75bb) drop-shadow(0 2px 0 #2a75bb) drop-shadow(0 6px 0 #1d4e89)}
   .badge{background:rgba(11,18,34,.62);backdrop-filter:blur(6px)}
   .play{transition:transform .06s,filter .15s}
-  .card:hover .play{filter:brightness(1.07)}
+  .card:hover .play{filter:none}
   @media(max-width:560px){.ball{width:48px;height:48px;border-width:4px}h1{gap:12px}}
 
   .mark{display:inline-grid;place-items:center;width:76px;height:76px;border-radius:24px;background:linear-gradient(160deg,rgba(43,60,99,.92),rgba(17,26,46,.97));border:1px solid rgba(255,255,255,.28);box-shadow:0 18px 36px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25);transform:rotate(-4deg)}
@@ -94,7 +94,7 @@
   .logo .y,.logo .p,.logo .b{filter:none}
   h1::after{background:linear-gradient(90deg,#e63946 0 42%,#16213c 42% 58%,#f5f7ff 58% 100%);height:8px;width:140px;border:1px solid rgba(255,255,255,.35)}
 
-  .play{gap:12px;padding:10px 30px 10px 14px;color:#16213c;background:linear-gradient(180deg,#ffffff,#eef2ff);border:3px solid #16213c;box-shadow:0 6px 0 rgba(11,18,34,.9),0 16px 28px rgba(0,0,0,.42)}
+  .play{gap:12px;padding:10px 30px 10px 14px;color:#16213c;background:linear-gradient(180deg,#ffffff,#eef2ff);border:3px solid transparent;box-shadow:0 6px 0 rgba(11,18,34,.9),0 16px 28px rgba(0,0,0,.42)}
   .play::before{content:"";width:28px;height:28px;border-radius:50%;flex:0 0 auto;background:
     radial-gradient(circle at 50% 50%,#fff 0 22%,#16213c 23% 34%,transparent 35%),
     linear-gradient(180deg,#e63946 0 44%,#16213c 44% 56%,#f5f7ff 56% 100%);
@@ -113,7 +113,7 @@
     box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -10px 22px rgba(0,0,0,.28),inset 10px 0 24px rgba(255,255,255,.05),
       0 10px 0 rgba(11,18,34,.88),0 30px 52px rgba(0,0,0,.55),0 52px 80px rgba(0,0,0,.35);
     transform:translateY(0);transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
-  .card:hover{transform:translateY(-8px) rotateX(2.5deg);filter:brightness(1.06);
+  .card:hover{transform:translateY(-8px);filter:none;
     box-shadow:inset 0 2px 0 rgba(255,255,255,.4),inset 0 -10px 22px rgba(0,0,0,.26),
       0 16px 0 rgba(11,18,34,.88),0 42px 64px rgba(0,0,0,.58),0 64px 96px rgba(0,0,0,.36)}
   .card:active{transform:translateY(-2px);
@@ -867,7 +867,7 @@
       card.addEventListener("blur", function(){ window.DasenLogo.stop(stage); window.DasenLogo.reset(stage); });
     })();
     </script>
-    <a class="card hitokotoba" href="hitokotoba/?v=20261221b">
+    <a class="card hitokotoba" href="hitokotoba/?v=20261222a">
       <div class="chips"><span class="chip main">ワード当て</span><span class="chip">オンライン協力</span><span class="chip">2〜6人</span></div>
       <div class="logo kotoba" aria-label="ヒトコトバ"><span class="kch k1">ヒ</span><span class="kch k2">ト</span><span class="kch k3">コ</span><span class="kch k4">ト</span><span class="kch k5">バ</span></div>
       <p class="desc">みんなで1文字ずつヒントを出して<br>被ったら消える協力ワード当て！</p>

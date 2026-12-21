@@ -918,12 +918,20 @@ function isValidHint(ch, topic){
   if (!/^[ぁ-んー一-龯]$/.test(key)) return false;
   return !forbiddenHintChars(topic)[key];
 }
-/* 被り判定キー。漢字ヒントは読みの頭の音に寄せ、かなヒントと同一扱いにする */
-function hintKey(ch){
-  var t = normChar(String(ch == null ? "" : ch).trim());
-  var reading = (typeof KANJI_HINT_READINGS !== "undefined") && KANJI_HINT_READINGS[t];
-  if (reading) return normChar(Array.from(reading)[0]);
-  return normChar(t);
+/* 被り判定。同じ文字（表記ゆれ込み）は被り。
+   漢字とかなが読みの頭の音で一致した場合も被り（例：「猪」と「い」）。
+   ただし漢字同士は、読みの頭の音が同じだけでは被りにしない
+   （例：「水（みず）」と「三（みっつ）」、「廻（かい）」と「川（かわ）」は別ヒント）。 */
+function hintsDuplicate(a, b){
+  var x = normChar(String(a == null ? "" : a).trim());
+  var y = normChar(String(b == null ? "" : b).trim());
+  if (!x || !y) return false;
+  if (x === y) return true;
+  var xKana = /^[ぁ-んー]$/.test(x), yKana = /^[ぁ-んー]$/.test(y);
+  if (xKana === yKana) return false;
+  var kana = xKana ? x : y, kanji = xKana ? y : x;
+  var reading = (typeof KANJI_HINT_READINGS !== "undefined") && KANJI_HINT_READINGS[kanji];
+  return !!reading && normChar(Array.from(reading)[0]) === kana;
 }
 
 /* ================= 効果音 ================= */
@@ -1108,15 +1116,25 @@ function hostCheckHintsDone(){
   var givers = hintGiverIds();
   if (!givers.length) return;
   if (!givers.every(function(id){ return host.hints[id]; })) return;
-  /* 被り判定（表記ゆれ込み） */
+  /* 被り判定（表記ゆれ込み）。2人ずつ比べて、被った同士をつなげてグループ化する */
+  var parent = {};
+  givers.forEach(function(id){ parent[id] = id; });
+  function find(id){ while (parent[id] !== id){ parent[id] = parent[parent[id]]; id = parent[id]; } return id; }
+  for (var i = 0; i < givers.length; i++){
+    for (var j = i + 1; j < givers.length; j++){
+      if (hintsDuplicate(host.hints[givers[i]].char, host.hints[givers[j]].char)){
+        parent[find(givers[j])] = find(givers[i]);
+      }
+    }
+  }
   var groups = {};
   givers.forEach(function(id){
-    var key = host.hints[id].key;
-    if (!groups[key]) groups[key] = [];
-    groups[key].push(id);
+    var root = find(id);
+    if (!groups[root]) groups[root] = [];
+    groups[root].push(id);
   });
   G.hintCards = givers.map(function(id){
-    var group = groups[host.hints[id].key];
+    var group = groups[find(id)];
     return {
       pid:id, name:host.hints[id].name,
       duplicate:group.length > 1,
@@ -1176,7 +1194,7 @@ function hostHandleAction(pid, msg){
     if (host.hints[pid]) return;
     var ch = String(msg.char == null ? "" : msg.char).trim();
     if (!isValidHint(ch, host.topic)) return;
-    host.hints[pid] = { char:ch, key:hintKey(ch), name:playerName(G,pid) };
+    host.hints[pid] = { char:ch, name:playerName(G,pid) };
     if (G.hintDoneIds.indexOf(pid) < 0) G.hintDoneIds.push(pid);
     broadcast();
     hostCheckHintsDone();
