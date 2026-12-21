@@ -13,7 +13,7 @@
 - `index.html` … ゲーム置き場トップ（ログイン・ガチャボタン付き）
 - `gacha/index.html` … きせかえガチャ（アイテムは `shared/` の素材を読み込む軽量版）
 - `shared/` … きせかえ素材一式（アイコン・フレーム・背景・アクセサリ・アニメーション）と共通コード。オンライン対戦用 PeerJS 1.5.4 も `shared/peerjs.min.js` に同梱（CDN依存なし）。部屋通信は `shared/room-peer.js` が PeerJS と Supabase Realtime とローカル（BroadcastChannel、同じ端末の別タブ用）の三重化でつなぐ（どれか通った方で通信）
-- `poketap/` `poketen/` `dasen/` `hitokotoba/` `esiritori/` `hilo/` … 各ゲーム
+- `poketap/` `poketen/` `dasen/` `hitokotoba/` `esiritori/` `fivebomber/` `hilo/` … 各ゲーム
 - `account.js` … ログイン（Supabase Auth）
 
 ## 公開（Netlify）

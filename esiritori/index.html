@@ -72,8 +72,6 @@
   #entryScreen .big-btn{padding:11px 14px;font-size:16px;border-radius:13px}
   #entryScreen .code-input{font-size:19px;margin-bottom:9px}
   #entryScreen .err-msg{min-height:18px;margin-top:6px;font-size:14px}
-  #entryScreen .solo-row{margin-top:8px}
-  #entryScreen .ghost-btn{padding:7px 18px}
   #entryScreen details.rules{margin-top:12px;padding:8px 14px}
   #entryScreen details.rules summary{min-height:30px}
   .text-input{
@@ -99,8 +97,6 @@
   .big-btn.yellow{background:linear-gradient(180deg,#ffd94d,#f2b705);color:#4a3200}
   .big-btn.red{background:linear-gradient(180deg,#ff7a86,#e5484d)}
   .code-input{text-transform:uppercase;letter-spacing:.35em;text-align:center;font-size:22px;margin-bottom:12px}
-  .solo-row{text-align:center;margin-top:16px}
-  .ghost-btn{background:rgba(255,255,255,.10);color:#eaf1ff;border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:10px 20px;font-weight:800}
   .err-msg{min-height:24px;text-align:center;color:#ff8b96;font-weight:800;margin:10px 0 0}
   details.rules{margin-top:18px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:12px 16px}
   details.rules summary{cursor:pointer;font-weight:800;min-height:36px;display:flex;align-items:center}
@@ -473,8 +469,6 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{max-width
 .entry-panel .form-row .big-btn{width:auto;flex:0 0 auto;min-height:56px}
 #entryScreen .err-msg{display:none;margin-top:18px;border-radius:14px;padding:14px 18px;background:rgba(239,71,111,.18);color:#ffb3c2;font-weight:700;font-size:15px;line-height:1.6;text-align:left;min-height:0}
 #entryScreen .err-msg:not(:empty){display:block}
-#entryScreen .solo-row{margin-top:18px;text-align:center}
-#entryScreen .ghost-btn{background:rgba(255,255,255,.10);color:#eef2ff;border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:14px 24px;font-weight:900;font-size:17px;min-height:56px}
 .topbar{max-width:none;margin:0}
 body.drawing-mode .topbar,body.waiting-mode .topbar,body.reveal-mode .topbar{padding:0 72px 6px 4px}
 .lobby-card .hint{display:none}
@@ -579,7 +573,6 @@ body{color:#43304d;
 .big-btn.blue,.btn-blue{background:#3d9be9;color:#fff;box-shadow:0 5px 0 #2470b3}
 .big-btn.yellow{background:#ffc928;color:#43304d;box-shadow:0 5px 0 #c79500}
 .big-btn.red{background:#ff7a9c;color:#fff;box-shadow:0 5px 0 #d14d73}
-.ghost-btn,#entryScreen .ghost-btn{background:#f6e3ef;color:#43304d;border:1px solid #f0d7e4}
 .err-msg{color:#d6336c}
 #entryScreen .err-msg,#lobbyError{background:#ffe3e8;color:#b02a4a}
 .rules{border-top:2px dashed #f0d7e4}
@@ -718,7 +711,6 @@ section.rules h2,.rules h2{background:#ffd23f;color:#213f4a;box-shadow:0 4px 0 #
 .big-btn.blue,.btn-blue{background:#2f7de1;box-shadow:0 5px 0 #1c56a3}
 .big-btn.yellow{background:#ffd23f;color:#213f4a;box-shadow:0 5px 0 #d9a400}
 .big-btn.red{background:#ff7a59;box-shadow:0 5px 0 #cf4a2b}
-.ghost-btn,#entryScreen .ghost-btn{background:#e6f4f1;color:#213f4a;border:1px solid #b9dcd6}
 .err-msg{color:#c92a42}
 #entryScreen .err-msg,#lobbyError{background:#ffe8e4;color:#a11f36}
 .topbar,.lobbyTop{color:#213f4a}
@@ -875,7 +867,6 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
 #entryScreen .entry-grid{margin-top:16px}
 #entryScreen .entry-panel{padding:17px 20px 19px}
 #entryScreen .entry-desc{margin:5px 0 13px}
-#entryScreen .solo-row{margin-top:14px}
 #entryScreen .rules{margin-top:18px;padding-top:13px}
 #entryScreen .rules ol{margin-top:8px;line-height:1.65}
 @media(max-height:860px) and (min-width:721px){
@@ -934,9 +925,6 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
       </div>
     </div>
     <p id="entryError" class="err-msg"></p>
-    <div class="solo-row">
-      <button id="soloBtn" class="ghost-btn" type="button">1人で試す</button>
-    </div>
     <section class="rules" aria-label="遊び方">
       <h2>遊び方</h2>
       <ol>
@@ -1134,7 +1122,6 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
 "use strict";
 /* ============ 定数 ============ */
 var PEER_PREFIX = "eshiritori-v1-";
-var SOLO_COUNT = 6;
 /* 色はHSLで持つ。色見本で hue/sat を選び、shade=薄い(0)⇔濃い(100) をバーで調整 */
 var COLORS = [
   {name:"黒", hue:0, sat:0, shade:94},
@@ -1176,7 +1163,6 @@ var PROMPT_WORDS = [
 var myId = "p" + Math.random().toString(36).slice(2,10);
 var myName = "";
 var isHost = false;
-var localMode = false;   /* 1人で試す */
 var roomCode = "";
 var peer = null;
 var hostConn = null;
@@ -1273,7 +1259,7 @@ function myDeco(){
 function newLobbyState(code, hostPlayer){
   return {
     phase:"lobby", roomCode:code, hostId:hostPlayer.id, successorId:null,
-    players:[hostPlayer], laps:1, firstMode:"prompt", timeLimit:0, turnDeadline:null, solo:false,
+    players:[hostPlayer], laps:1, firstMode:"prompt", timeLimit:0, turnDeadline:null,
     prompt:null, entries:[], currentIndex:0,
     revealStep:0, verdict:null, coinAward:null,
     eventId:0, lastEvent:{id:0,kind:"info",text:""}
@@ -1299,7 +1285,6 @@ function setTurnDeadline(){
     ? Date.now()+Number(state.timeLimit)*1000 : null;
 }
 function successorOf(st){
-  if(st.solo) return null;
   for(var i=0;i<st.players.length;i++){
     var p=st.players[i];
     if(p.online && p.id!==st.hostId) return p.id;
@@ -1379,7 +1364,7 @@ function computeVerdict(st){
 /* ============ ホスト: 配信 ============ */
 function broadcast(){
   if(!isHost || !state) return;
-  if(window.HubCoins) HubCoins.ensureAward(state,"esiritori",state.phase==="finished" && !state.solo);
+  if(window.HubCoins) HubCoins.ensureAward(state,"esiritori",state.phase==="finished");
   state.successorId = successorOf(state);
   viewState = sanitizeFor(state,myId);
   render();
@@ -1464,7 +1449,7 @@ function skipCurrent(force,reason){
   var entry=currentEntry(state);
   if(!entry) return;
   var drawer=playerById(state,entry.playerId);
-  if(drawer && drawer.online && !state.solo && !force) return; /* 切断中のときだけ（時間切れは例外） */
+  if(drawer && drawer.online && !force) return; /* 切断中のときだけ（時間切れは例外） */
   entry.skipped=true;
   entry.done=true;
   entry.image=null; entry.word=null; /* お題は state.prompt に残る */
@@ -1545,8 +1530,8 @@ function validateName(){
 }
 function setBusy(on,createLabel,joinLabel){
   busy=on;
-  var c=$("createBtn"),j=$("joinBtn"),s=$("soloBtn");
-  c.disabled=on; j.disabled=on; s.disabled=on;
+  var c=$("createBtn"),j=$("joinBtn");
+  c.disabled=on; j.disabled=on;
   c.textContent=on?(createLabel||"処理中…"):"部屋を作る";
   j.textContent=on?(joinLabel||"処理中…"):"入る";
 }
@@ -1557,7 +1542,7 @@ function genCode(){
 }
 function peerAvailable(){
   if(typeof Peer==="undefined"){
-    $("entryError").textContent="通信ライブラリを読み込めませんでした。ネット接続を確認するか、「1人で試す」をどうぞ。";
+    $("entryError").textContent="通信ライブラリを読み込めませんでした。ネット接続を確認してね。";
     return false;
   }
   return true;
@@ -1566,12 +1551,11 @@ function enterRoomScreen(){
   $("entryScreen").classList.add("hidden"); $("entryHero").classList.add("hidden");
   $("roomScreen").classList.remove("hidden");
   $("roomCodeText").textContent=roomCode;
-  $("codeChip").style.display=localMode?"none":"";
 }
 function backToEntry(msg){
   cleanupPeer();
   state=null; viewState=null; backupState=null;
-  isHost=false; localMode=false; reconnecting=false;
+  isHost=false; reconnecting=false;
   clearTimeout(reconnectTimer);
   confirmLeave=false; confirmSubmit=false;
   submitPending=false; clearTimeout(submitTimer);
@@ -1602,7 +1586,6 @@ function peerErrorText(err){
 /* 部屋を作る */
 function createRoom(){
   if(busy || !validateName() || !peerAvailable()) return;
-  localMode=false;
   setBusy(true,"部屋を作成中…");
   var attempts=0;
   function tryCreate(){
@@ -1645,7 +1628,6 @@ function joinRoom(){
     return;
   }
   $("codeInput").classList.remove("error");
-  localMode=false;
   roomCode=code;
   setBusy(true,null,"接続中…");
   peer=new Peer({debug:0});
@@ -1811,7 +1793,7 @@ function handlePlayerGone(p,disconnected){
   broadcast();
 }
 function kickPlayer(pid){
-  if(!isHost || !state || state.solo) return;
+  if(!isHost || !state) return;
   var p=playerById(state,pid);
   if(!p || p.online || pid===myId) return;
   state.players=state.players.filter(function(x){return x.id!==pid;});
@@ -1851,7 +1833,7 @@ function kickPlayer(pid){
 
 /* ============ ホスト移行・再接続 ============ */
 function handleHostGone(successorId){
-  if(isHost || localMode || !state) return;
+  if(isHost || !state) return;
   if(successorId===myId && backupState){
     becomeHost();
   }else{
@@ -1952,7 +1934,7 @@ function hideReconnectBar(){
 
 /* 退室 */
 function notifyLeaving(){
-  if(localMode || !state) return;
+  if(!state) return;
   if(isHost){
     var succ=successorOf(state);
     Object.keys(conns).forEach(function(pid){
@@ -1966,28 +1948,8 @@ function notifyLeaving(){
   }
 }
 function leaveRoom(){
-  if(localMode){ backToEntry(); return; }
   notifyLeaving();
   setTimeout(function(){ backToEntry(); },350);
-}
-
-/* 1人で試す（自分1人で6枚連続） */
-function soloMode(){
-  if(busy || !validateName()) return;
-  localMode=true; isHost=true; roomCode="LOCAL";
-  state=newLobbyState(roomCode,makePlayer(myId,myName,myDeco()));
-  state.solo=true;
-  beginEntries([myId],SOLO_COUNT);
-  pushEvent("start","1人モード開始！ まずはお題の絵を描いてね。");
-  enterRoomScreen();
-  broadcast();
-  toast("1人モード：6枚連続で描くよ");
-}
-function restartSolo(){
-  if(!localMode || !state) return;
-  beginEntries([myId],SOLO_COUNT);
-  pushEvent("start","もう一度！ まずはお題の絵を描いてね。");
-  broadcast();
 }
 
 /* ============ キャンバス ============ */
@@ -2569,15 +2531,15 @@ function memberHtml(p,st,lobby){
   var entry=currentEntry(st);
   var isTurn=st.phase==="drawing" && entry && entry.playerId===p.id;
   var tags="";
-  if(p.id===st.hostId && !st.solo) tags+='<span class="tag host">ホスト</span>';
+  if(p.id===st.hostId) tags+='<span class="tag host">ホスト</span>';
   if(isTurn) tags+='<span class="tag turn-tag">描き手</span>';
   if(!p.online) tags+='<span class="tag off">切断中</span>';
   if(p.gachaOpen) tags+='<span class="tag gacha">ガチャ中</span>';
-  var kick=(isHost && !st.solo && !p.online && p.id!==myId)
+  var kick=(isHost && !p.online && p.id!==myId)
     ? '<button class="kick-btn" type="button" data-act="kick" data-pid="'+esc(p.id)+'">キック</button>' : "";
   if(lobby){
     return '<div class="member-row'+(!p.online?" offline":"")+'">'
-      +avatarHtml(p,56)+'<span class="m-name">'+esc(p.name)+'</span>'+(p.id===st.hostId && !st.solo?'<span class="host-tag">ホスト</span>':"")
+      +avatarHtml(p,56)+'<span class="m-name">'+esc(p.name)+'</span>'+(p.id===st.hostId?'<span class="host-tag">ホスト</span>':"")
       +(!p.online?'<span class="tag-off">接続切れ</span>':"")
       +(p.gachaOpen?'<span class="tag-off">ガチャ中</span>':"")+kick+'</div>';
   }
@@ -2669,10 +2631,7 @@ function renderFinished(st){
     +"</div>"
     +(window.HubCoins && st.coinAward ? '<div class="coin-row">'+HubCoins.html(st.coinAward)+"</div>" : "")
     +'<div class="reveal-actions">'
-    +(st.solo
-      ? '<button type="button" class="big-btn green" data-act="restartSolo">もう一度あそぶ</button>'
-        +'<button type="button" class="big-btn blue" data-act="soloEnd">終わる</button>'
-      : isHost
+    +(isHost
         ? '<button type="button" class="big-btn green" data-act="toLobby">もう一度あそぶ（ロビーへ）</button>'
         : '<p class="hint" style="text-align:center;width:100%;font-weight:800">ホスト待ち…</p>')
     +"</div>";
@@ -2837,7 +2796,6 @@ function render(){
 /* ============ イベント ============ */
 $("createBtn").addEventListener("click",createRoom);
 $("joinBtn").addEventListener("click",joinRoom);
-$("soloBtn").addEventListener("click",soloMode);
 $("nameInput").addEventListener("keydown",function(e){ if(e.key==="Enter") createRoom(); });
 $("codeInput").addEventListener("keydown",function(e){ if(e.key==="Enter") joinRoom(); });
 $("codeInput").addEventListener("input",function(e){ e.target.value=e.target.value.toUpperCase(); });
@@ -2884,8 +2842,6 @@ document.addEventListener("click",function(e){
   else if(act==="revealNext"){ revealNext(); }
   else if(act==="verdict"){ decideVerdict(); }
   else if(act==="toLobby"){ returnLobby(); }
-  else if(act==="restartSolo"){ restartSolo(); }
-  else if(act==="soloEnd"){ backToEntry(); }
   else if(act==="enlargePrev"){
     var st2=viewState;
     if(st2 && st2.phase==="drawing"){
@@ -2924,7 +2880,7 @@ HubAvatar.mountBar({
   confirmUnload: true,
   isStarted: function(){ var st = viewState || state; return !!(st && (st.phase === "drawing" || st.phase === "reveal")); },
   onPresence: function(open){
-    if (localMode || !state) return;
+    if (!state) return;
     if (isHost){ var p = playerById(state, myId); if (p){ p.gachaOpen = open; p.deco = myDeco(); broadcast(); } }
     else if (hostConn && hostConn.open){ try{ hostConn.send({type:"gacha", open:open, deco:myDeco()}); }catch(e){} }
   },

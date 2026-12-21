@@ -174,7 +174,7 @@ const SETTINGS={
   rates:{LEGEND:1.0, UR:2.0, SSR:5.0, SR:8.0, R:10.0, N:20.0, UC:24.0, C:30.0},  // レア度ごとの確率(%)
   pickupShare:0.7,
   cutWords:{SSR:"出現", UR:"顕現", LEGEND:"降臨"},
-  codes:{"WELCOME10":1,"POKETEN":1,"GACHA300":1,"KAIKINTARO":1},  // コード: 10連チケット枚数（1コード1回まで）  // 演出バナーの言葉(「SSR ○○」の○○部分)
+  codes:{"WELCOME10":1,"POKETEN":1,"KARAAGE":1,"TOMOYASU":1,"MOAIHAGE":1},  // コード: 10連チケット枚数（1コード1回まで）  // 演出バナーの言葉(「SSR ○○」の○○部分)
 
   characters:[
 {id:"i306edc235f", image:"", rarity:"C", name:"すし", title:"アイコン", line:"ロビーで使えるアイコン"},
@@ -605,11 +605,75 @@ dialog td{border-bottom:1px solid var(--line);padding:4px}
 dialog td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 dialog .grid{grid-template-columns:repeat(4,1fr)}
 dialog .card{animation:none}
+
+/* ===== ログインボーナス（見本 gacha-login-bonus-mock から移植） ===== */
+body.lb-pop{overflow:hidden}
+body.lb-pop .app{filter:blur(3px) brightness(.72)}
+.app{transition:filter .35s}
+.lb-overlay{position:fixed;inset:0;z-index:900;display:grid;place-items:center;padding:16px;background:rgba(4,2,18,.55);opacity:0;pointer-events:none;transition:opacity .3s}
+.lb-overlay.show{opacity:1;pointer-events:auto}
+.lb-modal{position:relative;width:min(680px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:22px;padding:30px 26px 24px;text-align:center;
+  background:linear-gradient(180deg,#2b1a5e,#171238 55%,#120c30);border:2px solid #a8842a;
+  box-shadow:0 0 0 4px #0006,0 0 70px #ffb10055,0 24px 60px #000c,inset 0 1px 0 #ffe9a055;
+  transform:scale(.82) translateY(26px);opacity:0}
+.lb-overlay.show .lb-modal{animation:lb-pop .48s cubic-bezier(.2,1.45,.35,1) forwards}
+@keyframes lb-pop{to{transform:none;opacity:1}}
+.lb-modal.shake{animation:lb-shake .38s ease}
+@keyframes lb-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+.lb-modal::before{content:"";position:absolute;inset:7px;border:1.5px solid #ffd66b44;border-radius:16px;pointer-events:none}
+.lb-spark{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px 2px #ffb10088;opacity:0;pointer-events:none}
+.lb-overlay.show .lb-spark{animation:lb-spark 1.5s ease-out forwards}
+@keyframes lb-spark{0%{opacity:0;transform:translateY(8px) scale(.4)}25%{opacity:1}100%{opacity:0;transform:translateY(-46px) scale(1.15)}}
+.lb-kicker{color:var(--rose);font-weight:900;letter-spacing:.34em;text-indent:.34em;font-size:12.5px}
+.lb-modal h2{font:800 clamp(28px,7vw,40px)/1.25 "Shippori Mincho B1","Yu Mincho",serif;letter-spacing:.1em;text-indent:.1em;margin-top:2px;
+  background:linear-gradient(180deg,#fff8d6,#ffd45e 45%,#c88a1d 58%,#ffe9a0);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #3a1c00)}
+.lb-lead{color:#d8d5ff;font-weight:700;margin-top:6px}
+.lb-lead b{color:var(--gold);font-size:1.18em}
+.lb-days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:20px 0 6px}
+.lb-day{position:relative;border-radius:14px;padding:11px 2px 9px;background:#ffffff10;border:1.5px solid #ffffff22;color:var(--mute)}
+.lb-day .d{font-size:11.5px;font-weight:900;letter-spacing:.06em}
+.lb-day svg{width:34px;height:34px;margin:5px auto 2px;display:block;filter:grayscale(.85) brightness(.75)}
+.lb-day .amt{font-family:"Cinzel",serif;font-weight:900;font-size:16px;line-height:1.15}
+.lb-day .unit{font-size:10.5px;font-weight:700}
+.lb-day.done{background:#ffd66b14;border-color:#a8842a66;color:#cbb26a}
+.lb-day.done svg{filter:grayscale(.35) brightness(.9)}
+.lb-day.done::after{content:"済";position:absolute;right:5px;top:5px;width:19px;height:19px;border-radius:50%;background:#e94f8d;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center;transform:rotate(-10deg);box-shadow:0 2px 6px #0008}
+.lb-day.today{background:linear-gradient(180deg,#fff3c4,#ffd66b);border-color:#fff0b0;color:#5a3800;box-shadow:0 0 26px #ffb100aa,0 8px 20px #0008;animation:lb-todayPulse 1.15s ease-in-out infinite}
+.lb-day.today svg{filter:none}
+.lb-day.today .amt{font-size:19px}
+@keyframes lb-todayPulse{50%{transform:translateY(-4px) scale(1.045);box-shadow:0 0 40px #ffb100dd,0 12px 24px #0008}}
+.lb-day.today .tag{position:absolute;left:50%;top:-11px;transform:translateX(-50%);white-space:nowrap;background:#e94f8d;color:#fff;font-size:11px;font-weight:900;padding:2px 10px;border-radius:999px;box-shadow:0 3px 8px #0008}
+.lb-note{color:var(--mute);font-size:12.5px;font-weight:700;margin-top:10px}
+.lb-claim{margin-top:16px;width:min(340px,100%);padding:15px;border-radius:15px;font-size:18px;font-weight:900;letter-spacing:.12em;text-indent:.12em;color:#4a2c00;
+  background:linear-gradient(180deg,#ffe9a0,#ffc93d 55%,#e8a91c);box-shadow:0 5px 0 #8a5a00,0 12px 28px #ffb10055;transition:transform .08s,box-shadow .08s}
+.lb-claim:hover{filter:brightness(1.06)}
+.lb-claim:active{transform:translateY(4px);box-shadow:0 1px 0 #8a5a00}
+.lb-claim.got{background:linear-gradient(180deg,#ff8fbe,#e94f8d);color:#fff;box-shadow:0 5px 0 #8e2450,0 12px 28px #e94f8d55}
+.lb-gain{position:absolute;left:50%;top:96px;transform:translateX(-50%);font-family:"Cinzel",serif;font-weight:900;font-size:34px;color:var(--gold);text-shadow:0 2px 0 #6b3a00,0 0 22px #ffb100;opacity:0;pointer-events:none;white-space:nowrap}
+.lb-gain.go{animation:lb-gain 1.25s ease-out forwards}
+@keyframes lb-gain{0%{opacity:0;transform:translate(-50%,16px) scale(.7)}22%{opacity:1;transform:translate(-50%,0) scale(1.12)}40%{transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-58px)}}
+@media (max-width:560px){
+  .lb-modal{padding:24px 14px 20px}
+  .lb-days{grid-template-columns:repeat(4,1fr)}
+  .lb-day:nth-child(5){grid-column:1}
+  .lb-day svg{width:30px;height:30px}
+}
 </style>
 <div class="ov" id="ov" role="dialog" aria-label="ガチャ演出"><canvas id="fx"></canvas><div id="scene" aria-live="polite"></div><button id="skip">スキップ<i aria-hidden="true">≫</i></button></div>
 <div class="flash" id="flash"></div>
 <dialog id="dlg2" style="z-index:60"><div style="text-align:center;padding:6px 4px"><h3 id="dh2" style="margin:4px 0 8px"></h3><div id="db2"></div><button id="dx2" style="margin-top:12px;padding:8px 26px;border-radius:99px;background:var(--gold);border:none;font-weight:700;cursor:pointer">閉じる</button></div></dialog>
 <dialog id="dlg"><h2 id="dh"></h2><div id="db"></div><div class="acts"><button id="dx">閉じる</button></div></dialog>
+<div class="lb-overlay" id="lbOverlay" role="dialog" aria-modal="true" aria-labelledby="lbTitle" hidden>
+  <section class="lb-modal">
+    <div class="lb-gain" id="lbGain"></div>
+    <p class="lb-kicker">LOGIN BONUS</p>
+    <h2 id="lbTitle">ログインボーナス</h2>
+    <p class="lb-lead" id="lbLead"></p>
+    <div class="lb-days" id="lbDays"></div>
+    <p class="lb-note">毎日ログインでコインゲット！ 途切れたら1日目から。</p>
+    <button type="button" class="lb-claim" id="lbClaim">受け取る</button>
+  </section>
+</div>
 
 <script>
 const $=id=>document.getElementById(id);
@@ -676,7 +740,7 @@ function art(h,px){
 
 // ---- 保存 ----
 const KEY="deco-gacha-v1";
-const fresh=()=>({gems:SETTINGS.startGems,pity:0,shards:0,tickets:0,usedCodes:[],own:{},log:[],total:0,mute:false,lastFreeDate:null,updatedAt:0});
+const fresh=()=>({gems:SETTINGS.startGems,pity:0,shards:0,tickets:0,usedCodes:[],own:{},log:[],total:0,mute:false,lastFreeDate:null,loginBonus:{lastDate:null,streak:0},updatedAt:0});
 let S=fresh();
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 const fixInitialCoins=st=>{if(st&&st.gems===30000&&!st.total&&!Object.keys(st.own||{}).length)st.gems=SETTINGS.startGems;return st};
@@ -1135,6 +1199,102 @@ function hud(skipPity){
  $("b1").disabled=$("b10").disabled=busy;
  const freeAvail=S.lastFreeDate!==todayKey();const b1=$("b1");b1.classList.toggle("free",freeAvail);const fb=$("b1FreeBadge");if(fb)fb.hidden=!freeAvail;b1.querySelector("small").textContent=freeAvail?"無料":`${COST.toString()} コイン`;b1.setAttribute("aria-label",freeAvail?"単発（毎日無料1回）":"単発");
 }
+
+// ---- ログインボーナス（連続7日: 50/50/100/100/150/150/300コイン、途切れたら1日目、7日目の次は1日目） ----
+const LB_AMOUNTS=[50,50,100,100,150,150,300];
+const LB_COIN='<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#ffd66b" stroke="#a87400" stroke-width="3"/><circle cx="24" cy="24" r="15.5" fill="none" stroke="#c88a1d" stroke-width="2.5"/><text x="24" y="31" text-anchor="middle" font-size="19" font-weight="900" fill="#8a5a00" font-family="Cinzel,serif">C</text></svg>';
+let lbChecked=false,lbClaimed=false,lbDay=1,lbCoinTimer=null;
+const lbNorm=()=>{ /* 旧セーブ・壊れた値でも落ちないよう正規化 */
+ const lb=(S.loginBonus&&typeof S.loginBonus==="object")?S.loginBonus:{};
+ const streak=Math.floor(Number(lb.streak))||0;
+ return {lastDate:typeof lb.lastDate==="string"?lb.lastDate:null,streak:streak>=1&&streak<=7?streak:0};
+};
+const lbYesterdayKey=()=>{const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+/* 今日受け取る分があれば連続日数(1〜7)、今日受け取り済みなら0 */
+const lbPendingDay=()=>{
+ const lb=lbNorm();
+ if(lb.lastDate===todayKey())return 0;
+ if(lb.lastDate===lbYesterdayKey())return lb.streak%7+1; /* 昨日7日目なら今日は1日目 */
+ return 1;
+};
+function lbRender(){
+ $("lbLead").innerHTML="連続 <b>"+lbDay+"日目</b>！　今日は <b>"+LB_AMOUNTS[lbDay-1]+"コイン</b>";
+ $("lbDays").innerHTML=LB_AMOUNTS.map((amt,i)=>{
+  const n=i+1,cls=n<lbDay||(n===lbDay&&lbClaimed)?"done":n===lbDay?"today":"";
+  return '<div class="lb-day '+cls+'">'
+   +(n===lbDay&&!lbClaimed?'<span class="tag">今日</span>':"")
+   +'<div class="d">'+n+'日目</div>'+LB_COIN
+   +'<div class="amt">'+amt+'</div><div class="unit">コイン</div></div>';
+ }).join("");
+ const c=$("lbClaim");
+ c.textContent=lbClaimed?"閉じる":"受け取る";
+ c.classList.toggle("got",lbClaimed);
+}
+function lbClose(){
+ $("lbOverlay").classList.remove("show");
+ $("lbOverlay").hidden=true;
+ document.body.classList.remove("lb-pop");
+}
+function lbDenyClose(){ /* 受け取るまでは閉じられない */
+ const modal=$("lbOverlay").querySelector(".lb-modal");
+ modal.classList.remove("shake");void modal.offsetWidth;modal.classList.add("shake");
+ $("lbClaim").focus();
+}
+$("lbClaim").onclick=()=>{
+ if(lbClaimed){lbClose();return}
+ const day=lbPendingDay(); /* 押した時点でもう一度判定（二重加算・日付またぎ防止） */
+ if(!day){lbClaimed=true;lbRender();return}
+ lbDay=day;lbClaimed=true;
+ const amt=LB_AMOUNTS[day-1],from=S.gems;
+ S.gems+=amt;
+ S.loginBonus={lastDate:todayKey(),streak:day};
+ save();hud();lbRender();
+ const g=$("lbGain");g.textContent="+"+amt+" コイン";
+ g.classList.remove("go");void g.offsetWidth;g.classList.add("go");
+ /* 後ろのコイン表示を数え上げる */
+ clearInterval(lbCoinTimer);let t=0;
+ lbCoinTimer=setInterval(()=>{
+  t+=.08;
+  $("gems").textContent=Math.round(from+amt*Math.min(1,t)).toString();
+  if(t>=1){clearInterval(lbCoinTimer);hud()}
+ },30);
+};
+$("lbOverlay").addEventListener("click",e=>{
+ if(e.target.id!=="lbOverlay")return;
+ if(lbClaimed)lbClose();else lbDenyClose();
+});
+addEventListener("keydown",e=>{
+ if(!$("lbOverlay").classList.contains("show"))return;
+ if(e.key==="Escape"){if(lbClaimed)lbClose();else lbDenyClose()}
+ else if(e.key==="Tab"){e.preventDefault();$("lbClaim").focus()}
+});
+/* ログイン済みでガチャが使える状態になったら呼ぶ（デモログイン含む）。1回の表示で1回だけ判定する */
+function maybeLoginBonus(){
+ if(lbChecked)return;lbChecked=true;
+ try{ /* ログイン判定で展開し直された保存データが新しければそちらを正とする */
+  const stored=JSON.parse(localStorage.getItem(KEY)||"null");
+  if(stored&&(stored.updatedAt||0)>=(S.updatedAt||0)){S=fixInitialCoins(Object.assign(fresh(),stored));hud()}
+ }catch(e){}
+ lbDay=lbPendingDay();
+ if(!lbDay)return; /* 今日すでに受け取り済み */
+ lbClaimed=false;lbRender();
+ const ov=$("lbOverlay");
+ ov.querySelectorAll(".lb-spark").forEach(el=>el.remove());
+ const modal=ov.querySelector(".lb-modal");
+ for(let i=0;i<16;i++){
+  const sp=document.createElement("span");sp.className="lb-spark";
+  sp.style.left=(4+Math.random()*92)+"%";sp.style.top=(12+Math.random()*70)+"%";
+  sp.style.animationDelay=(Math.random()*.55)+"s";
+  modal.appendChild(sp);
+ }
+ setTimeout(()=>{
+  ov.hidden=false;void ov.offsetWidth;
+  document.body.classList.add("lb-pop");
+  ov.classList.add("show");
+  $("lbClaim").focus();
+ },450);
+}
+window.__maybeLoginBonus=maybeLoginBonus;
 function open_(title,html){$("dh").textContent=title;$("db").innerHTML=html;if(!$("dlg").open)$("dlg").showModal()}
 $("dh").style.fontFamily='"M PLUS Rounded 1c",sans-serif';
 $("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close()});
@@ -1233,6 +1393,7 @@ setInterval(()=>{if(!busy)hud()},30000); /* 日付が変わったら無料表示
     badge.appendChild(reset);
     if(document.body) document.body.appendChild(badge);
     else document.addEventListener("DOMContentLoaded",function(){ document.body.appendChild(badge); });
+    if(window.__maybeLoginBonus) window.__maybeLoginBonus();
     return;
   }
   function guard(html){
@@ -1275,6 +1436,7 @@ setInterval(()=>{if(!busy)hud()},30000); /* 日付が変わったら無料表示
         applyServerState(st.profile);
         /* サーバーにまだ無ければ現在のローカル状態を保存しておく */
         if(st.profile && (!st.profile.gacha_state || (st.profile.gacha_state.updatedAt||0) < (window.__HUB_RESET_AT||0))) GameHubAccount.syncGachaState();
+        if(window.__maybeLoginBonus) window.__maybeLoginBonus();
       }else{
         showLogin();
       }
