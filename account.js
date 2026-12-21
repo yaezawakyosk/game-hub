@@ -215,6 +215,7 @@
      ログイン時は profiles.gacha_state / equip_state と同期する（列が無い間はローカルのみ）。 */
   var GACHA_KEY = 'deco-gacha-v1';
   var EQUIP_KEY = 'deco-equip-v1';
+  var OWNER_KEY = 'deco-gacha-owner-v1'; /* 展開中データの所有者（別ユーザーへ引き継がないため） */
   var activeDataUser = null;
   function dataUserId() {
     if (DEMO_LOGIN) return 'demo';
@@ -224,41 +225,133 @@
   }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
-  /* 現在展開中のデータを、そのユーザーの保存先へ退避する */
-  function stashActiveData() {
-    if (!activeDataUser) return;
-    var g = lsGet(GACHA_KEY), eq = lsGet(EQUIP_KEY);
-    if (g != null) lsSet(GACHA_KEY + ':' + activeDataUser, g);
-    if (eq != null) lsSet(EQUIP_KEY + ':' + activeDataUser, eq);
+  function parseObj(raw) {
+    if (raw && typeof raw === 'object') return raw;
+    try { var o = JSON.parse(raw || 'null'); return (o && typeof o === 'object') ? o : null; } catch (e) { return null; }
   }
-  /* 指定ユーザーのデータを展開する。serverState があれば新しい方を採用する */
+  function normalizeCode(code) { return String(code == null ? '' : code).trim().toUpperCase(); }
+
+  /* サイト更新・別端末・別タブとの同期で絶対に巻き戻してはいけない項目だけを
+     base へ other から取り込む（コイン残高そのものは新しい方を採用する従来方式）。
+     - usedCodes: 大文字に正規化して和集合（旧コードの使用済み記録も消さない）
+     - coinAwards: 和集合（二重加算防止）
+     - loginBonus / lastFreeDate: 日付が新しい方（同日なら連続日数が大きい方）
+     戻り値は base を書き換えたかどうか。 */
+  function mergeProtectedGacha(base, other) {
+    if (!base || typeof base !== 'object') return false;
+    var changed = false;
+    function unionList(key, normalize) {
+      var cur = Array.isArray(base[key]) ? base[key] : [];
+      var seen = {}, out = [];
+      cur.concat(other && Array.isArray(other[key]) ? other[key] : []).forEach(function (v) {
+        var n = normalize ? normalize(v) : String(v == null ? '' : v);
+        if (!n || seen[n]) return;
+        seen[n] = true; out.push(n);
+      });
+      var same = out.length === cur.length && out.every(function (v, i) { return v === cur[i]; });
+      if (!same) { base[key] = out; changed = true; }
+    }
+    unionList('usedCodes', normalizeCode);
+    unionList('coinAwards', null);
+    function normBonus(lb) {
+      if (!lb || typeof lb !== 'object') return null;
+      var streak = Math.floor(Number(lb.streak)) || 0;
+      return { lastDate: typeof lb.lastDate === 'string' ? lb.lastDate : null,
+               streak: (streak >= 1 && streak <= 7) ? streak : 0 };
+    }
+    var bLb = normBonus(base.loginBonus), oLb = normBonus(other && other.loginBonus);
+    var winLb = bLb;
+    if (oLb && (!bLb || String(oLb.lastDate || '') > String(bLb.lastDate || '') ||
+        (oLb.lastDate === bLb.lastDate && oLb.streak > bLb.streak))) winLb = oLb;
+    if (winLb && JSON.stringify(base.loginBonus || null) !== JSON.stringify(winLb)) {
+      base.loginBonus = winLb; changed = true;
+    }
+    var oFree = other && typeof other.lastFreeDate === 'string' ? other.lastFreeDate : null;
+    if (oFree && String(oFree) > String(base.lastFreeDate || '')) { base.lastFreeDate = oFree; changed = true; }
+    return changed;
+  }
+
+  /* 現在のコイン残高（ガチャの gems）。未ログインなら null。
+     右上バー等の表示用。ローカル展開分を最優先し、無ければサーバー値を返す。 */
+  function getCoinBalance() {
+    var uid = dataUserId();
+    if (!DEMO_LOGIN && !state.user && !getCachedProfile()) return null;
+    var owner = lsGet(OWNER_KEY);
+    var candidates = [];
+    if (!owner || !uid || owner === uid || DEMO_LOGIN) candidates.push(parseObj(lsGet(GACHA_KEY)));
+    if (uid) candidates.push(parseObj(lsGet(GACHA_KEY + ':' + uid)));
+    if (state.profile) candidates.push(parseObj(state.profile.gacha_state));
+    for (var i = 0; i < candidates.length; i++) {
+      if (candidates[i] && typeof candidates[i].gems === 'number') return candidates[i].gems;
+    }
+    if (state.profile && typeof state.profile.coins === 'number') return state.profile.coins;
+    return 1000; /* ログイン済みでまだデータが無い＝初期コイン */
+  }
+  function notifyCoinsChanged() {
+    try {
+      window.dispatchEvent(new CustomEvent('hub-coins-changed', { detail: { coins: getCoinBalance() } }));
+    } catch (e) { /* noop */ }
+  }
+
+  /* 現在展開中のデータを、指定ユーザーの保存先へ退避する */
+  function stashActiveDataAs(ownerId) {
+    if (!ownerId) return;
+    var g = lsGet(GACHA_KEY), eq = lsGet(EQUIP_KEY);
+    if (g != null) lsSet(GACHA_KEY + ':' + ownerId, g);
+    if (eq != null) lsSet(EQUIP_KEY + ':' + ownerId, eq);
+  }
+  function stashActiveData() {
+    stashActiveDataAs(activeDataUser || lsGet(OWNER_KEY));
+  }
+  /* 指定ユーザーのデータを展開する。serverState があれば新しい方を採用しつつ、
+     使用済みコード・ログボ等は両方からマージして巻き戻らないようにする。 */
   function activateLocalData(userId, serverGacha, serverEquip) {
     userId = userId || dataUserId();
     if (!userId) return null;
+    var owner = lsGet(OWNER_KEY);
     if (activeDataUser && activeDataUser !== userId) stashActiveData();
+    else if (owner && owner !== userId) stashActiveDataAs(owner);
     var localG = lsGet(GACHA_KEY + ':' + userId);
     var localEq = lsGet(EQUIP_KEY + ':' + userId);
-    /* 初回ログイン時は、既存のローカルデータをそのユーザーのものとして引き継ぐ
-       （ただし別ユーザーのデータが展開中なら引き継がない） */
-    if (localG == null && (!activeDataUser || activeDataUser === userId)) localG = lsGet(GACHA_KEY);
-    if (localEq == null && (!activeDataUser || activeDataUser === userId)) localEq = lsGet(EQUIP_KEY);
-    var chosenG = localG, chosenEq = localEq;
+    /* 初回ログイン時は、既存のローカルデータをそのユーザーのものとして引き継ぐ。
+       ただし展開中データの所有者が別人だと分かっている場合は引き継がない
+       （前ユーザーのコイン・使用済みコードが次ユーザーへ移るのを防ぐ）。 */
+    var canInherit = (!activeDataUser || activeDataUser === userId) && (!owner || owner === userId);
+    if (localG == null && canInherit) localG = lsGet(GACHA_KEY);
+    if (localEq == null && canInherit) localEq = lsGet(EQUIP_KEY);
     /* 初期化前のサーバーデータは復活させない */
     if (serverGacha && typeof serverGacha === 'object' && (serverGacha.updatedAt || 0) < (window.__HUB_RESET_AT || 0)) { serverGacha = null; serverEquip = null; }
-    if (serverGacha && typeof serverGacha === 'object') {
-      var localObj = null; try { localObj = JSON.parse(localG || 'null'); } catch (e) {}
-      var serverTime = serverGacha.updatedAt || 0;
-      var localTime = (localObj && localObj.updatedAt) || 0;
-      if (!localObj || serverTime >= localTime) chosenG = JSON.stringify(serverGacha);
+    var localObj = parseObj(localG);
+    var serverObj = (serverGacha && typeof serverGacha === 'object') ? serverGacha : null;
+    var chosenObj = localObj, otherObj = serverObj, choseServer = false;
+    if (serverObj && (!localObj || (serverObj.updatedAt || 0) >= (localObj.updatedAt || 0))) {
+      chosenObj = JSON.parse(JSON.stringify(serverObj)); otherObj = localObj; choseServer = true;
+    } else if (localObj) {
+      chosenObj = JSON.parse(JSON.stringify(localObj));
     }
-    if (serverEquip && typeof serverEquip === 'object' && chosenG === JSON.stringify(serverGacha)) {
+    var merged = false;
+    if (chosenObj) {
+      merged = mergeProtectedGacha(chosenObj, otherObj);
+      if (merged) {
+        /* マージ結果が次回同期でサーバーへ渡るよう、両者より少しだけ新しくする */
+        chosenObj.updatedAt = Math.max(chosenObj.updatedAt || 0, (otherObj && otherObj.updatedAt) || 0) + 1;
+      }
+    }
+    var chosenG = chosenObj ? JSON.stringify(chosenObj) : localG;
+    var chosenEq = localEq;
+    if (serverEquip && typeof serverEquip === 'object' && choseServer) {
       chosenEq = JSON.stringify(serverEquip);
     }
     lsSet(GACHA_KEY, chosenG);
     lsSet(EQUIP_KEY, chosenEq);
     if (chosenG != null) lsSet(GACHA_KEY + ':' + userId, chosenG);
     if (chosenEq != null) lsSet(EQUIP_KEY + ':' + userId, chosenEq);
+    lsSet(OWNER_KEY, userId);
     activeDataUser = userId;
+    notifyCoinsChanged();
+    if (merged && state.user && state.user.id === userId && state.profile) {
+      setTimeout(function () { queueSyncGachaState(); }, 0);
+    }
     return userId;
   }
   function clearActiveData() {
@@ -266,22 +359,31 @@
     activeDataUser = null;
     lsSet(GACHA_KEY, null);
     lsSet(EQUIP_KEY, null);
+    lsSet(OWNER_KEY, null);
+    notifyCoinsChanged();
   }
   var syncTimer = null;
-  /* ガチャ／装備の現在状態を profiles へ保存（デバウンス。列未作成・通信失敗時は黙ってローカルのみ） */
+  /* ガチャ／装備の現在状態を profiles へ保存（デバウンス。列未作成・通信失敗時は黙ってローカルのみ）。
+     送信前に、既知のサーバー状態から使用済みコード・ログボ等を取り込んでから送るので、
+     古いローカル状態でサーバー側の記録を消してしまうことはない。 */
   function syncGachaState() {
     if (DEMO_LOGIN || !state.user || !state.profile) return Promise.resolve(false);
     stashActiveData();
-    var g = null, eq = null;
-    try { g = JSON.parse(lsGet(GACHA_KEY) || 'null'); } catch (e) {}
-    try { eq = JSON.parse(lsGet(EQUIP_KEY) || 'null'); } catch (e) {}
+    var g = parseObj(lsGet(GACHA_KEY));
+    var eq = parseObj(lsGet(EQUIP_KEY));
     if (!g) return Promise.resolve(false);
+    if (mergeProtectedGacha(g, parseObj(state.profile.gacha_state))) {
+      lsSet(GACHA_KEY, JSON.stringify(g));
+      stashActiveData();
+      notifyCoinsChanged();
+    }
     var patch = { gacha_state: g, equip_state: eq, last_free_gacha: g.lastFreeDate || null };
     if (typeof g.gems === 'number') patch.coins = g.gems;
     return getClient().from('profiles').update(patch).eq('id', state.user.id)
       .then(function (res) {
         if (res.error) return false;
         state.profile = Object.assign({}, state.profile, patch);
+        notifyCoinsChanged();
         return true;
       }).catch(function () { return false; });
   }
@@ -432,21 +534,23 @@
   function applyCoinAward(amount, awardId) {
     var g = null;
     try { g = JSON.parse(lsGet(GACHA_KEY) || 'null'); } catch (e) {}
-    if (!g || typeof g !== 'object') g = { gems: 1000, pity: 0, shards: 0, tickets: 0, usedCodes: [], own: {}, log: [], total: 0, mute: false, lastFreeDate: null, updatedAt: 0 };
-    if (g.gems === 30000 && !g.total && !Object.keys(g.own || {}).length) g.gems = 1000;
+    if (!g || typeof g !== 'object') g = { gems: 1000, pity: 0, shards: 0, tickets: 0, usedCodes: [], own: {}, log: [], total: 0, mute: false, lastFreeDate: null, loginBonus: { lastDate: null, streak: 0 }, coinAwards: [], updatedAt: 0 };
+    /* 旧初期値30000の強制リセットは撤去（正当に貯めたコインを更新で減らさない） */
     if (typeof g.gems !== 'number') g.gems = 1000;
     if (!Array.isArray(g.coinAwards)) g.coinAwards = [];
     if (awardId && g.coinAwards.indexOf(awardId) >= 0) return false;
     g.gems += amount;
     if (awardId) { g.coinAwards.push(awardId); if (g.coinAwards.length > 100) g.coinAwards = g.coinAwards.slice(-100); }
     g.updatedAt = Date.now();
+    mergeProtectedGacha(g, null);
     lsSet(GACHA_KEY, JSON.stringify(g));
     stashActiveData();
+    notifyCoinsChanged();
     return true;
   }
   function addCoins(amount, awardId) {
     amount = Number(amount);
-    if ([50, 100, 150, 200, 250].indexOf(amount) < 0) return Promise.resolve(false);
+    if ([10, 50, 100, 150, 200, 250].indexOf(amount) < 0) /* 10はファイブボンバー失敗時 */ return Promise.resolve(false);
     return init().then(function () {
       if (DEMO_LOGIN) { activateLocalData('demo', null, null); return applyCoinAward(amount, awardId); }
       if (!state.user) return false; /* 未ログインは対象外 */
@@ -857,7 +961,7 @@
         if (loading.parentNode) loading.parentNode.removeChild(loading);
         video.style.opacity = '1';
         /* ユーザー操作起点なので、再生が始まったら音声を戻す（拒否されても再生は続く） */
-        try { video.muted = false; video.volume = 1; } catch (e) {}
+        try { video.muted = false; video.volume = (window.HubVolume ? HubVolume.get() : 1); } catch (e) {}
       }
       function onLoadedData() {
         if (!videoStarted) { var pp = null; try { pp = video.play(); } catch (e) {} if (pp && pp.catch) pp.catch(function () {}); }
@@ -1106,6 +1210,9 @@
     stashActiveData: stashActiveData,
     syncGachaState: syncGachaState,
     queueSyncGachaState: queueSyncGachaState,
+    getCoinBalance: getCoinBalance,
+    mergeProtectedGacha: mergeProtectedGacha,
+    normalizeCode: normalizeCode,
     onChange: function (fn) { listeners.push(fn); }
   };
 

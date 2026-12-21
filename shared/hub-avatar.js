@@ -4,6 +4,215 @@
    - HubAvatar.myDeco(): 自分の装備を同期用に取得（未所持アイテムは除外済み）
    - HubAvatar.myName(): ゲーム側で使っている名前（poketap-name 等）から推定
 */
+/* ゲーム置き場 共通音量（全ゲーム共通）
+   - 各ゲームは個別に AudioContext を作り destination へ直接つなぐため、
+     AudioNode.connect が destination へ向かう場合だけ共通マスターゲインを
+     挟んで音量を一括調整する（ゲーム本体のSE実装は変更しない）。
+   - 音量は localStorage "hub-se-volume"（0〜1）に保存し、全ゲームで共有。
+   - スピーカー（.sound-toggle / #seBtn / .mute-btn 等）にカーソルを合わせる
+     かフォーカスすると音量スライダーが出る。タッチでは長押しで開く
+     （通常タップのオン・オフは従来通り）。スピーカー上で矢印キーでも調整可。 */
+window.HubVolume = window.HubVolume || (function(){
+  var KEY = "hub-se-volume";
+  var volume = 1;
+  try {
+    var saved = parseFloat(localStorage.getItem(KEY));
+    if (isFinite(saved)) volume = Math.min(1, Math.max(0, saved));
+  } catch(e){}
+  var listeners = [];
+  var masters = [];                 /* [{ctx, gain}] */
+  var masterByCtx = (typeof WeakMap !== "undefined") ? new WeakMap() : null;
+
+  function applyToMasters(){
+    masters = masters.filter(function(m){ return m.ctx && m.ctx.state !== "closed"; });
+    masters.forEach(function(m){
+      try {
+        if (m.gain.gain.setTargetAtTime) m.gain.gain.setTargetAtTime(volume, m.ctx.currentTime, 0.015);
+        else m.gain.gain.value = volume;
+      } catch(e){ try { m.gain.gain.value = volume; } catch(e2){} }
+    });
+  }
+  function set(v, opts){
+    v = Number(v);
+    if (!isFinite(v)) return volume;
+    volume = Math.min(1, Math.max(0, v));
+    try { localStorage.setItem(KEY, String(volume)); } catch(e){}
+    applyToMasters();
+    listeners.slice().forEach(function(fn){ try { fn(volume); } catch(e){} });
+    try { window.dispatchEvent(new CustomEvent("hub-volume-changed", { detail:{ volume:volume } })); } catch(e){}
+    if (opts && opts.preview) preview();
+    return volume;
+  }
+  function get(){ return volume; }
+
+  /* destination への接続だけマスターゲイン経由にする */
+  try {
+    if (window.AudioNode && AudioNode.prototype.connect && !AudioNode.prototype.connect.__hubVolume) {
+      var origConnect = AudioNode.prototype.connect;
+      var patched = function(dest){
+        var ctx = this.context;
+        var isRealtime = ctx && ((window.AudioContext && ctx instanceof window.AudioContext) ||
+                                 (window.webkitAudioContext && ctx instanceof window.webkitAudioContext));
+        if (isRealtime && dest && window.AudioDestinationNode && dest instanceof window.AudioDestinationNode) {
+          var master = masterByCtx ? masterByCtx.get(ctx) : null;
+          if (!master) {
+            master = ctx.createGain();
+            master.gain.value = volume;
+            origConnect.call(master, ctx.destination);
+            if (masterByCtx) masterByCtx.set(ctx, master);
+            masters.push({ ctx:ctx, gain:master });
+          }
+          origConnect.call(this, master, arguments[1] || 0, 0);
+          return dest; /* 従来の connect の戻り値（接続先）を返す */
+        }
+        return origConnect.apply(this, arguments);
+      };
+      patched.__hubVolume = true;
+      AudioNode.prototype.connect = patched;
+    }
+  } catch(e){ /* 挟めなくても従来通り音は出る */ }
+
+  var previewCtx = null;
+  function preview(){
+    if (volume <= 0) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      previewCtx = previewCtx || new Ctx();
+      if (previewCtx.state === "suspended") previewCtx.resume();
+      var o = previewCtx.createOscillator(), g = previewCtx.createGain();
+      var t = previewCtx.currentTime;
+      o.type = "sine"; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.12, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g); g.connect(previewCtx.destination);
+      o.start(t); o.stop(t + 0.2);
+    } catch(e){}
+  }
+
+  /* ---- スライダーのポップオーバー ---- */
+  var SELECTOR = ".sound-toggle,#seBtn,#seToggle,#btn-sound,#soundBtn,.mute-btn,#mute";
+  var pop = null, slider = null, pct = null, hideTimer = null, currentBtn = null;
+  function ensurePop(){
+    if (pop) return pop;
+    var style = document.createElement("style");
+    style.textContent =
+      "#hubVolPop{position:fixed;z-index:420;display:flex;align-items:center;gap:8px;" +
+      "background:rgba(11,18,34,.94);border:1px solid rgba(255,255,255,.3);border-radius:999px;" +
+      "padding:8px 14px;color:#f5f7ff;font-weight:800;font-size:12.5px;box-shadow:0 10px 28px rgba(0,0,0,.5);" +
+      "opacity:0;pointer-events:none;transform:translateY(-4px);transition:opacity .15s,transform .15s}" +
+      "#hubVolPop.show{opacity:1;pointer-events:auto;transform:none}" +
+      "#hubVolPop input[type=range]{width:120px;accent-color:#ffc21f;cursor:pointer;touch-action:pan-x}" +
+      "#hubVolPop .pct{min-width:38px;text-align:right;font-variant-numeric:tabular-nums}";
+    document.head.appendChild(style);
+    pop = document.createElement("div");
+    pop.id = "hubVolPop";
+    pop.innerHTML = '<span aria-hidden="true">音量</span>' +
+      '<input type="range" min="0" max="100" step="1" aria-label="効果音の音量">' +
+      '<span class="pct"></span>';
+    document.body.appendChild(pop);
+    slider = pop.querySelector("input");
+    pct = pop.querySelector(".pct");
+    slider.addEventListener("input", function(){ set(Number(slider.value) / 100); syncPop(); });
+    slider.addEventListener("change", function(){ preview(); });
+    pop.addEventListener("mouseenter", cancelHide);
+    pop.addEventListener("mouseleave", scheduleHide);
+    pop.addEventListener("focusin", cancelHide);
+    pop.addEventListener("focusout", scheduleHide);
+    return pop;
+  }
+  function syncPop(){
+    if (!pop) return;
+    slider.value = String(Math.round(volume * 100));
+    pct.textContent = Math.round(volume * 100) + "%";
+  }
+  function show(btn){
+    if (!btn || !document.body) return;
+    var r = btn.getBoundingClientRect();
+    if (!r.width && !r.height) return; /* 非表示のスピーカーには出さない */
+    ensurePop();
+    currentBtn = btn;
+    cancelHide();
+    syncPop();
+    pop.style.top = Math.min(window.innerHeight - 56, r.bottom + 8) + "px";
+    pop.style.right = Math.max(8, window.innerWidth - r.right) + "px";
+    pop.style.left = "auto";
+    pop.classList.add("show");
+  }
+  function hide(){
+    if (pop) pop.classList.remove("show");
+    currentBtn = null;
+  }
+  function scheduleHide(){
+    cancelHide();
+    hideTimer = setTimeout(hide, 300);
+  }
+  function cancelHide(){ if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } }
+  function speakerOf(el){
+    return (el && el.closest) ? el.closest(SELECTOR) : null;
+  }
+  document.addEventListener("mouseover", function(e){
+    var b = speakerOf(e.target);
+    if (b) show(b);
+  });
+  document.addEventListener("mouseout", function(e){
+    var b = speakerOf(e.target);
+    if (!b) return;
+    var to = e.relatedTarget;
+    if (to && (speakerOf(to) === b || (pop && pop.contains(to)))) return;
+    scheduleHide();
+  });
+  document.addEventListener("focusin", function(e){
+    var b = speakerOf(e.target);
+    if (b) show(b);
+    else if (pop && pop.contains(e.target)) cancelHide();
+  });
+  document.addEventListener("focusout", function(e){
+    if (speakerOf(e.target) || (pop && pop.contains(e.target))) scheduleHide();
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape") { hide(); return; }
+    var b = speakerOf(e.target);
+    if (!b) return;
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") { e.preventDefault(); set(volume + 0.05); show(b); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowLeft") { e.preventDefault(); set(volume - 0.05); show(b); }
+  });
+  /* タッチ: 長押しでスライダーを開き、その後のクリック（オン・オフ切替）は止める */
+  var pressTimer = null, suppressClickUntil = 0;
+  document.addEventListener("touchstart", function(e){
+    var b = speakerOf(e.target);
+    if (!b) return;
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(function(){
+      suppressClickUntil = Date.now() + 700;
+      show(b);
+    }, 450);
+  }, { passive:true });
+  ["touchend", "touchcancel", "touchmove"].forEach(function(type){
+    document.addEventListener(type, function(){ clearTimeout(pressTimer); }, { passive:true });
+  });
+  document.addEventListener("click", function(e){
+    if (Date.now() < suppressClickUntil && speakerOf(e.target)) {
+      e.preventDefault(); e.stopPropagation();
+      suppressClickUntil = 0;
+    }
+  }, true);
+  window.addEventListener("storage", function(e){
+    if (e.key !== KEY) return;
+    var v = parseFloat(e.newValue);
+    if (isFinite(v)) { volume = Math.min(1, Math.max(0, v)); applyToMasters(); syncPop(); }
+  });
+
+  return {
+    get: get,
+    set: set,
+    onChange: function(fn){ listeners.push(fn); },
+    showFor: show,
+    hide: hide
+  };
+})();
+
 window.HubAvatar = (function(){
   var NAME_KEYS = ["poketap-name","poketen-name","dasen-name","hitokotoba-name","hilo-name"];
   var currentName = null;   /* このページで使っている名前（入力欄・室内プレイヤーと一致させる） */
@@ -21,6 +230,26 @@ window.HubAvatar = (function(){
     if (isDemoLogin()) return "デモ";
     try { var c = JSON.parse(localStorage.getItem("gamehub_profile_cache") || "null"); return c && c.name ? c.name : null; }
     catch(e){ return null; }
+  }
+  /* 所持コイン（ログイン中のみ、未ログインは null）。account.js があればその値を、
+     無いページ（hilo等）では展開中のガチャ保存データから読む。 */
+  function coinBalance(){
+    if (!accountName()) return null;
+    try {
+      if (window.GameHubAccount && GameHubAccount.getCoinBalance) return GameHubAccount.getCoinBalance();
+    } catch(e){}
+    try {
+      var cache = JSON.parse(localStorage.getItem("gamehub_profile_cache") || "null");
+      var owner = localStorage.getItem("deco-gacha-owner-v1");
+      var keys = [];
+      if (!owner || !cache || !cache.id || owner === cache.id) keys.push("deco-gacha-v1");
+      if (cache && cache.id) keys.push("deco-gacha-v1:" + cache.id);
+      for (var i = 0; i < keys.length; i++) {
+        var g = JSON.parse(localStorage.getItem(keys[i]) || "null");
+        if (g && typeof g.gems === "number") return g.gems;
+      }
+    } catch(e){}
+    return 1000; /* ログイン済みでデータ未作成＝初期コイン */
   }
   function myName(){
     var an = accountName(); if (an) return an;
@@ -227,6 +456,8 @@ window.HubAvatar = (function(){
       "#hubBar .self .nm{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
       "#hubBar .gbtn{padding:7px 11px;border-radius:999px;font-weight:800;font-size:12.5px;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);border:0;cursor:pointer;white-space:nowrap}" +
       "#hubBar .gbtn:disabled{opacity:.55;cursor:not-allowed;color:#8b93a7;background:linear-gradient(180deg,#3a4152,#252b38);filter:grayscale(1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}" +
+      "#hubBar .coins{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;font-weight:900;font-size:12.5px;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);white-space:nowrap;font-variant-numeric:tabular-nums}" +
+      "#hubBar .coins[hidden]{display:none}" +
       "#hubBar .bbtn{padding:7px 10px;border-radius:999px;font-weight:800;font-size:12.5px;color:#eaf0ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);cursor:pointer;white-space:nowrap}" +
       /* ゲーム中は名前だけ畳んで小さくし、ガチャボタンは見えたまま暗く無効化する */
       "#hubBar.started .self .nm{display:none}" +
@@ -235,6 +466,7 @@ window.HubAvatar = (function(){
     var bar = document.createElement("div");
     bar.id = "hubBar";
     bar.innerHTML = '<span class="self" id="hubBarSelf"></span>' +
+      '<span class="coins" id="hubBarCoins" hidden title="所持コイン"></span>' +
       '<button class="gbtn" id="hubBarGacha" type="button">ガチャ</button>' +
       '<button class="bbtn" id="hubBarBack" type="button">ゲーム置き場へ</button>';
     document.body.appendChild(bar);
@@ -382,8 +614,26 @@ window.HubAvatar = (function(){
       var open = Date.now() - ts < 4000;
       if (open !== lastOpen){ lastOpen = open; try { if (opts.onPresence) opts.onPresence(open); } catch(e){} }
     }
+    function updateCoins(){
+      var el = bar.querySelector("#hubBarCoins");
+      if (!el) return;
+      var coins = coinBalance();
+      if (coins == null) { el.hidden = true; el.textContent = ""; return; }
+      el.hidden = false;
+      el.textContent = "🪙 " + Number(coins).toLocaleString("ja-JP");
+      el.setAttribute("aria-label", "所持コイン " + coins);
+    }
+    window.addEventListener("hub-coins-changed", updateCoins);
+    window.addEventListener("storage", function(e){
+      if (e.key && e.key.indexOf("deco-gacha-v1") === 0) updateCoins();
+    });
+    /* ログイン済みなら一度だけサーバー状態を取り直してコイン表示を最新にする */
+    if (accountName() && window.GameHubAccount && GameHubAccount.init) {
+      try { GameHubAccount.init().then(function(){ tick(); }).catch(function(){}); } catch(e){}
+    }
     tick();
-    setInterval(tick, 1000);
+    updateCoins();
+    setInterval(function(){ tick(); updateCoins(); }, 1000);
   }
-  return { openLoginModal: openLoginModal, isDemoLogin: isDemoLogin, myDeco: myDeco, myName: myName, setName: setName, setSelf: setSelf, accountName: accountName, applyLoginName: applyLoginName, mountBar: mountBar, html: html, selfHTML: selfHTML, toast: toast };
+  return { coinBalance: coinBalance, openLoginModal: openLoginModal, isDemoLogin: isDemoLogin, myDeco: myDeco, myName: myName, setName: setName, setSelf: setSelf, accountName: accountName, applyLoginName: applyLoginName, mountBar: mountBar, html: html, selfHTML: selfHTML, toast: toast };
 })();

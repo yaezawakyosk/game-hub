@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261219f"></script>
-<script src="../shared/room-peer.js?v=20261219j"></script>
+<script src="../shared/peerjs.min.js?v=20261222b"></script>
+<script src="../shared/room-peer.js?v=20261222b"></script>
 <style>
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -423,11 +423,11 @@
     .room-code .code{font-size:26px}
   }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261220a">
-<script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261220a"></script>
-<script src="../account.js?v=20261221b"></script>
-<script src="../shared/coin-award.js?v=20261221b"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261222b">
+<script src="../shared/deco.js?v=20261222b"></script>
+<script src="../shared/hub-avatar.js?v=20261222b"></script>
+<script src="../account.js?v=20261222b"></script>
+<script src="../shared/coin-award.js?v=20261222b"></script>
 <style>
   /* 右上共通バー（アイコン・ガチャ・ゲーム置き場へ）とスピーカーに重ならないよう上部に余白を確保 */
   body{padding-top:78px}
@@ -928,11 +928,13 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
     <section class="rules" aria-label="遊び方">
       <h2>遊び方</h2>
       <ol>
+        <li>3〜6人で遊ぶ（2人では開始できない）</li>
         <li>最初の人が絵を描く（お題／自由は部屋設定で選択）</li>
         <li>次の人は直前の絵を見て、しりとりの続きを描く</li>
         <li>描き終わったら、その絵の言葉を決めて送信（発表まで秘密）</li>
         <li>言葉はひらがな・カタカナで2文字以上。「ん」で終わる言葉は不可</li>
         <li>全員終わったら、絵と言葉を順番に発表。最後までつながっていたら成功</li>
+        <li>描いていない人は、待ち時間に落書き帳で自由に描ける（自分だけに見える）</li>
       </ol>
     </section>
   </section>
@@ -951,7 +953,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
 
     <!-- ロビー -->
     <div id="lobbyPanel" class="card lobby-card hidden">
-      <h2 class="phase-title">メンバー（<span id="lobbyCount">1</span>人）</h2>
+      <h2 class="phase-title">メンバー（<span id="lobbyCount">1</span>人／3〜6人）</h2>
       <div class="member-list" id="lobbyMembers"></div>
       <div class="settings">
         <h3>設定</h3>
@@ -1179,6 +1181,21 @@ var audioCtx = null;
 var confirmLeave = false;
 var confirmSubmit = false;
 var lastSoundEvent = -1;
+/* ホスト基準時刻との差（ms）。turnDeadline はホストの時計で決まるため、
+   ゲストは受信した hostNow から差を推定して残り時間を出す（端末の時計ずれ対策） */
+var clockOffsetMs = 0;
+var clockOffsetKnown = false;
+function hostNowMs(){ return Date.now() + (isHost ? 0 : clockOffsetMs); }
+function noteHostNow(hostNow){
+  if(isHost || typeof hostNow !== "number" || !isFinite(hostNow)) return;
+  /* サンプル = 真の差 − 通信遅延。遅延が小さいほど大きい値になるので最大値を残す */
+  var sample = hostNow - Date.now();
+  if(!clockOffsetKnown || sample > clockOffsetMs){
+    clockOffsetMs = sample;
+    clockOffsetKnown = true;
+  }
+}
+function resetClockOffset(){ clockOffsetMs = 0; clockOffsetKnown = false; }
 
 /* 描画ローカル状態 */
 var drawTurnKey = "";
@@ -1259,7 +1276,7 @@ function myDeco(){
 function newLobbyState(code, hostPlayer){
   return {
     phase:"lobby", roomCode:code, hostId:hostPlayer.id, successorId:null,
-    players:[hostPlayer], laps:1, firstMode:"prompt", timeLimit:0, turnDeadline:null,
+    players:[hostPlayer], laps:1, firstMode:"prompt", timeLimit:0, turnDeadline:null, hostNow:null,
     prompt:null, entries:[], currentIndex:0,
     revealStep:0, verdict:null, coinAward:null,
     eventId:0, lastEvent:{id:0,kind:"info",text:""}
@@ -1364,6 +1381,7 @@ function computeVerdict(st){
 /* ============ ホスト: 配信 ============ */
 function broadcast(){
   if(!isHost || !state) return;
+  state.hostNow = Date.now(); /* ゲストが時計の差を推定するためのホスト基準時刻 */
   if(window.HubCoins) HubCoins.ensureAward(state,"esiritori",state.phase==="finished");
   state.successorId = successorOf(state);
   viewState = sanitizeFor(state,myId);
@@ -1382,7 +1400,7 @@ function broadcast(){
 /* ============ ホスト: ゲーム進行 ============ */
 function startGame(){
   if(!isHost || !state || state.phase!=="lobby") return;
-  if(state.players.length<2) return;
+  if(state.players.length<3) return; /* 3〜6人（2人では開始不可） */
   if(state.players.some(function(p){return !p.online;})) return;
   if(state.players.some(function(p){return p.gachaOpen;})) return;
   if(!state.firstMode) state.firstMode="prompt";
@@ -1556,11 +1574,14 @@ function backToEntry(msg){
   cleanupPeer();
   state=null; viewState=null; backupState=null;
   isHost=false; reconnecting=false;
+  resetClockOffset();
   clearTimeout(reconnectTimer);
   confirmLeave=false; confirmSubmit=false;
   submitPending=false; clearTimeout(submitTimer);
   drawTurnKey=""; contextKey=""; lockedWord="";
+  if(typeof endDoodleStroke==="function") endDoodleStroke();
   document.body.classList.remove("drawing-mode");
+  document.body.classList.remove("waiting-mode");
   document.body.classList.remove("reveal-mode");
   $("roomScreen").classList.add("hidden");
   $("entryScreen").classList.remove("hidden"); $("entryHero").classList.remove("hidden");
@@ -1664,6 +1685,7 @@ function connectToHost(callback){
   conn.on("data",function(data){
     if(!data) return;
     if(data.type==="state"){
+      noteHostNow(data.state && data.state.hostNow);
       state=data.state; viewState=data.state;
       reconnecting=false; reconnectTries=0;
       hideReconnectBar();
@@ -1813,7 +1835,7 @@ function kickPlayer(pid){
       return !remove;
     });
     state.currentIndex-=removedBeforeCurrent;
-    if(state.players.length<2){
+    if(state.players.length<3){
       state.phase="lobby"; state.entries=[]; state.prompt=null; state.turnDeadline=null; state.currentIndex=0; state.verdict=null;
       pushEvent("info","人数が足りなくなったのでロビーに戻りました。");
     }else if(state.currentIndex>=state.entries.length){
@@ -1824,7 +1846,7 @@ function kickPlayer(pid){
       var next=playerById(state,state.entries[state.currentIndex].playerId);
       pushEvent("info","次は"+(next?next.name:"")+"の番。");
     }
-  }else if(state.phase!=="lobby" && state.players.length<2){
+  }else if(state.phase!=="lobby" && state.players.length<3){
     state.phase="lobby"; state.entries=[]; state.prompt=null; state.turnDeadline=null; state.currentIndex=0; state.verdict=null;
     pushEvent("info","人数が足りなくなったのでロビーに戻りました。");
   }
@@ -1850,6 +1872,7 @@ function becomeHost(){
   if(oldHost) oldHost.online=false;
   state.hostId=myId;
   isHost=true;
+  resetClockOffset(); /* 自分がホストになったら自分の時計が基準 */
   conns={};
   reconnecting=false;
   pushEvent("info","ホストが切り替わりました。新しいホストは"+myName+"です。");
@@ -1883,6 +1906,7 @@ function becomeHost(){
 }
 function startReconnect(){
   if(reconnecting) return;
+  resetClockOffset(); /* 引き継いだ新ホストの時計で推定し直す */
   reconnecting=true;
   reconnectTries=0;
   showReconnectBar("ホストに再接続中…");
@@ -2476,15 +2500,16 @@ function tickTimer(){
   var chip=$("timerChip");
   var st=viewState;
   var active=!!(st && st.phase==="drawing" && st.turnDeadline);
+  var now=hostNowMs(); /* 期限はホスト時刻基準なので、ゲストは推定したホスト時刻で比べる */
   if(chip){
     chip.classList.toggle("hidden",!active);
     if(active){
-      var remain=st.turnDeadline-Date.now();
+      var remain=st.turnDeadline-now;
       chip.textContent="残り "+formatRemain(remain);
       chip.classList.toggle("urgent",remain<=10000);
     }
   }
-  if(!active || Date.now()<st.turnDeadline) return;
+  if(!active || now<st.turnDeadline) return;
   var entry=currentEntry(st);
   if(!entry) return;
   var key=entry.uid||(st.currentIndex+"-"+entry.playerId);
@@ -2505,7 +2530,7 @@ function tickTimer(){
       toast("時間切れ！ 言葉を決めて送信してね");
       openSubmitModal(true);
     }
-  }else if(isHost && Date.now()>st.turnDeadline+20000){
+  }else if(isHost && now>st.turnDeadline+20000){
     /* 描き手が言葉入力のまま止まっていたら、猶予のあと番を飛ばす */
     if(timerFiredKey==="host-"+key) return;
     timerFiredKey="host-"+key;
@@ -2658,11 +2683,12 @@ function render(){
     }
   }
   if(inLobby){
+    if(typeof doodleDrawing!=="undefined" && doodleDrawing) endDoodleStroke();
     document.body.classList.remove("drawing-mode");
     document.body.classList.remove("waiting-mode");
     document.body.classList.remove("reveal-mode");
     $("lobbyMembers").innerHTML=st.players.map(function(p){return memberHtml(p,st,true);}).join("");
-     $("lobbyCount").textContent=st.players.filter(function(p){return p.online;}).length;
+     $("lobbyCount").textContent=st.players.length; /* 開始判定（3〜6人）と同じ登録人数で出す */
     $("lapBtns").innerHTML=[1,2].map(function(n){
       return '<button type="button" class="round-btn'+(st.laps===n?" selected":"")+'" data-act="laps" data-n="'+n+'"'
         +(isHost?"":" disabled")+">"+n+"周</button>";
@@ -2679,16 +2705,21 @@ function render(){
     }).join("");
     $("startBtn").classList.toggle("hidden",!isHost);
     $("guestWait").classList.toggle("hidden",isHost);
+    var n=st.players.length;
+    if(!isHost){
+      $("guestWait").textContent=n<3
+        ? "あと"+(3-n)+"人集まると開始できるよ（3〜6人）"
+        : "ホストの開始を待っています…";
+    }
     if(isHost){
-      var n=st.players.length;
       var offline=st.players.some(function(p){return !p.online;});
       var gachaOpen=st.players.some(function(p){return p.gachaOpen;});
       var msg="";
-      if(n>=2 && offline) msg='<span class="phrase">切断中のプレイヤーがいるよ。</span><span class="phrase">再接続を待つか、外してね。</span>';
+      if(n>=3 && offline) msg='<span class="phrase">切断中のプレイヤーがいるよ。</span><span class="phrase">再接続を待つか、外してね。</span>';
       $("lobbyError").innerHTML=msg;
-      $("startBtn").disabled=n<2 || !!msg || gachaOpen;
+      $("startBtn").disabled=n<3 || !!msg || gachaOpen;
       $("startBtn").textContent=gachaOpen ? "ガチャを開いている人がいます"
-        : (n<2 ? "あと1人必要です（2人から開始できます）" : "ゲーム開始（"+n+"人）");
+        : (n<3 ? "あと"+(3-n)+"人必要です（3人から開始できます）" : "ゲーム開始（"+n+"人）");
     }
     return;
   }
@@ -2712,6 +2743,11 @@ function render(){
   document.body.classList.toggle("reveal-mode",st.phase==="reveal"||st.phase==="finished");
   $("drawPanel").classList.toggle("hidden",!myTurn);
   $("waitPanel").classList.toggle("hidden",!(st.phase==="drawing" && !myTurn));
+  /* 落書き中に自分の番・発表へ移ったら、描きかけの線をそこで確定させる
+     （非表示のまま pointerup を取り逃して、次の待ち時間に線が暴れるのを防ぐ） */
+  if($("waitPanel").classList.contains("hidden") && typeof doodleDrawing!=="undefined" && doodleDrawing){
+    endDoodleStroke();
+  }
   $("revealPanel").classList.toggle("hidden",st.phase!=="reveal");
   $("finishedPanel").classList.toggle("hidden",st.phase!=="finished");
 

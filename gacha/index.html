@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>きせかえガチャ</title>
-<link rel="stylesheet" href="../shared/deco.css?v=20261220a">
-<script src="../shared/deco.js?v=20261219f"></script>
-<script src="../account.js?v=20261221b"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261222b">
+<script src="../shared/deco.js?v=20261222b"></script>
+<script src="../shared/hub-avatar.js?v=20261222b"></script>
+<script src="../account.js?v=20261222b"></script>
 <script>/* ログイン中ユーザーのガチャ／装備データを展開（ユーザーごとに分離） */
 try{ if(window.GameHubAccount) GameHubAccount.activateLocalData(); }catch(e){}
 </script>
@@ -174,7 +175,7 @@ const SETTINGS={
   rates:{LEGEND:1.0, UR:2.0, SSR:5.0, SR:8.0, R:10.0, N:20.0, UC:24.0, C:30.0},  // レア度ごとの確率(%)
   pickupShare:0.7,
   cutWords:{SSR:"出現", UR:"顕現", LEGEND:"降臨"},
-  codes:{"WELCOME10":1,"POKETEN":1,"KARAAGE":1,"TOMOYASU":1,"MOAIHAGE":1},  // コード: 10連チケット枚数（1コード1回まで）  // 演出バナーの言葉(「SSR ○○」の○○部分)
+  codes:{"KAIKINTARO":1,"KARAAGE":1,"TOMOYASU":1,"WELCOME10":1,"XVIDEOS":1},  // コード: 10連チケット枚数（1コード1回まで、大文字小文字問わず。旧コードの使用済み記録は消さない）  // 演出バナーの言葉(「SSR ○○」の○○部分)
 
   characters:[
 {id:"i306edc235f", image:"", rarity:"C", name:"すし", title:"アイコン", line:"ロビーで使えるアイコン"},
@@ -745,10 +746,37 @@ const KEY="deco-gacha-v1";
 const fresh=()=>({gems:SETTINGS.startGems,pity:0,shards:0,tickets:0,usedCodes:[],own:{},log:[],total:0,mute:false,lastFreeDate:null,loginBonus:{lastDate:null,streak:0},updatedAt:0});
 let S=fresh();
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
-const fixInitialCoins=st=>{if(st&&st.gems===30000&&!st.total&&!Object.keys(st.own||{}).length)st.gems=SETTINGS.startGems;return st};
-fixInitialCoins(S);
+/* 旧初期値30000の強制リセットは撤去（正当に貯めたコインを更新で減らさない） */
 const todayKey=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-const save=()=>{S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{if(window.GameHubAccount)GameHubAccount.queueSyncGachaState()}catch(e){}};
+/* 使用済みコード・ログボ・無料日・配布履歴は、古い状態で上書きして巻き戻さない */
+const mergeProtected=(base,other)=>{try{return !!(window.GameHubAccount&&GameHubAccount.mergeProtectedGacha(base,other))}catch(e){return false}};
+const save=()=>{
+ try{ /* 別タブで使ったコード／受け取ったログボを、こちらの保存で消さない */
+  const stored=JSON.parse(localStorage.getItem(KEY)||"null");
+  const owner=localStorage.getItem("deco-gacha-owner-v1");
+  const cache=JSON.parse(localStorage.getItem("gamehub_profile_cache")||"null");
+  if(stored&&(!owner||!cache||!cache.id||owner===cache.id))mergeProtected(S,stored);
+ }catch(e){}
+ S.updatedAt=Date.now();
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+ try{window.dispatchEvent(new CustomEvent("hub-coins-changed",{detail:{coins:S.gems}}))}catch(e){}
+ try{if(window.GameHubAccount)GameHubAccount.queueSyncGachaState()}catch(e){}
+};
+/* ログイン判定・別タブ・別端末同期で保存データが新しくなっていたらそちらを正とする。
+   コード交換とログボ受取の直前に必ず呼ぶ（二重受取・使用済み復活の防止）。 */
+function refreshStateFromStorage(){
+ try{
+  const stored=JSON.parse(localStorage.getItem(KEY)||"null");
+  if(stored&&(stored.updatedAt||0)>=(S.updatedAt||0)){
+   const next=Object.assign(fresh(),stored);
+   mergeProtected(next,S);
+   S=next;
+   if(typeof hud==="function")hud();
+   return true;
+  }
+ }catch(e){}
+ return false;
+}
 
 // ---- 音 ----
 let AC,bus,wet,nbuf;
@@ -1244,6 +1272,7 @@ function lbDenyClose(){ /* 受け取るまでは閉じられない */
 }
 $("lbClaim").onclick=()=>{
  if(lbClaimed){lbClose();return}
+ refreshStateFromStorage(); /* 別タブで受け取り済みなら二重に加算しない */
  const day=lbPendingDay(); /* 押した時点でもう一度判定（二重加算・日付またぎ防止） */
  if(!day){lbClaimed=true;lbRender();return}
  lbDay=day;lbClaimed=true;
@@ -1278,10 +1307,7 @@ function maybeLoginBonus(){
  try{
   const ov=$("lbOverlay");
   if(!ov||ov.classList.contains("show")||lbClaimed)return;
-  try{ /* ログイン判定で展開し直された保存データが新しければそちらを正とする */
-   const stored=JSON.parse(localStorage.getItem(KEY)||"null");
-   if(stored&&(stored.updatedAt||0)>=(S.updatedAt||0)){S=fixInitialCoins(Object.assign(fresh(),stored));hud()}
-  }catch(e){}
+  refreshStateFromStorage(); /* ログイン判定で展開し直された保存データが新しければそちらを正とする */
   lbDay=lbPendingDay();
   if(!lbDay)return; /* 今日すでに受け取り済み */
   lbChecked=true;lbClaimed=false;lbRender();
@@ -1343,14 +1369,16 @@ document.addEventListener("click",e=>{
 $("mEx").onclick=()=>openExchange();
 $("bTicket").onclick=()=>{if((S.tickets||0)>0)summon(10,true)};
 $("mCode").onclick=()=>{
- open_("コード入力",`<div style="text-align:center"><p style="margin:0 0 10px">コードを入力すると10連チケットがもらえます</p><input id="codeIn" type="text" placeholder="コードを入力" style="width:80%;padding:10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;text-align:center;font-size:15px;text-transform:uppercase"><div style="margin-top:12px"><button id="codeGo" style="padding:9px 30px;border-radius:99px;background:var(--gold);border:none;font-weight:700;cursor:pointer">交換する</button></div><p id="codeMsg" style="margin:10px 0 0;min-height:1.2em"></p></div>`);
+ open_("コード入力",`<div style="text-align:center"><p style="margin:0 0 10px">コードを入力すると10連チケットがもらえます</p><input id="codeIn" type="text" placeholder="コードを入力" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:80%;padding:10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;text-align:center;font-size:15px;text-transform:uppercase"><div style="margin-top:12px"><button id="codeGo" style="padding:9px 30px;border-radius:99px;background:var(--gold);border:none;font-weight:700;cursor:pointer">交換する</button></div><p id="codeMsg" style="margin:10px 0 0;min-height:1.2em"></p></div>`);
  $("codeGo").onclick=()=>{
-  const code=($("codeIn").value||"").trim().toUpperCase();
+  refreshStateFromStorage(); /* 別タブ／同期で使用済みになっていたら復活させない */
+  const code=($("codeIn").value||"").trim().toUpperCase(); /* 大文字小文字は問わない */
   const msg=$("codeMsg");
   if(!code){msg.textContent="コードを入力してください";return}
   if(!(code in SETTINGS.codes)){msg.textContent="コードが違います";return}
-  if((S.usedCodes||[]).includes(code)){msg.textContent="このコードは使用済みです";return}
-  S.usedCodes=[...(S.usedCodes||[]),code];S.tickets=(S.tickets||0)+SETTINGS.codes[code];
+  const used=(S.usedCodes||[]).map(c=>String(c).trim().toUpperCase());
+  if(used.includes(code)){msg.textContent="このコードは使用済みです";return}
+  S.usedCodes=[...used,code];S.tickets=(S.tickets||0)+SETTINGS.codes[code];
   save();hud();
   msg.textContent=`10連チケットを${SETTINGS.codes[code]}枚もらいました！(所持 ${S.tickets}枚)`;
  };
@@ -1426,8 +1454,26 @@ setInterval(()=>{if(!busy)hud()},30000); /* 日付が変わったら無料表示
       var server=profile.gacha_state;
       if(typeof S==="undefined" || window.__summoning) return;
       if((server.updatedAt||0) < (window.__HUB_RESET_AT||0)) return;
-      if((S.updatedAt||0) >= (server.updatedAt||0)) return;
-      S=fixInitialCoins(Object.assign(fresh(), server));
+      var stored=null;
+      try{ stored=JSON.parse(localStorage.getItem("deco-gacha-v1")||"null"); }catch(e){}
+      var localBase=(stored&&(stored.updatedAt||0)>=(S.updatedAt||0))?stored:S;
+      if((localBase.updatedAt||0) >= (server.updatedAt||0)){
+        /* ローカルが新しい場合も、サーバー側の使用済みコード・ログボ等だけは取り込む */
+        var mergedLocal=Object.assign(fresh(), localBase);
+        var changed=false;
+        try{ changed=!!(window.GameHubAccount&&GameHubAccount.mergeProtectedGacha(mergedLocal,server)); }catch(e){}
+        S=mergedLocal;
+        if(changed){
+          S.updatedAt=Math.max(S.updatedAt||0,server.updatedAt||0)+1;
+          localStorage.setItem("deco-gacha-v1", JSON.stringify(S));
+          if(window.GameHubAccount){ GameHubAccount.stashActiveData(); GameHubAccount.queueSyncGachaState(); }
+        }
+        if(typeof hud==="function") hud();
+        return;
+      }
+      S=Object.assign(fresh(), server);
+      /* サーバーが新しくても、ローカルだけにある使用済みコード・ログボ等は消さない */
+      try{ if(window.GameHubAccount) GameHubAccount.mergeProtectedGacha(S,localBase); }catch(e){}
       localStorage.setItem("deco-gacha-v1", JSON.stringify(S));
       if(profile.equip_state) localStorage.setItem("deco-equip-v1", JSON.stringify(profile.equip_state));
       if(window.GameHubAccount) GameHubAccount.stashActiveData();
@@ -1473,7 +1519,7 @@ setInterval(()=>{if(!busy)hud()},30000); /* 日付が変わったら無料表示
   if(document.body) check(); else document.addEventListener("DOMContentLoaded",check);
 })();
 </script>
-<script src="../shared/gacha-presence.js?v=20261219d"></script>
+<script src="../shared/gacha-presence.js?v=20261222b"></script>
 
 
 <script>

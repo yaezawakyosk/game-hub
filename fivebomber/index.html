@@ -6,8 +6,8 @@
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
 <title>ファイブボンバー</title>
-<script src="../shared/peerjs.min.js?v=20261219f"></script>
-<script src="../shared/room-peer.js?v=20261219j"></script>
+<script src="../shared/peerjs.min.js?v=20261222b"></script>
+<script src="../shared/room-peer.js?v=20261222b"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
@@ -951,11 +951,7 @@
   .name-field input.err{ border-color:var(--red); animation:wrongShake .4s ease-in-out; }
   .name-field input:disabled{ opacity:.55; }
   .entry-error{ min-height:22px; margin:10px 2px 0; font-size:13.5px; font-weight:800; color:#ff8fa3; text-align:center; }
-  .solo-row{ display:flex; justify-content:center; margin-top:6px; }
-  .solo-btn{ border:2px solid rgba(56,189,248,.75); border-radius:999px; padding:12px 40px;
-    font-size:16.5px; font-weight:900; letter-spacing:.1em; color:#e2f2ff; background:rgba(4,10,38,.78);
-    box-shadow:0 0 16px rgba(56,189,248,.35); }
-  .solo-btn:disabled,.create-room-btn:disabled,.join-btn:disabled,.start-btn:disabled,
+  .create-room-btn:disabled,.join-btn:disabled,.start-btn:disabled,
   .next-btn:disabled,.ghost-btn:disabled,.test-play-btn:disabled{ opacity:.5; cursor:not-allowed; animation:none; }
   #toast{ position:fixed; left:50%; top:calc(66px + env(safe-area-inset-top,0px)); transform:translate(-50%,-8px);
     z-index:120; background:rgba(10,16,52,.96); color:#ffe9a8; border:1.5px solid rgba(255,210,63,.7);
@@ -986,11 +982,11 @@
   .answer-form input:disabled{ opacity:.55; }
   .submit-btn:disabled{ opacity:.5; cursor:not-allowed; }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261220a">
-<script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261220a"></script>
-<script src="../account.js?v=20261221b"></script>
-<script src="../shared/coin-award.js?v=20261221b"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261222b">
+<script src="../shared/deco.js?v=20261222b"></script>
+<script src="../shared/hub-avatar.js?v=20261222b"></script>
+<script src="../account.js?v=20261222b"></script>
+<script src="../shared/coin-award.js?v=20261222b"></script>
 </head>
 <body>
 <div class="stage-bg" aria-hidden="true">
@@ -1475,9 +1471,6 @@
         </div>
       </div>
       <p class="entry-error" id="entry-error" aria-live="polite"></p>
-      <div class="solo-row">
-        <button class="solo-btn" id="solo-btn" type="button">1人で試す</button>
-      </div>
       <hr class="room-divider" />
       <h2 class="howto-title">遊び方</h2>
       <ol class="howto-list">
@@ -2241,8 +2234,8 @@ var QUESTIONS = [
   "フグ田サザエ:サザエ フグ田マスオ:マスオ フグ田タラオ:タラオ タマ:たま")},
 
 { cat:"エンタメ", q:"『名探偵コナン』の少年探偵団のメンバー 5人答えよ", answers:PAIRS(
-  "江戸川コナン:コナン 灰原哀:灰原:はいばらあい:哀 小島元太:元太:げんた "+
-  "円谷光彦:光彦:みつひこ 吉田歩美:歩美:あゆみ")},
+  "江戸川コナン:コナン:えどがわこなん 灰原哀:灰原:はいばらあい:哀 小嶋元太:小島元太:元太:げんた:こじまげんた "+
+  "円谷光彦:光彦:みつひこ:つぶらやみつひこ 吉田歩美:歩美:あゆみ:よしだあゆみ")},
 
 
 { cat:"エンタメ", q:"週刊少年ジャンプで10年以上連載された漫画 5つ答えよ", answers:PAIRS(
@@ -2340,12 +2333,13 @@ var QUESTIONS = [
   "内掛け:うちがけ 外掛け:そとがけ ちょん掛け:ちょんがけ 切り返し:きりかえし 河津掛け:かわずがけ 蹴返し:けかえし 蹴手繰り:けたぐり " +
   "三所攻め:みところぜめ 渡し込み:わたしこみ 二枚蹴り:にまいげり 小股掬い:こまたすくい 外小股:そとこまた 大股:おおまた 褄取り:つまとり " +
   "小褄取り:こづまとり 足取り:あしとり 裾取り:すそとり 裾払い:すそはらい 居反り:いぞり 撞木反り:しゅもくぞり 掛け反り:かけぞり " +
-  "たすき反り:たすきぞり 外たすき反り:そとたすきぞり 伝え反り:つたえぞり 巻き落とし:まきおとし とったり 逆取ったり:さかとったり " +
-  "肩すかし:かたすかし 外無双:そとむそう 内無双:うちむそう 頭捻り:かしらひねり 上手捻り:うわてひねり 下手捻り:したてひねり 網打ち:あみうち " +
-  "鯖折り:さばおり 波離間投げ:はりまなげ 大逆手:おおさかて 腕捻り:うでひねり 合掌捻り:がっしょうひねり 徳利投げ:とっくりなげ 首捻り:くびひねり " +
+  "たすき反り:たすきぞり 外たすき反り:そとたすきぞり 伝え反り:つたえぞり 巻き落とし:まきおとし とったり 逆取ったり:さかとったり:逆とったり " +
+  "肩すかし:かたすかし:肩透かし 外無双:そとむそう 内無双:うちむそう 頭捻り:かしらひねり:ずぶねり 上手捻り:うわてひねり 下手捻り:したてひねり 網打ち:あみうち " +
+  "鯖折り:さばおり 波離間投げ:はりまなげ 大逆手:おおさかて 腕捻り:うでひねり:かいなひねり 合掌捻り:がっしょうひねり 徳利投げ:とっくりなげ 首捻り:くびひねり " +
   "小手捻り:こてひねり 引っ掛け:ひっかけ 素首落とし:そくびおとし 吊り出し:つりだし 送り吊り出し:おくりつりだし 吊り落とし:つりおとし " +
   "送り吊り落とし:おくりつりおとし 送り倒し:おくりたおし 送り投げ:おくりなげ 送り掛け:おくりがけ 送り引き落とし:おくりひきおとし " +
-  "割り出し:わりだし 打っ棄り:うっちゃり 極め出し:きめだし 極め倒し:きめたおし 後ろもたれ:うしろもたれ 呼び戻し:よびもどし")},
+  "割り出し:わりだし 打っ棄り:うっちゃり 極め出し:きめだし 極め倒し:きめたおし 後ろもたれ:うしろもたれ 呼び戻し:よびもどし " +
+  "勇み足:いさみあし 腰砕け:こしくだけ つき手:つきて つきひざ 踏み出し:ふみだし")},
 
 { cat:"国際", q:"EU（欧州連合）の加盟国 5つ答えよ", answers:PAIRS(
   "オーストリア ベルギー ブルガリア クロアチア キプロス チェコ:チェコ共和国 デンマーク "+
@@ -2756,7 +2750,10 @@ var QUESTIONS = [
   "ビシュテンゴ アケノシルム ヨツミワドウ オサイズチ イズチ イソネミクニ ロアルドロス亜種 タマミツネ ゴシャハギ ルナガロン ガランゴルム メル・ゼナ イブシマキヒコ ナルハタタヒメ " +
   "マガイマガド バゼルギウス オロミドロ エスピナス ライゼクス ガムート ディノバルド アトラル・カ バルファルク 悉くを滅ぼすネルギガンテ チャタカブラ ケマトリス ラバラ・バリナ バーラハーラ ドシャグマ " +
   "ウズ・トゥナ ププロポル レ・ダウ ヌ・エグドラ アジャラカン ヒラバミ アルシュベルド ゾ・シア ジンダハド 護竜リオレウス 護竜アンジャナフ 護竜ドシャグマ 護竜オドガロン亜種 護竜アルシュベルド " +
-  "オメガ・プラネテス:オメガ")},
+  "オメガ・プラネテス:オメガ " +
+  "フルフル ババコンガ ドドブランゴ ダイミョウザザミ ショウグンギザミ シェンガオレン ドスファンゴ ドスガレオス キングチャチャブー " +
+  "ボルボロス ギギネブラ ナバルデウス グラン・ミラオス ラドバルキン ドドガマル ジュラトドス オストガロア ゴグマジオス " +
+  "ガイアデルム ラヴィエンテ 原初を刻むメル・ゼナ:原初メルゼナ 怨嗟響めくマガイマガド 百竜ノ淵源ナルハタタヒメ ベヒーモス レシェン")},
 
 { cat:"エンタメ", q:"『ゼルダの伝説』シリーズの作品 5つ答えよ", answers:PAIRS(
   "ゼルダの伝説 リンクの冒険 神々のトライフォース:神トラ 夢をみる島 時のオカリナ:時オカ ムジュラの仮面:ムジュラ ふしぎの木の実大地の章:大地の章 ふしぎの木の実時空の章:時空の章 風のタクト:風タク 4つの剣:四つの剣 ふしぎのぼうし " +
@@ -2827,30 +2824,30 @@ var QUESTIONS = [
   "まことのお面:まこと ゲーロのお面:ゲーロ 石コロのお面:石コロ ガロのお面:ガロ 隊長のボウシ:隊長 ギブドのお面:ギブド")},
 
 { cat:"エンタメ", q:"にじさんじ（日本）の現役ライバー 5人答えよ", answers:PAIRS(
-  "月ノ美兎 樋口楓 静凛 える 渋谷ハジメ 剣持刀也 伏見ガク 夕陽リリ 物述有栖 文野環 ギルザレンIII世:ギルザレン 家長むぎ 宇志海いちご 森中花咲 叶 赤羽葉子 笹木咲 本間ひまわり 魔界ノりりむ 葛葉 椎名唯華 " +
-  "ドーラ 轟京子 シスター・クレア:シスタークレア 花畑チャイカ 社築 鈴木勝 緑仙 卯月コウ 神田笑一 飛鳥ひな 春崎エアル 雨森小夜 鷹宮リオン 舞元啓介 竜胆尊 でびでび・でびる:でびでびでびる 桜凛月 町田ちま " +
-  "ジョー・力一:ジョー力一 ベルモンド・バンデラス:ベルモンドバンデラス 矢車りね 夢追翔 黒井しば 戌亥とこ アンジュ・カトリーナ:アンジュカトリーナ リゼ・ヘルエスタ:リゼヘルエスタ 三枝明那 " +
-  "愛園愛美 雪城眞尋 エクス・アルビオ:エクスアルビオ レヴィ・エリファ:レヴィエリファ 葉山舞鈴 ニュイ・ソシエール:ニュイソシエール 葉加瀬冬雪 加賀美ハヤト 夜見れな アルス・アルマル:アルスアルマル 天宮こころ " +
-  "ラトナ・プティ:ラトナプティ 早瀬走 健屋花那 シェリン・バーガンディ:シェリンバーガンディ フミ 星川サラ 山神カルタ えま★おうがすと:えまおうがすと ルイス・キャミー:ルイスキャミー 魔使マオ 不破湊 白雪巴 " +
-  "ましろ爻 来栖夏芽 フレン・E・ルスタリオ:フレンルスタリオ イブラヒム 長尾景 弦月藤士郎 甲斐田晴 空星きらめ 周央サンゴ 北小路ヒスイ 西園チグサ " +
-  "ローレン・イロアス:ローレンイロアス レオス・ヴィンセント:レオスヴィンセント オリバー・エバンス:オリバーエバンス レイン・パターソン:レインパターソン 天ヶ瀬むゆ 先斗寧 海妹四葉 壱百満天原サロメ:サロメ 風楽奏斗 " +
-  "渡会雲雀 四季凪アキラ セラフ・ダズルガーデン:セラフダズルガーデン 小清水透 獅子堂あかり 鏑木ろこ 五十嵐梨花 石神のぞみ ソフィア・ヴァレンタイン:ソフィアヴァレンタイン 倉持めると 佐伯イッテツ 赤城ウェン " +
-  "宇佐美リト 緋八マナ 星導ショウ 叢雲カゲツ 小柳ロウ 伊波ライ 栞葉るり 立伝都々 ミラン・ケストレル:ミランケストレル 北見遊征 魁星 榊ネス 司賀りこ 珠乃井ナナ 綺沙良 梢桃音 ルンルン 七瀬すず菜 早乙女ベリー " +
-  "雲母たまこ 酒寄颯馬 渚トラウト " +
-  "モイラ 夢月ロア 語部紡 鈴原るる " +
-  "一橋綾人 五木左京 十河ののは 夜牛詩乃 蝸堂みかる 猫屋敷美紅 皇れお 篠宮ゆの 城瀬いすみ 花籠つばさ " +
-  "白砂あやね 水面まどか Rei7:れいな 男虎 御子神琴音 塚原大地 千凛あゆむ 九里詠太 小々波いるか レヨン " +
-  "ぷりん・らら・もーど:ぷりんららもーど ぽめろ・ぱんち:ぽめろぱんち 神永タイガ 山田龍一郎 " +
+  "月ノ美兎:つきのみと 樋口楓:ひぐちかえで 静凛:しずかりん える 渋谷ハジメ:しぶやはじめ 剣持刀也:けんもちとうや 伏見ガク:ふしみがく 夕陽リリ:ゆうひりり 物述有栖:もののべありす 文野環:ふみのたまき ギルザレンIII世:ぎるざれんさんせい:ギルザレン 家長むぎ:いえながむぎ 宇志海いちご:うしみいちご 森中花咲:もりなかかざき 叶:かなえ 赤羽葉子:あかばねようこ 笹木咲:ささきさく 本間ひまわり:ほんまひまわり 魔界ノりりむ:まかいのりりむ 葛葉:くずは 椎名唯華:しいなゆいか " +
+  "ドーラ 轟京子:とどろききょうこ シスター・クレア:シスタークレア 花畑チャイカ:はなばたけちゃいか 社築:やしろきずく 鈴木勝:すずきまさる 緑仙:りゅうしぇん 卯月コウ:うづきこう 神田笑一:かんだしょういち 飛鳥ひな:あすかひな 春崎エアル:はるさきえある 雨森小夜:あめもりさよ 鷹宮リオン:たかみやりおん 舞元啓介:まいもとけいすけ 竜胆尊:りんどうみこと でびでび・でびる:でびでびでびる 桜凛月:さくらりつき 町田ちま:まちたちま " +
+  "ジョー・力一:じょーりきいち:ジョー力一 ベルモンド・バンデラス:ベルモンドバンデラス 矢車りね:やぐるまりね 夢追翔:ゆめおいかける 黒井しば:くろいしば 戌亥とこ:いぬいとこ アンジュ・カトリーナ:アンジュカトリーナ リゼ・ヘルエスタ:リゼヘルエスタ 三枝明那:さいぐさあきな " +
+  "愛園愛美:あいぞのまなみ 雪城眞尋:ゆきしろまひろ エクス・アルビオ:エクスアルビオ レヴィ・エリファ:レヴィエリファ 葉山舞鈴:はやままりん ニュイ・ソシエール:ニュイソシエール 葉加瀬冬雪:はかせふゆき 加賀美ハヤト:かがみはやと 夜見れな:よるみれな アルス・アルマル:アルスアルマル 天宮こころ:あまみやこころ " +
+  "ラトナ・プティ:ラトナプティ 早瀬走:はやせそう 健屋花那:すこやかな シェリン・バーガンディ:シェリンバーガンディ フミ 星川サラ:ほしかわさら 山神カルタ:やまがみかるた えま★おうがすと:えまおうがすと ルイス・キャミー:ルイスキャミー 魔使マオ:まつかいまお 不破湊:ふわみなと 白雪巴:しらゆきともえ " +
+  "ましろ爻:ましろめめ 来栖夏芽:くるすなつめ フレン・E・ルスタリオ:ふれんいーるすたりお:フレンルスタリオ イブラヒム 長尾景:ながおけい 弦月藤士郎:げんづきとうじろう 甲斐田晴:かいだはる 空星きらめ:そらほしきらめ 周央サンゴ:すおうさんご 北小路ヒスイ:きたこうじひすい 西園チグサ:にしぞのちぐさ " +
+  "ローレン・イロアス:ローレンイロアス レオス・ヴィンセント:レオスヴィンセント オリバー・エバンス:オリバーエバンス レイン・パターソン:レインパターソン 天ヶ瀬むゆ:あまがせむゆ 先斗寧:ぽんとねい 海妹四葉:うみせよつは 壱百満天原サロメ:ひゃくまんてんばらさろめ:サロメ 風楽奏斗:ふうらかなと " +
+  "渡会雲雀:わたらいひばり 四季凪アキラ:しきなぎあきら セラフ・ダズルガーデン:セラフダズルガーデン 小清水透:こしみずとおる 獅子堂あかり:ししどうあかり 鏑木ろこ:かぶらきろこ 五十嵐梨花:いがらしりか 石神のぞみ:いしがみのぞみ ソフィア・ヴァレンタイン:ソフィアヴァレンタイン 倉持めると:くらもちめると 佐伯イッテツ:さいきいってつ 赤城ウェン:あかぎうぇん " +
+  "宇佐美リト:うさみりと 緋八マナ:ひばちまな 星導ショウ:ほしるべしょう 叢雲カゲツ:むらくもかげつ 小柳ロウ:こやなぎろう 伊波ライ:いなみらい 栞葉るり:しおりはるり 立伝都々:たちつてとと ミラン・ケストレル:ミランケストレル 北見遊征:きたみゆうせい 魁星:かいせい 榊ネス:さかきねす 司賀りこ:しがりこ 珠乃井ナナ:たまのいなな 綺沙良:きさら 梢桃音:こずえもね ルンルン 七瀬すず菜:ななせすずな 早乙女ベリー:さおとめべりー " +
+  "雲母たまこ:きららたまこ 酒寄颯馬:さかよりそうま 渚トラウト:なぎさとらうと " +
+  "モイラ 夢月ロア:ゆづきろあ 語部紡:かたりべつむぐ 鈴原るる:すずはらるる " +
+  "一橋綾人:ひとつばしあやと 五木左京:いつきさきょう 十河ののは:とがわののは 夜牛詩乃:やぎゅうしの 蝸堂みかる:かどうみかる 猫屋敷美紅:ねこやしきみく 皇れお:すめらぎれお 篠宮ゆの:しのみやゆの 城瀬いすみ:しろせいすみ 花籠つばさ:はなかごつばさ " +
+  "白砂あやね:しらさあやね 水面まどか:みなもまどか Rei7:れいな 男虎:おのとら 御子神琴音:みこがみことね 塚原大地:つかはらだいち 千凛あゆむ:せんりあゆむ 九里詠太:くりえいた 小々波いるか:ここなみいるか レヨン " +
+  "ぷりん・らら・もーど:ぷりんららもーど ぽめろ・ぱんち:ぽめろぱんち 神永タイガ:かみながたいが 山田龍一郎:やまだりゅういちろう " +
   "リュール・ファクトゥール:リュールファクトゥール ロビュスト・ファクトゥール:ロビュストファクトゥール")},
 
 { cat:"エンタメ", q:"ぶいすぽっ！（日本）の現役メンバー 5人答えよ", answers:PAIRS(
-  "花芽すみれ 花芽なずな 小雀とと 一ノ瀬うるは 胡桃のあ 兎咲ミミ 空澄セナ 橘ひなの 英リサ 如月れん 神成きゅぴ 八雲べに 藍沢エマ 紫宮るな 猫汰つな 白波らむね 小森めと 夢野あかり 夜乃くろむ 紡木こかげ " +
-  "千燈ゆうひ 蝶屋はなび 甘結もか 銀城サイネ 龍巻ちせ")},
+  "花芽すみれ:かがすみれ 花芽なずな:かがなずな 小雀とと:こがらとと 一ノ瀬うるは:いちのせうるは 胡桃のあ:くるみのあ 兎咲ミミ:とさきみみ 空澄セナ:あすみせな 橘ひなの:たちばなひなの 英リサ:はなぶさりさ 如月れん:きさらぎれん 神成きゅぴ:かみなりきゅぴ 八雲べに:やくもべに 藍沢エマ:あいざわえま 紫宮るな:しのみやるな 猫汰つな:ねこたつな 白波らむね:しらなみらむね 小森めと:こもりめと 夢野あかり:ゆめのあかり 夜乃くろむ:やのくろむ 紡木こかげ:つむぎこかげ " +
+  "千燈ゆうひ:せんどうゆうひ 蝶屋はなび:ちょうやはなび 甘結もか:あまゆいもか 銀城サイネ:ぎんじょうさいね 龍巻ちせ:たつまきちせ")},
 
 { cat:"エンタメ", q:"ホロライブ（日本）の現役タレント 5人答えよ", answers:PAIRS(
-  "ときのそら ロボ子さん:ロボ子 AZKi:アズキ 星街すいせい さくらみこ 白上フブキ 夏色まつり アキ・ローゼンタール:アキロゼ 赤井はあと 百鬼あやめ 癒月ちょこ 大空スバル 大神ミオ 猫又おかゆ 戌神ころね " +
-  "兎田ぺこら 不知火フレア 白銀ノエル 宝鐘マリン 角巻わため 常闇トワ 姫森ルーナ 雪花ラミィ 桃鈴ねね 獅白ぼたん 尾丸ポルカ ラプラス・ダークネス:ラプラス 鷹嶺ルイ 博衣こより 風真いろは 音乃瀬奏 一条莉々華 " +
-  "儒烏風亭らでん:らでん 轟はじめ 響咲リオナ 虎金妃笑虎 水宮枢 輪堂千速 綺々羅々ヴィヴィ:ヴィヴィ 百灯キョーコ 熱千めら 鈴鳴つづり 宙科そぴあ")},
+  "ときのそら ロボ子さん:ろぼこさん:ロボ子 AZKi:アズキ 星街すいせい:ほしまちすいせい さくらみこ 白上フブキ:しらかみふぶき 夏色まつり:なついろまつり アキ・ローゼンタール:アキロゼ 赤井はあと:あかいはあと 百鬼あやめ:なきりあやめ 癒月ちょこ:ゆづきちょこ 大空スバル:おおぞらすばる 大神ミオ:おおかみみお 猫又おかゆ:ねこまたおかゆ 戌神ころね:いぬがみころね " +
+  "兎田ぺこら:うさだぺこら 不知火フレア:しらぬいふれあ 白銀ノエル:しろがねのえる 宝鐘マリン:ほうしょうまりん 角巻わため:つのまきわため 常闇トワ:とこやみとわ 姫森ルーナ:ひめもりるーな 雪花ラミィ:ゆきはならみぃ 桃鈴ねね:ももすずねね 獅白ぼたん:ししろぼたん 尾丸ポルカ:おまるぽるか ラプラス・ダークネス:ラプラス 鷹嶺ルイ:たかねるい 博衣こより:はくいこより 風真いろは:かざまいろは 音乃瀬奏:おとのせかなで 一条莉々華:いちじょうりりか " +
+  "儒烏風亭らでん:じゅうふうていらでん:らでん 轟はじめ:とどろきはじめ 響咲リオナ:いさきりおな 虎金妃笑虎:こがねいにこ 水宮枢:みずみやすう 輪堂千速:りんどうちはや 綺々羅々ヴィヴィ:ききららゔぃゔぃ:ヴィヴィ 百灯キョーコ:ひゃくとうきょーこ 熱千めら:あちちめら 鈴鳴つづり:すずなつづり 宙科そぴあ:そらしなそぴあ")},
 
 { cat:"エンタメ", q:"ポケモンのウルトラビースト 5つ答えよ", answers:PAIRS(
   "ウツロイド マッシブーン フェローチェ デンジュモク テッカグヤ カミツルギ アクジキング ベベノム アーゴヨン ツンデツンデ ズガドーン")},
@@ -2980,10 +2977,10 @@ var QUESTIONS = [
   "鳥羽:京都二中 慶應義塾:慶応:慶應:慶応普通部 旭丘:愛知一中 神戸:神戸一中 関西学院 桐蔭:和歌山中 甲陽学院:甲陽中 広島商 高松商 静岡:静岡中 松商学園:松本商 " +
   "中京大中京:中京商 呉港:呉港中 松山商 岐阜商 龍谷大学付属平安:龍谷大平安:平安:平安中 向陽:海草中 大阪体育大学浪商:大体大浪商:浪商:浪華商 小倉:小倉中 湘南 松山東 " +
   "芦屋 四日市 柳井 西条 法政二 作新学院 明星 高知 三池工 習志野 興国 東海大相模 桐蔭学園 津久見 銚子商 桜美林 東洋大姫路 PL学園 箕島 横浜 " +
-  "報徳学園 池田 取手二 天理 帝京 大阪桐蔭 西日本短期大学附属:西日本短大付 育英 佐賀商 智弁和歌山 桐生第一 日大三 明徳義塾 常総学院 駒大苫小牧 早稲田実:早稲田実業:早実 " +
+  "報徳学園 池田 取手二 天理 帝京 大阪桐蔭 西日本短期大学附属:西日本短大付 育英 佐賀商 智弁和歌山:智辯和歌山:ちべんわかやま 桐生第一 日大三 明徳義塾 常総学院 駒大苫小牧 早稲田実:早稲田実業:早実 " +
   "佐賀北 興南 前橋育英 花咲徳栄 履正社 仙台育英 京都国際 沖縄尚学 広陵:広陵中 神港橘:神港:神港商業:第一神港商業 東邦:東邦商 愛知商 徳島商 西京:京都一商:京都第一商業 " +
   "北野 韮山 鳴門 静岡商 洲本 飯田OIDE長姫:飯田長姫 済々黌 下関商 海部:海南 岡山東商 大宮工 三重 日大桜丘 崇徳 浜松商 高知商 岩倉 伊野商業:伊野商 宇和島東 " +
-  "近大付 上宮 観音寺中央 鹿児島実 常葉大学附属菊川:常葉菊川 済美 愛工大名電 清峰 浦和学院 敦賀気比 智弁学園 山梨学院 健大高崎")},
+  "近大付 上宮 観音寺中央 鹿児島実 常葉大学附属菊川:常葉菊川 済美 愛工大名電 清峰 浦和学院 敦賀気比 智弁学園:智辯学園:ちべんがくえん 山梨学院 健大高崎")},
 
 
 /* ---- adopted batch (22 questions, added 2026-12-21) ---- */
@@ -3015,15 +3012,15 @@ var QUESTIONS = [
   A("229マスカード","229マス"), A("ぶっとびカード","ぶっとび"), A("ぶっとび周遊カード","ぶっとび周遊"), A("☆飛びカード","☆飛び","星飛びカード","星飛び"),
   A("☆飛び周遊カード","☆飛び周遊","星飛び周遊カード","星飛び周遊"), A("物件飛びカード","物件飛び"), A("物件飛び周遊カード","物件飛び周遊"), A("強奪飛びカード","強奪飛び"),
   A("強奪飛び周遊カード","強奪飛び周遊"), A("北へ！カード","北へ！"), A("西へ！カード","西へ！"), A("ヘリポートカード","ヘリポート"), A("テレポートカード","テレポート"),
-  A("千載一遇カード","千載一遇"), A("里帰りカード","里帰り"), A("目的地の近くカード","目的地の近く"), A("ブックマークカード","ブックマーク"), A("宝くじ駅カード","宝くじ駅"),
-  A("場所がえカード","場所がえ"), A("銀河鉄道カード","銀河鉄道"), A("最寄りの駅でカード","最寄りの駅で"), A("スペシャルカード","スペシャル"), A("スペシャルズカード","スペシャルズ"),
+  A("千載一遇カード","千載一遇"), A("里帰りカード","里帰り","里がえりカード","里がえり"), A("目的地の近くカード","目的地の近く"), A("ブックマークカード","ブックマーク"), A("宝くじ駅カード","宝くじ駅"),
+  A("場所がえカード","場所がえ"), A("銀河鉄道カード","銀河鉄道"), A("最寄りの駅でカード","最寄りの駅で","最寄の駅でカード","最寄の駅で"), A("スペシャルカード","スペシャル"), A("スペシャルズカード","スペシャルズ"),
   A("足踏みカード","足踏み"), A("オール6カード","オール6"), A("猪突猛進カード","猪突猛進"), A("ラッセル車カード","ラッセル車"), A("徳政令カード","徳政令"),
   A("エンジェルカード","エンジェル"), A("10億円カード","10億円"), A("お殿様カード","お殿様"), A("シルバーカード","シルバー"), A("ゴールドカード","ゴールド"),
-  A("プラチナカード","プラチナ"), A("シンデレラカード","シンデレラ"), A("ダイヤモンドカード","ダイヤモンド"), A("虎につばさカード","虎につばさ","虎につばさ"),
+  A("プラチナカード","プラチナ"), A("シンデレラカード","シンデレラ"), A("ダイヤモンドカード","ダイヤモンド"), A("虎につばさカード","虎につばさ","虎に翼カード","虎に翼"),
   A("へっちゃらカード","へっちゃら"), A("たいらのまさカード","たいらのまさ"), A("とっかえっこカード","とっかえっこ"), A("坊主丸儲けカード","坊主丸儲け"),
   A("親の総取りカード","親の総取り"), A("ベビキュラーカード","ベビキュラー"), A("持ち金ゼロカード","持ち金ゼロ"), A("連帯保証人カード","連帯保証人"), A("乗っ取りカード","乗っ取り"),
   A("乗っ取り周遊カード","乗っ取り周遊"), A("あっちいけカード","あっちいけ"), A("オナラカード","オナラ"), A("苦しゅうないカード","苦しゅうない"), A("サミットカード","サミット"),
-  A("最果てカード","最果て"), A("ぴったりカード","ぴったり"), A("刀狩りカード","刀狩り"), A("いただきますカード","いただきます"), A("ふういんカード","ふういん"),
+  A("最果てカード","最果て"), A("ぴったりカード","ぴったり"), A("刀狩りカード","刀狩り","刀狩カード","刀狩"), A("いただきますカード","いただきます"), A("ふういんカード","ふういん"),
   A("牛歩カード","牛歩"), A("豪速球カード","豪速球"), A("キングに！カード","キングに！"), A("孤軍奮闘カード","孤軍奮闘"), A("周遊禁止カード","周遊禁止"),
   A("スリの銀次カード","スリの銀次"), A("デビル派遣カード","デビル派遣"), A("冬眠カード","冬眠"), A("もれちゃうぞカード","もれちゃうぞ"), A("パトカード","パト"),
   A("パトカーズ","パトカーズカード"), A("お役ごめんカード","お役ごめん"), A("カードバンクカード","カードバンク"), A("買って来ますカード","買って来ます"),
@@ -3043,7 +3040,27 @@ var QUESTIONS = [
   A("偏西風カード","偏西風"), A("秘境探検カード","秘境探検"), A("ナマハーゲンカード","ナマハーゲン"), A("絶不調カード","絶不調"),
   A("絶好調くずしカード","絶好調くずし","絶好調崩しカード","絶好調崩し"), A("ボンバーマンカード","ボンバーマン"), A("ロイヤルEXカード","超音速カード","超音速","ロイヤルEX"),
   A("うんちの壁カード","うんちの壁"), A("屯田兵カード","屯田兵"), A("地方へ！カード","地方へ！"), A("地方へ！周遊カード","地方へ！周遊"), A("乗っ取り放題カード","乗っ取り放題"),
-  A("ビンゴカード","ビンゴ"), A("全物件制覇カード","全物件制覇")
+  A("ビンゴカード","ビンゴ"), A("全物件制覇カード","全物件制覇"),
+  A("渡りに舟カード","渡りに舟"), A("ワープ駅カード","ワープ駅"), A("ぶっとばしカード","ぶっとばし"), A("みなぶっとびカード","みなぶっとび"),
+  A("夢のまた夢カード","夢のまた夢"), A("うたかたの夢カード","うたかたの夢"), A("エアポートカード","エアポート"), A("青ぶっとびカード","青ぶっとび"),
+  A("赤ぶっとびカード","赤ぶっとび"), A("とんぼ返りカード","とんぼ返り"), A("6大都市カード","6大都市"), A("もしかしたらカード","もしかしたら"),
+  A("目的地カード","目的地"), A("目的地の隣りカード","目的地の隣り"), A("潜水艦カード","潜水艦"), A("新潜水艦カード","新潜水艦"),
+  A("ムー大陸へカード","ムー大陸へ"), A("魔法の絨毯カード","魔法の絨毯"), A("社長専用ヘリカード","社長専用ヘリ"), A("カスタマイズカード","カスタマイズ"),
+  A("特急定期券カード","特急定期券"), A("急行商人カード","急行商人"), A("1進めるカード","1進める"), A("2進めるカード","2進める"),
+  A("3進めるカード","3進める"), A("4進めるカード","4進める"), A("5進めるカード","5進める"), A("6進めるカード","6進める"),
+  A("1か8かカード","1か8か"), A("1374カード","1374"), A("ウィルスカード","ウィルス"), A("打ちこわしカード","打ちこわし"),
+  A("おまもりカード","おまもり"), A("陰陽師カード","陰陽師"), A("カード交換カード","カード交換"), A("近距離カード","近距離"),
+  A("クレジットカード","クレジット"), A("古戦場ラリーカード","古戦場ラリー"), A("最後の切り札カード","最後の切り札"), A("さよならカード","さよなら"),
+  A("三三七拍子カード","三三七拍子"), A("徐行運転カード","徐行運転"), A("スキミングカード","スキミング"), A("すずめの涙カード","すずめの涙"),
+  A("スタッカートカード","スタッカート"), A("素晴らしいカード","素晴らしい"), A("千両箱カード","千両箱"), A("増資カード","増資"),
+  A("損害保険カード","損害保険"), A("ゾンビカード","ゾンビ"), A("太閤検地カード","太閤検地"), A("宝くじカード","宝くじ"),
+  A("だじゃれカード","だじゃれ"), A("立つ鳥後をカード","立つ鳥後を"), A("たらればカード","たられば"), A("近こう寄れ！カード","近こう寄れ！"),
+  A("どっち飛ぶ？カード","どっち飛ぶ？"), A("となりの芝生カード","となりの芝生"), A("裸一貫カード","裸一貫"), A("ぱろぷんてカード","ぱろぷんて"),
+  A("一匙の幸福カード","一匙の幸福"), A("貧乏神直撃カード","貧乏神直撃"), A("福引きカード","福引き"), A("便利系消滅カード","便利系消滅"),
+  A("ポイントカード","ポイント"), A("☆に願いをカード","☆に願いを"), A("ミレニアムカード","ミレニアム"), A("焼け石に水カード","焼け石に水"),
+  A("レッツ5カード","レッツ5"), A("ワクチンカード","ワクチン"), A("おはチンムカード","おはチンム"), A("ぬかよろこびカード","ぬかよろこび"),
+  A("七五三カード","七五三"), A("赤マスカード","赤マス"), A("地方うんちカード","地方うんち"), A("大相撲カード","大相撲"),
+  A("ハッカード","ハッ")
  ]},
 { cat:"エンタメ", q:"『遊☆戯☆王』のモンスター種族 5つ答えよ", answers:[
   A("魔法使い族","魔法使い"), A("ドラゴン族","ドラゴン"), A("アンデット族","アンデット"), A("戦士族","戦士"), A("獣戦士族","獣戦士"), A("獣族","獣"),
@@ -3216,7 +3233,7 @@ var QUESTIONS = [
   A("ジャルジャル"), A("スーパーマラドーナ"), A("オズワルド"), A("ヤーレンズ"), A("チュートリアル"), A("アメリカザリガニ"), A("キングコング"), A("おぎやはぎ"),
   A("トータルテンボス"), A("南海キャンディーズ"), A("POISON GIRL BAND","ポイズンガールバンド"), A("ナイツ"), A("銀シャリ"), A("ゆにばーす"), A("かまいたち"),
   A("さや香"), A("ミキ"), A("見取り図"), A("インディアンス","ちょんまげラーメン") ]},
-{ cat:"国際", q:"世界の面積上位20か国（総面積順） 5か国答えよ", answers:PAIRS(
+{ cat:"国際", q:"世界の面積上位20か国 5か国答えよ", answers:PAIRS(
   "ロシア:ロシア連邦 カナダ アメリカ合衆国:アメリカ:米国 中国:ちゅうごく ブラジル オーストラリア インド アルゼンチン カザフスタン アルジェリア コンゴ民主共和国:コンゴ民主 サウジアラビア メキシコ " +
   "インドネシア スーダン リビア イラン モンゴル ペルー チャド")},
 { cat:"エンタメ", q:"道具を持たせて通信交換すると進化するポケモン 5つ答えよ", answers:[
@@ -3272,12 +3289,15 @@ var QUESTIONS = [
 /* ================= normalization ================= */
 var SMALL = {"ぁ":"あ","ぃ":"い","ぅ":"う","ぇ":"え","ぉ":"お","っ":"つ",
   "ゃ":"や","ゅ":"ゆ","ょ":"よ","ゎ":"わ","ゖ":"け","ゕ":"か"};
-var KANJI_VAR = {"嶋":"島","﨑":"崎","澤":"沢","濱":"浜","廣":"広","國":"国","舊":"旧","龍":"竜"};
+var KANJI_VAR = {"辯":"弁","嶋":"島","﨑":"崎","澤":"沢","濱":"浜","廣":"広","國":"国","舊":"旧","龍":"竜"};
 function normalize(s){
   if(s==null) return "";
   s = String(s).normalize("NFKC");
   s = s.replace(/[\u30a1-\u30f6]/g, function(c){ return String.fromCharCode(c.charCodeAt(0)-0x60); });
   s = s.replace(/ヲ/g,"を").replace(/ヰ/g,"い").replace(/ヱ/g,"え");
+  s = s.replace(/ゔぁ/g,"ば").replace(/ゔぃ/g,"び").replace(/ゔぇ/g,"べ")
+       .replace(/ゔぉ/g,"ぼ").replace(/ゔ/g,"ぶ")
+       .replace(/づ/g,"ず").replace(/ぢ/g,"じ");
   var out = "";
   for(var i=0;i<s.length;i++){
     var c = s[i];
@@ -3726,14 +3746,15 @@ var G = {
   orderShuffleToken:0, orderShuffleTimers:[],
   used:{}, given:[], clears:0, results:[], missTimer:null, missSeat:-1,
   playing:false, accepting:false, deadline:0, raf:0, lastTick:-1,
-  hiddenAt:0, revealTimer:0, typeTimer:0, endTimer:0, remainingAtEnd:0,
+  revealTimer:0, typeTimer:0, endTimer:0, remainingAtEnd:0,
   lastFrac:1, lastRemain:60, landTimer:0,
   bombX:null, bombY:0, bombScale:1, /* current interpolated bomb pose */
   gameOverActive:false, gameOverLeaving:false,
   gameOverGuardTimer:0, gameOverReturnTimer:0,
   panelActive:false, panelGuardTimer:0,
   lobby:"scr-host", /* lobby the current run was started from */
-  beginAt:0, deadlineAt:0, syncKey:"", appliedAnswerSeq:0
+  beginAt:0, deadlineAt:0, boomAt:0, boomTimer:0, boomFiredKey:"",
+  syncKey:"", appliedAnswerSeq:0
 };
 window.__fbState = G;
 
@@ -4330,7 +4351,14 @@ function timerLoop(){
   var now = performance.now();
   var remain = (G.deadline - now)/1000;
   if(remain <= 0){ try{ drawTimer(0,0); }catch(e){}
-    if(isHost) hostTimeout(); /* ゲストはホストの phase=boom 同期を待つ */
+    G.accepting = false; input.disabled = true; submitBtn.disabled = true;
+    if(isHost){ hostTimeout(); return; }
+    /* 爆発は全員 boomAt（ホスト時刻）にそろえる。ホストの phase=boom
+       同期が遅れても boomAt でローカルに爆発し、後から来た同期は
+       onTimeout のガードで二重再生しない。直前にクリア同期が来れば
+       onClear が止めるので、ここではまだ爆発しない。 */
+    if(hostNow() >= (G.boomAt || G.deadlineAt + BOOM_DELAY_MS)){ onTimeout(); return; }
+    G.raf = requestAnimationFrame(timerLoop);
     return; }
   try{ drawTimer(remain/G.timeLimit, remain); }catch(e){}
   var sec = Math.ceil(remain);
@@ -4512,6 +4540,7 @@ function setupQuestion(){
   G.accepting = false; G.lastTick = -1;
   clearMissPlate();
   clearTimeout(G.revealTimer); clearTimeout(G.typeTimer); clearTimeout(G.endTimer);
+  clearTimeout(G.boomTimer); G.boomFiredKey = "";
   particles.length = 0; fctx.clearRect(0,0,fx.width,fx.height);
   $("hud-q").textContent = "第"+(G.qIndex+1)+"問 / 全"+G.qCount+"問";
   $("hud-clear").textContent = G.clears;
@@ -4569,12 +4598,16 @@ function setupQuestion(){
      the full text is shown plus a short think-time pause. */
   var beginQuestion = function(){
     if(G.playing) return;
-    if(Date.now() < G.beginAt - 30){
-      G.revealTimer = setTimeout(beginQuestion, G.beginAt - Date.now());
+    if(hostNow() < G.beginAt - 30){
+      G.revealTimer = setTimeout(beginQuestion, G.beginAt - hostNow());
       return;
     }
+    /* 時計補正で開始が早まった場合も全文表示してから始める */
+    renderQText(qEl, qChars, qChars.length, true);
+    qEl.removeAttribute("aria-label");
+    fillGivenPlates();
     G.accepting = true; G.playing = true;
-    G.deadline = performance.now() + Math.max(0, G.deadlineAt - Date.now());
+    G.deadline = performance.now() + Math.max(0, G.deadlineAt - hostNow());
     updateSeats(); syncAnswerInput();
     SFX.start();
     startTension();
@@ -4584,7 +4617,7 @@ function setupQuestion(){
   G._beginQuestion = beginQuestion;
   /* ホストが決めた開始時刻 beginAt に全員そろえる。再接続で途中から
      入った場合は全文表示して残り時間からそのまま始める。 */
-  var msToBegin = G.beginAt - Date.now();
+  var msToBegin = G.beginAt - hostNow();
   if(msToBegin <= 0){
     renderQText(qEl, qChars, qChars.length, true);
     qEl.removeAttribute("aria-label");
@@ -4606,7 +4639,7 @@ function setupQuestion(){
       renderQText(qEl, qChars, qChars.length, true);
       qEl.removeAttribute("aria-label");
       fillGivenPlates();
-      G.revealTimer = setTimeout(beginQuestion, Math.max(0, G.beginAt - Date.now()));
+      G.revealTimer = setTimeout(beginQuestion, Math.max(0, G.beginAt - hostNow()));
       return;
     }
     renderQText(qEl, qChars, shown);
@@ -4666,6 +4699,7 @@ function finishQuestion(cleared){
   $("hud-clear").textContent = G.clears;
 }
 function onClear(){
+  clearTimeout(G.boomTimer);
   G.remainingAtEnd = (viewState && viewState.remainingAtEnd != null) ? viewState.remainingAtEnd : Math.max(0,(G.deadline-performance.now())/1000);
   stopTimer();
   setBgmMode(null); /* fanfare jingle takes over */
@@ -4687,6 +4721,10 @@ function onClear(){
   G.endTimer = setTimeout(function(){ showPanel(true); }, 1750);
 }
 function onTimeout(){
+  var boomKey = (viewState ? viewState.gameSeq : 0) + ":" + G.qIndex;
+  if(G.boomFiredKey === boomKey) return; /* ローカル爆発とホスト同期の二重再生防止 */
+  G.boomFiredKey = boomKey;
+  clearTimeout(G.boomTimer);
   G.remainingAtEnd = 0;
   stopTimer();
   setBgmMode(null); /* explosion + GAME OVER sting take over */
@@ -4783,7 +4821,7 @@ function resetRunToLobby(){ resetRunTo(G.lobby); }
 function resetRunTo(targetScreen){
   stopTimer(); /* also stops tension loop, heartbeat and hiss */
   clearTimeout(G.revealTimer); clearTimeout(G.typeTimer);
-  clearTimeout(G.endTimer); clearTimeout(G.landTimer);
+  clearTimeout(G.endTimer); clearTimeout(G.landTimer); clearTimeout(G.boomTimer);
   clearTimeout(G.gameOverGuardTimer); clearTimeout(G.gameOverReturnTimer);
   clearTimeout(G.panelGuardTimer); G.panelActive = false;
   clearTimeout(G.orderGuardTimer); G.intervalActive = false;
@@ -4805,7 +4843,7 @@ function resetRunTo(targetScreen){
   G.seat = 0; G.used = {}; G.given = [];
   clearMissPlate();
   G.clears = 0; G.results = [];
-  G.accepting = false; G.lastTick = -1; G.hiddenAt = 0; G.remainingAtEnd = 0;
+  G.accepting = false; G.lastTick = -1; G.remainingAtEnd = 0;
   G.lastFrac = 1; G.lastRemain = G.timeLimit;
   $("hud-clear").textContent = "0";
   $("hud-q").textContent = "第1問";
@@ -5217,20 +5255,6 @@ form.addEventListener("submit", function(e){
   submitAnswer(e.submitter === submitBtn);
 });
 
-/* 1人モードだけ、タブが隠れている間は時計を止める（オンラインは
-   ホストの締切が正なので止めない） */
-document.addEventListener("visibilitychange", function(){
-  if(document.hidden){ G.hiddenAt = Date.now(); }
-  else if(localMode && state && state.phase === "question" && G.hiddenAt){
-    var shift = Date.now() - G.hiddenAt;
-    G.hiddenAt = 0;
-    if(shift > 0){
-      state.beginAt += shift; state.deadlineAt += shift;
-      scheduleHostTimeout(); broadcast();
-    }
-  } else { G.hiddenAt = 0; }
-});
-
 /* ================= オンライン共通基盤（他ゲームと同じ方式） =================
    shared/room-peer.js（PeerJS + Supabase Realtime + BroadcastChannel
    三重化）の部屋コード方式。ホストが権威状態を持ち、ゲストへは
@@ -5242,7 +5266,6 @@ var MAX_PLAYERS = 5;
 var myId = "p" + Math.random().toString(36).slice(2,10);
 var myName = "";
 var isHost = false;
-var localMode = false;   /* 1人で試す（コイン対象外） */
 var roomCode = "";
 var peer = null;
 var hostConn = null;
@@ -5256,6 +5279,46 @@ var reconnectTimer = null;
 var reconnectTries = 0;
 var hostTimeoutTimer = null;
 var lastEventSeen = -1;
+/* ===== ホスト時刻同期 =====
+   beginAt / deadlineAt / boomAt はすべてホストの時計（epoch ms）で共有する。
+   ゲストは ping/pong でホスト時計とのオフセットを推定し、hostNow() で
+   残り時間を算出するので、端末の時計ずれがカウントダウンに影響しない。
+   爆発は deadlineAt + BOOM_DELAY_MS = boomAt に全員そろえる（締切直前の
+   正解同期が届く猶予も兼ねる）。 */
+var BOOM_DELAY_MS = 200;
+var hostClockOffset = 0;    /* 推定した (ホスト時刻 - 自端末時刻) ms */
+var hostClockSynced = false;
+var timeSyncTimer = null;
+function hostNow(){ return Date.now() + (isHost ? 0 : hostClockOffset); }
+function applyClockOffset(sample, weight){
+  var prev = hostClockOffset;
+  hostClockOffset = hostClockSynced ? prev + (sample - prev) * weight : sample;
+  hostClockSynced = true;
+  if(Math.abs(hostClockOffset - prev) < 5) return;
+  if(viewState && viewState.phase === "question"){
+    if(G.playing){
+      G.deadline = performance.now() + Math.max(0, G.deadlineAt - hostNow());
+    }else if(G._beginQuestion){
+      clearTimeout(G.revealTimer);
+      G.revealTimer = setTimeout(G._beginQuestion, Math.max(0, G.beginAt - hostNow()));
+    }
+  }
+}
+function requestTimeSync(){
+  if(isHost || !hostConn || !hostConn.open) return;
+  try{ hostConn.send({ type:"timeSync", t0:Date.now() }); }catch(e){}
+}
+function startTimeSync(){
+  stopTimeSync();
+  requestTimeSync();
+  timeSyncTimer = setInterval(requestTimeSync, 4000);
+}
+function stopTimeSync(){
+  if(timeSyncTimer){ clearInterval(timeSyncTimer); timeSyncTimer = null; }
+}
+function resetClockSync(){
+  hostClockOffset = 0; hostClockSynced = false; stopTimeSync();
+}
 
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function esc(s){
@@ -5284,12 +5347,12 @@ function playerById(st,id){
 function newLobbyState(code, hostPlayer){
   return {
     phase:"lobby", roomCode:code, hostId:hostPlayer.id, successorId:null,
-    players:[hostPlayer], solo:false,
+    players:[hostPlayer],
     settings:{ timeLimit:60, qCount:5, orderMode:"fixed" },
     gameSeq:0, seatPlayerIds:[], order:[0,1,2,3,4], fixedOrder:null,
     questionIndices:[], current:null, qIndex:0, seat:0,
     usedIndices:{}, given:[], clears:0, results:[],
-    beginAt:0, deadlineAt:0, remainingAtEnd:0,
+    beginAt:0, deadlineAt:0, boomAt:0, hostSentAt:0, remainingAtEnd:0,
     answerSeq:0, lastAnswer:null, coinAward:null,
     eventId:0, lastEvent:{ id:0, kind:"info", text:"" }
   };
@@ -5299,7 +5362,6 @@ function pushEvent(kind,text){
   state.lastEvent = { id:state.eventId, kind:kind, text:text };
 }
 function successorOf(st){
-  if(st.solo) return null;
   for(var i=0;i<st.players.length;i++){
     var p = st.players[i];
     if(p.online && p.id !== st.hostId) return p.id;
@@ -5316,8 +5378,9 @@ function sanitizeFor(st,pid){
 function broadcast(){
   if(!isHost || !state) return;
   if(window.HubCoins) HubCoins.ensureAward(state, "fivebomber",
-    (state.phase === "final" || state.phase === "boom") && !state.solo,
+    (state.phase === "final" || state.phase === "boom"),
     state.phase === "boom" ? 10 : null); /* 失敗時は10コイン、成功時は50〜250 */
+  state.hostSentAt = Date.now();
   state.successorId = successorOf(state);
   viewState = sanitizeFor(state, myId);
   syncFromState(viewState);
@@ -5390,7 +5453,7 @@ function renderTurnBanner(st){
   var p = playerById(st, pid);
   if(!p){ banner.innerHTML = ""; return; }
   var html = (pid === myId) ? "あなたの番！" : esc(p.name) + " の番";
-  if(!p.online && !st.solo){
+  if(!p.online){
     html += "（接続が切れています）";
     if(isHost) html += '<button class="kick-btn" type="button" data-kick="' + esc(pid) + '">キック</button>';
   }
@@ -5403,11 +5466,11 @@ function memberListHtml(st){
     var status = "";
     if(!p.online) status = '<span class="m-status off">接続切れ</span>';
     else if(p.gachaOpen) status = '<span class="m-status gacha">ガチャ中</span>';
-    var kick = (isHost && !st.solo && !p.online && p.id !== myId)
+    var kick = (isHost && !p.online && p.id !== myId)
       ? '<button class="kick-btn" type="button" data-kick="' + esc(p.id) + '">キック</button>' : "";
     return '<li class="member' + (!p.online ? " offline" : "") + '">'
       + '<span class="m-icon">' + playerIconHTML(p, 44) + '</span>'
-      + '<span class="m-name">' + esc(p.name) + (p.id === st.hostId && !st.solo ? "（ホスト）" : "") + '</span>'
+      + '<span class="m-name">' + esc(p.name) + (p.id === st.hostId ? "（ホスト）" : "") + '</span>'
       + status + kick + '</li>';
   }).join("");
   for(var i = st.players.length; i < MAX_PLAYERS; i++){
@@ -5418,10 +5481,8 @@ function memberListHtml(st){
   return html;
 }
 function renderLobby(st){
-  var codeText = st.solo ? "1人モード" : roomCode;
-  $("host-code").textContent = codeText;
-  $("guest-code").textContent = codeText;
-  $("copy-code-btn").style.display = st.solo ? "none" : "";
+  $("host-code").textContent = roomCode;
+  $("guest-code").textContent = roomCode;
   $("host-count").textContent = st.players.length;
   $("guest-count").textContent = st.players.length;
   $("host-members").innerHTML = memberListHtml(st);
@@ -5446,11 +5507,11 @@ function renderLobby(st){
     var offline = st.players.some(function(p){ return !p.online; });
     var gachaOpen = st.players.some(function(p){ return p.gachaOpen; });
     var msg = "";
-    if(!st.solo && n >= 2 && offline) msg = "切断中のプレイヤーがいるよ。再接続を待つか、外してね。";
+    if(n >= 2 && offline) msg = "切断中のプレイヤーがいるよ。再接続を待つか、外してね。";
     err.textContent = msg;
-    startBtn.disabled = (!st.solo && n < 2) || !!msg || gachaOpen;
+    startBtn.disabled = n < 2 || !!msg || gachaOpen;
     startBtn.textContent = gachaOpen ? "ガチャを開いている人がいます"
-      : (!st.solo && n < 2) ? "あと1人必要です（2人から開始できます）"
+      : n < 2 ? "あと1人必要です（2人から開始できます）"
       : "ゲーム開始";
   }
 }
@@ -5542,7 +5603,9 @@ function syncFromState(st){
   }
   if(st.phase === "question"){
     G.beginAt = st.beginAt; G.deadlineAt = st.deadlineAt;
+    G.boomAt = st.boomAt || st.deadlineAt + BOOM_DELAY_MS;
     if(phaseChanged){
+      requestTimeSync();
       G.syncKey = key;
       G.order = (st.order || [0,1,2,3,4]).slice();
       G.seat = st.seat; G.given = (st.given || []).slice();
@@ -5552,7 +5615,7 @@ function syncFromState(st){
       measureFuse();
       setupQuestion();
     }else{
-      if(G.playing) G.deadline = performance.now() + Math.max(0, G.deadlineAt - Date.now());
+      if(G.playing) G.deadline = performance.now() + Math.max(0, G.deadlineAt - hostNow());
       G.seat = st.seat;
       updateSeats(); syncAnswerInput();
     }
@@ -5579,8 +5642,23 @@ function syncFromState(st){
     if(phaseChanged){
       G.syncKey = key;
       G.seat = st.seat; G.given = (st.given || []).slice();
+      G.boomAt = st.boomAt || st.deadlineAt + BOOM_DELAY_MS;
       if(prevKey !== st.gameSeq + ":question:" + st.qIndex) lightweightGameSetup(st);
-      onTimeout();
+      /* 到着時刻ではなく共有した boomAt に爆発をそろえる */
+      var boomWait = G.boomAt - hostNow();
+      clearTimeout(G.boomTimer);
+      G.accepting = false; input.disabled = true; submitBtn.disabled = true;
+      if(boomWait > 0) G.boomTimer = setTimeout(onTimeout, boomWait);
+      else onTimeout();
+      if(G.gameOverActive){
+        /* ローカル爆発が先で GAME OVER 表示済みなら、コインとボタンを後追いで合わせる */
+        var gb2 = $("gameover-btn");
+        gb2.textContent = isHost ? "ロビーへ戻る" : "ホスト待ち…";
+        if(!isHost) gb2.disabled = true;
+        else if(G.gameOverReady) gb2.disabled = false;
+        if(window.HubCoins && viewState && viewState.coinAward)
+          $("gameover-coin").innerHTML = HubCoins.html(viewState.coinAward);
+      }
     }else if(G.gameOverActive){
       var gb = $("gameover-btn");
       gb.textContent = isHost ? "ロビーへ戻る" : "ホスト待ち…";
@@ -5609,13 +5687,13 @@ function syncFromState(st){
 function scheduleHostTimeout(){
   clearTimeout(hostTimeoutTimer);
   if(!isHost || !state || state.phase !== "question") return;
-  var ms = Math.max(0, state.deadlineAt - Date.now()) + 30;
+  var ms = Math.max(0, state.deadlineAt - Date.now());
   hostTimeoutTimer = setTimeout(hostTimeout, ms);
 }
 function hostStartGame(){
   if(!isHost || !state) return;
   if(state.phase !== "lobby" && state.phase !== "final") return;
-  if(!state.solo && state.players.length < 2) return;
+  if(state.players.length < 2) return;
   if(state.players.some(function(p){ return !p.online; })) return;
   if(state.players.some(function(p){ return p.gachaOpen; })) return;
   audio();
@@ -5650,6 +5728,7 @@ function beginQuestionState(){
   state.seat = 0; state.given = []; state.usedIndices = {};
   state.beginAt = Date.now() + questionTypeMs(full);
   state.deadlineAt = state.beginAt + state.settings.timeLimit * 1000;
+  state.boomAt = state.deadlineAt + BOOM_DELAY_MS;
   state.phase = "question";
   scheduleHostTimeout();
 }
@@ -5687,10 +5766,11 @@ function hostAnswer(pid, raw){
 }
 function hostTimeout(){
   if(!isHost || !state || state.phase !== "question") return;
-  if(Date.now() < state.deadlineAt - 50){ scheduleHostTimeout(); return; }
+  if(Date.now() < state.deadlineAt){ scheduleHostTimeout(); return; }
   clearTimeout(hostTimeoutTimer);
   var full = QUESTIONS[state.questionIndices[state.qIndex]];
   var ex = otherExamples(full, state.usedIndices);
+  state.boomAt = state.deadlineAt + BOOM_DELAY_MS;
   state.remainingAtEnd = 0;
   state.results.push({ q:state.current, given:state.given.slice(), cleared:false,
     examples:ex.list, examplesMore:ex.more });
@@ -5754,22 +5834,23 @@ function validateName(){
 }
 function setBusy(on, createLabel, joinLabel){
   busy = on;
-  var c = $("create-room-btn"), j = $("join-btn"), s = $("solo-btn");
-  c.disabled = on; j.disabled = on; s.disabled = on;
+  var c = $("create-room-btn"), j = $("join-btn");
+  c.disabled = on; j.disabled = on;
   c.textContent = on ? (createLabel || "処理中…") : "部屋を作る";
   j.textContent = on ? (joinLabel || "処理中…") : "入る";
 }
 function peerAvailable(){
   if(typeof Peer === "undefined"){
-    $("entry-error").textContent = "通信ライブラリを読み込めませんでした。ネット接続を確認するか、「1人で試す」をどうぞ。";
+    $("entry-error").textContent = "通信ライブラリを読み込めませんでした。ネット接続を確認してね。";
     return false;
   }
   return true;
 }
 function backToEntry(msg){
+  resetClockSync();
   cleanupPeer();
   state = null; viewState = null; backupState = null;
-  isHost = false; localMode = false; reconnecting = false;
+  isHost = false; reconnecting = false;
   clearTimeout(reconnectTimer); clearTimeout(hostTimeoutTimer);
   G.syncKey = ""; G.appliedAnswerSeq = 0; lastEventSeen = -1;
   stopTimer();
@@ -5785,6 +5866,7 @@ function backToEntry(msg){
   if(msg) $("entry-error").textContent = msg;
 }
 function cleanupPeer(){
+  stopTimeSync();
   Object.keys(conns).forEach(function(k){ try{ conns[k].close(); }catch(e){} });
   conns = {};
   if(hostConn){ try{ hostConn.close(); }catch(e){} hostConn = null; }
@@ -5799,7 +5881,6 @@ function peerErrorText(err){
 }
 function createRoom(){
   if(busy || !validateName() || !peerAvailable()) return;
-  localMode = false;
   setBusy(true, "部屋を作成中…");
   var attempts = 0;
   function tryCreate(){
@@ -5833,7 +5914,6 @@ function createRoom(){
 }
 function joinRoom(code){
   if(busy || !validateName() || !peerAvailable()) return;
-  localMode = false;
   roomCode = code;
   setBusy(true, null, "接続中…");
   peer = new Peer({ debug:0 });
@@ -5858,6 +5938,7 @@ function joinRoom(code){
   });
 }
 function connectToHost(callback){
+  resetClockSync(); /* ホストが替わっている可能性があるので推定し直す */
   var conn = peer.connect(PEER_PREFIX + roomCode, { reliable:true });
   hostConn = conn;
   var done = false;
@@ -5867,10 +5948,24 @@ function connectToHost(callback){
   function finish(ok,msg){ if(!done){ done = true; clearTimeout(connTimeout); callback(ok,msg); } }
   conn.on("open", function(){
     try{ conn.send({ type:"join", playerId:myId, name:myName, deco:myDeco() }); }catch(e){}
+    startTimeSync();
   });
   conn.on("data", function(data){
     if(!data) return;
-    if(data.type === "state"){
+    if(data.type === "timeSync"){
+      var t1 = Date.now();
+      var rtt = t1 - data.t0;
+      if(rtt >= 0 && rtt < 1000 && data.hostNow){
+        /* 往復の半分を片道とみなしてホスト時刻を推定。RTTが小さい
+           サンプルほど重く反映し、カウントダウンの揺れを抑える */
+        var sample = (data.hostNow + rtt / 2) - t1;
+        applyClockOffset(sample, rtt < 100 ? 0.5 : 0.25);
+      }
+    }else if(data.type === "state"){
+      if(!hostClockSynced && data.state && data.state.hostSentAt){
+        /* 最初の pong が返るまでの暫定オフセット（片道遅延ぶんずれる） */
+        hostClockOffset = data.state.hostSentAt - Date.now();
+      }
       state = data.state;
       reconnecting = false; reconnectTries = 0;
       hideReconnectBar();
@@ -5914,6 +6009,8 @@ function hostAccept(conn){
     if(!data || !state) return;
     if(data.type === "join"){
       handleJoin(conn, data);
+    }else if(data.type === "timeSync"){
+      try{ conn.send({ type:"timeSync", t0:data.t0, hostNow:Date.now() }); }catch(e){}
     }else if(data.type === "action"){
       var pid = conn._playerId;
       if(pid) handleHostAction(pid, data.action);
@@ -5994,7 +6091,7 @@ function handlePlayerGone(p, disconnected){
   broadcast();
 }
 function kickPlayer(pid){
-  if(!isHost || !state || state.solo) return;
+  if(!isHost || !state) return;
   var p = playerById(state, pid);
   if(!p || p.online || pid === myId) return;
   state.players = state.players.filter(function(x){ return x.id !== pid; });
@@ -6032,7 +6129,7 @@ document.addEventListener("click", function(e){
 
 /* ---------- ホスト移行・再接続 ---------- */
 function handleHostGone(successorId){
-  if(isHost || localMode || !state) return;
+  if(isHost || !state) return;
   if(successorId === myId && backupState) becomeHost();
   else startReconnect();
 }
@@ -6042,6 +6139,12 @@ function becomeHost(){
   if(oldPeer){ try{ oldPeer.destroy(); }catch(e){} }
   state = clone(backupState);
   backupState = null;
+  /* beginAt 等は旧ホストの時計なので、新ホスト（自分）の時計へ換算する */
+  var clockShift = Date.now() - hostNow();
+  if(state.beginAt) state.beginAt += clockShift;
+  if(state.deadlineAt) state.deadlineAt += clockShift;
+  if(state.boomAt) state.boomAt += clockShift;
+  resetClockSync();
   var oldHost = playerById(state, state.hostId);
   if(oldHost) oldHost.online = false;
   state.hostId = myId;
@@ -6131,7 +6234,7 @@ function hideReconnectBar(){
   });
 }
 function notifyLeaving(){
-  if(localMode || !state) return;
+  if(!state) return;
   if(isHost){
     var succ = successorOf(state);
     Object.keys(conns).forEach(function(pid){
@@ -6145,21 +6248,11 @@ function notifyLeaving(){
   }
 }
 function leaveRoom(){
-  if(localMode){ backToEntry(); return; }
   notifyLeaving();
   setTimeout(function(){ backToEntry(); }, 350);
 }
 window.addEventListener("pagehide", function(){ notifyLeaving(); });
 
-/* 1人で試す: ロビーで設定を選んで開始（コイン対象外） */
-function soloMode(){
-  if(busy || !validateName()) return;
-  localMode = true; isHost = true; roomCode = "LOCAL";
-  state = newLobbyState(roomCode, makePlayer(myId, myName, myDeco()));
-  state.solo = true;
-  broadcast();
-  toast("1人モード：設定を選んでゲーム開始");
-}
 try{
   var savedName = localStorage.getItem("fivebomber-name");
   if(savedName) $("nameInput").value = savedName;
@@ -6197,7 +6290,6 @@ $("start-btn").addEventListener("click", function(){
   audio(); SFX.click();
   startGame();
 });
-$("solo-btn").addEventListener("click", function(){ audio(); soloMode(); });
 $("host-back-btn").addEventListener("click", function(){ SFX.click(); leaveRoom(); });
 
 /* ================= room UI flow (look & navigation only) ================= */
@@ -6364,7 +6456,7 @@ HubAvatar.mountBar({
                      st.phase === "panel" || st.phase === "boom"));
   },
   onPresence: function(open){
-    if (localMode || !state) return;
+    if (!state) return;
     if (isHost){ var p = playerById(state, myId); if (p){ p.gachaOpen = open; p.deco = myDeco(); broadcast(); } }
     else if (hostConn && hostConn.open){ try{ hostConn.send({type:"gacha", open:open, deco:myDeco()}); }catch(e){} }
   },

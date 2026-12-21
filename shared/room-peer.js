@@ -20,6 +20,19 @@
  * 各ゲームからは今まで通り `new Peer(id)` / `peer.on(...)` /
  * `peer.connect(...)` / `conn.send(...)` の形で使える（PeerJS互換の
  * サブセット）。このファイルは peerjs.min.js の後に読み込むこと。
+ *
+ * 時刻同期（全体的な同期ズレ対策）:
+ * 死活pingに送信時刻を載せ、相手がpongで受信／返信時刻を返すことで、
+ * 相手（ホスト）との時計オフセットを推定する。ゲーム側は
+ *   conn.clockOffset()  … 相手時刻 - 自分時刻（ms、未推定なら null）
+ *   conn.peerNow()      … 推定した相手側の現在時刻（ms、未推定なら Date.now()）
+ *   conn.clockRtt()     … 直近サンプルの往復時間（ms）
+ *   conn.syncClock()    … 追加のpingを送って推定を更新する
+ *   peer.hostNow(conn) / peer.clockOffset(conn) … 上記のラッパー
+ *   window.HubClock.sample(t0,t1,t2,t3) / HubClock.createEstimator()
+ *     … ゲーム側で独自にpingする場合の純粋な計算ヘルパー
+ * 旧版相手は時刻付きpingを無視し、こちらも旧版ping（時刻なし）には
+ * pongを返さないので、混在しても通常データへ漏れない。
  */
 (function(){
   "use strict";
@@ -48,6 +61,47 @@
     return s;
   }
   function topicOf(peerId){ return "realtime:gh1-" + peerId; }
+
+  /* ---- 時刻同期ヘルパー ----
+     t0: 自分の送信時刻 / t1: 相手の受信時刻 / t2: 相手の返信時刻 / t3: 自分の受信時刻
+     offset = ((t1-t0)+(t2-t3))/2 （相手時刻 - 自分時刻の推定）
+     rtt    = (t3-t0)-(t2-t1)                                    */
+  function clockSample(t0, t1, t2, t3){
+    t0 = Number(t0); t1 = Number(t1); t2 = Number(t2); t3 = Number(t3);
+    if (!isFinite(t0) || !isFinite(t1) || !isFinite(t2) || !isFinite(t3)) return null;
+    var rtt = (t3 - t0) - (t2 - t1);
+    if (rtt < 0 || rtt > 10000) return null; /* 明らかに壊れたサンプルは捨てる */
+    return { offset: ((t1 - t0) + (t2 - t3)) / 2, rtt: rtt, at: t3 };
+  }
+  function createClockEstimator(maxSamples){
+    var samples = [];
+    var limit = maxSamples || 8;
+    return {
+      add: function(t0, t1, t2, t3){
+        var smp = clockSample(t0, t1, t2, t3);
+        if (!smp) return null;
+        samples.push(smp);
+        if (samples.length > limit) samples = samples.slice(-limit);
+        return smp;
+      },
+      /* 直近サンプルのうち往復時間が最小のものを採用する（片道の揺れが一番小さい） */
+      best: function(){
+        var b = null;
+        samples.forEach(function(smp){ if (!b || smp.rtt < b.rtt) b = smp; });
+        return b;
+      },
+      offset: function(){ var b = this.best(); return b ? b.offset : null; },
+      rtt: function(){ var b = this.best(); return b ? b.rtt : null; },
+      now: function(){ var o = this.offset(); return Date.now() + (o == null ? 0 : o); },
+      reset: function(){ samples = []; }
+    };
+  }
+  window.HubClock = {
+    sample: clockSample,
+    createEstimator: createClockEstimator,
+    offsetOf: function(conn){ return (conn && conn.clockOffset) ? conn.clockOffset() : null; },
+    nowOn: function(conn){ return (conn && conn.peerNow) ? conn.peerNow() : Date.now(); }
+  };
 
   /* ================= Supabase Realtime（Phoenix）最小クライアント ================= */
   var sb = {
@@ -272,6 +326,8 @@
     this._triedReal = false;
     this._triedLocal = false;
     this._pingSeen = false;     /* PeerJS経路で相手のpingを受けたか（旧版互換の判定用） */
+    this._clock = createClockEstimator(8); /* 相手との時計オフセット推定 */
+    this._clockBurstTimers = [];
     this._iceTimer = null;
     this._localPost = null;     /* ローカル: 相手チャンネルへの送信専用 */
     this._leaveTarget = null;   /* Supabase: 相手チャンネル離脱関数 */
@@ -309,6 +365,46 @@
       });
     }
   };
+  /* 相手（ホスト）との時計オフセット推定。未推定なら null。 */
+  Conn.prototype.clockOffset = function(){ return this._clock.offset(); };
+  Conn.prototype.clockRtt = function(){ return this._clock.rtt(); };
+  /* 推定した相手側の現在時刻。ホスト基準の開始時刻・締切判定に使う。
+     未推定の間は自分の時刻を返す（従来動作）。 */
+  Conn.prototype.peerNow = function(){ return this._clock.now(); };
+  Conn.prototype.hostNow = Conn.prototype.peerNow;
+  Conn.prototype._sendPing = function(){
+    if (this._closed || !this.open) return;
+    var t0 = Date.now();
+    if (this._transport === "sb")
+      sbSend(topicOf(this.peer), { kind:"ping", from:this._owner.sbId, connId:this._connId, t0:t0 });
+    else if (this._transport === "local")
+      this._localSend({ kind:"ping", from:this._owner.sbId, connId:this._connId, t0:t0 });
+    else if (this._transport === "real" && this._real){
+      try { this._real.send({ __ghPing:1, t0:t0 }); } catch(e){}
+    }
+  };
+  Conn.prototype._sendPong = function(t0, t1){
+    if (this._closed || !this.open) return;
+    var t2 = Date.now();
+    if (this._transport === "sb")
+      sbSend(topicOf(this.peer), { kind:"pong", from:this._owner.sbId, connId:this._connId, t0:t0, t1:t1, t2:t2 });
+    else if (this._transport === "local")
+      this._localSend({ kind:"pong", from:this._owner.sbId, connId:this._connId, t0:t0, t1:t1, t2:t2 });
+    else if (this._transport === "real" && this._real){
+      try { this._real.send({ __ghPong:1, t0:t0, t1:t1, t2:t2 }); } catch(e){}
+    }
+  };
+  /* 追加pingで推定を更新する。接続直後にも自動で数回送る。 */
+  Conn.prototype.syncClock = function(){
+    this._sendPing();
+    return this.clockOffset();
+  };
+  Conn.prototype._startClockBurst = function(){
+    var self = this;
+    [0, 300, 900, 2000].forEach(function(ms){
+      self._clockBurstTimers.push(setTimeout(function(){ self._sendPing(); }, ms));
+    });
+  };
   Conn.prototype._setOpen = function(transport){
     if (this._closed || this.open) return;
     this.open = true;
@@ -334,6 +430,7 @@
     var self = this;
     q.forEach(function(d){ self._deliver(d); });
     this._emit("open");
+    this._startClockBurst();
   };
   Conn.prototype._receive = function(data){
     if (this._closed) return;
@@ -348,6 +445,7 @@
     this._realActive = false;
     this._localActive = false;
     clearInterval(this._resendTimer);
+    (this._clockBurstTimers || []).forEach(clearTimeout); this._clockBurstTimers = [];
     clearTimeout(this._iceTimer); this._iceTimer = null;
     if (this._localPost){ try { this._localPost.close(); } catch(e){} this._localPost = null; }
     if (this._leaveTarget){ try { this._leaveTarget(); } catch(e){} this._leaveTarget = null; }
@@ -394,7 +492,17 @@
   /* PeerJS経路の受信データ。ping／退室通知は通信層で処理し、
      ゲーム側へは渡さない。戻り値 true なら通常データとして渡す。 */
   function handleRealData(conn, data){
-    if (data && data.__ghPing){ conn._pingSeen = true; conn._lastSeen = Date.now(); return false; }
+    if (data && data.__ghPing){
+      conn._pingSeen = true; conn._lastSeen = Date.now();
+      /* 時刻付きping（新版相手）にだけpongを返す。旧版相手へ未知データを送らない。 */
+      if (typeof data.t0 === "number") conn._sendPong(data.t0, Date.now());
+      return false;
+    }
+    if (data && data.__ghPong){
+      conn._pingSeen = true; conn._lastSeen = Date.now();
+      conn._clock.add(data.t0, data.t1, data.t2, Date.now());
+      return false;
+    }
     if (data && data.__ghLeave){ conn._remoteClose(); return false; }
     return true;
   }
@@ -735,6 +843,7 @@
           conn._localSend({ kind:"accept", from:this.sbId, connId:msg.connId });
         }
         this._emit("connection", conn);
+        conn._startClockBurst();
       } else if (conn._transport === transport) {
         conn._lastSeen = Date.now();
         if (transport === "sb")
@@ -758,7 +867,10 @@
     } else if (msg.kind === "close"){
       conn._remoteClose();
     } else if (msg.kind === "ping"){
-      /* lastSeen 更新のみ */
+      /* lastSeen 更新＋時刻付きならpongで返す（旧版pingには返さない） */
+      if (typeof msg.t0 === "number") conn._sendPong(msg.t0, Date.now());
+    } else if (msg.kind === "pong"){
+      conn._clock.add(msg.t0, msg.t1, msg.t2, Date.now());
     }
   };
 
@@ -785,19 +897,31 @@
     }
     this._allConns.slice().forEach(function(conn){
       if (conn._closed || !conn.open) return;
-      if (conn._transport === "sb")
-        sbSend(topicOf(conn.peer), { kind:"ping", from:self.sbId, connId:conn._connId });
-      else if (conn._transport === "local")
-        conn._localSend({ kind:"ping", from:self.sbId, connId:conn._connId });
-      else if (conn._transport === "real" && conn._real){
-        try { conn._real.send({ __ghPing:1 }); } catch(e){}
-      }
+      conn._sendPing(); /* 死活確認＋時刻同期（pongでオフセット更新） */
       /* PeerJS経路は、相手がpingを送る版だと確認できてから死活判定する
          （キャッシュで旧版のままの相手を無音だけで切らないため）。
          ブラウザを閉じた場合は退室通知・ICE切断・closeで検知する。 */
       if (conn._transport === "real" && !conn._pingSeen) return;
       if (now - conn._lastSeen > TIMING.deadMs) conn._remoteClose();
     });
+  };
+
+  /* --- 時刻同期のラッパー（conn を渡す。省略時は開いている接続の先頭） --- */
+  RoomPeer.prototype._clockConn = function(conn){
+    if (conn) return conn;
+    return this._allConns.filter(function(c){ return c.open && !c._closed; })[0] || null;
+  };
+  RoomPeer.prototype.clockOffset = function(conn){
+    var c = this._clockConn(conn);
+    return c ? c.clockOffset() : null;
+  };
+  RoomPeer.prototype.hostNow = function(conn){
+    var c = this._clockConn(conn);
+    return c ? c.peerNow() : Date.now();
+  };
+  RoomPeer.prototype.syncClock = function(conn){
+    var c = this._clockConn(conn);
+    return c ? c.syncClock() : null;
   };
 
   /* --- ゲスト側: ホストへ接続 --- */
