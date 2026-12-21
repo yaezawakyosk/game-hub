@@ -399,18 +399,20 @@
       emit();
       return Promise.resolve(state);
     }
-    return loadSupabase().then(function () {
+    /* セッション確認やプロフィール取得が返ってこないと、呼び出し側が
+       「ログインを確認中」のまま固まるため、必ず時間切れで終わらせる */
+    return withTimeout(loadSupabase().then(function () {
       return getClient().auth.getSession();
-    }).then(function (res) {
+    }), 12000).then(function (res) {
       state.user = (res.data && res.data.session && res.data.session.user) || null;
-      return fetchProfile().catch(function () { state.profile = null; if (state.user) activateLocalData(state.user.id, null, null); });
+      return withTimeout(fetchProfile(), 8000).catch(function () { state.profile = null; if (state.user) activateLocalData(state.user.id, null, null); });
     }).then(function () {
       state.loading = false; emit();
       getClient().auth.onAuthStateChange(function (_event, session) {
         var nextUser = (session && session.user) || null;
         if ((nextUser && nextUser.id) !== (state.user && state.user.id)) {
           state.user = nextUser;
-          fetchProfile().catch(function () { state.profile = null; if (state.user) activateLocalData(state.user.id, null, null); }).then(emit);
+          withTimeout(fetchProfile(), 8000).catch(function () { state.profile = null; if (state.user) activateLocalData(state.user.id, null, null); }).then(emit);
         }
       });
       return state;
