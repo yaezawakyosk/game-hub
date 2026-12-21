@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>きせかえガチャ</title>
+<link rel="stylesheet" href="../shared/deco.css?v=20261220a">
+<script src="../shared/deco.js?v=20261219f"></script>
+<script src="../account.js?v=20261220a"></script>
+<script>/* ログイン中ユーザーのガチャ／装備データを展開（ユーザーごとに分離） */
+try{ if(window.GameHubAccount) GameHubAccount.activateLocalData(); }catch(e){}
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=M+PLUS+Rounded+1c:wght@700;800&family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#0e1030;--panel:#1a1d4a;--line:#3b3f7e;--text:#f3f1ff;--mute:#a9abd8;--gold:#ffd66b;--rose:#ff6fae;--disp:"Shippori Mincho B1",serif;--num:"Cinzel",serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--ink);color:var(--text);font:400 14px/1.7 "Zen Kaku Gothic New",sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.card{position:relative}.dupov{position:absolute;inset:0;background:rgba(5,5,20,.62);display:flex;align-items:center;justify-content:center;color:#ffe08a;font-weight:900;font-size:13px;white-space:nowrap;letter-spacing:-.02em;border-radius:inherit;text-shadow:0 1px 4px #000;pointer-events:none}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
+<style id="gachaBg">
+/* ===== ゴージャス背景(動く光の筋 + 金のきらめき) =====
+   .bg を消せば元の無地背景に戻ります */
+body{background:radial-gradient(80% 60% at 50% 35%,#4a1a5e 0%,#220a3d 45%,#0a0620 100%) fixed}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bg .rays{position:absolute;left:50%;top:38%;width:170vmax;height:170vmax;margin:-85vmax;
+  background:repeating-conic-gradient(#ffd36b33 0 4deg,#0000 4deg 12deg);
+  -webkit-mask:radial-gradient(closest-side,#000,#0000 70%);mask:radial-gradient(closest-side,#000,#0000 70%);animation:spin 80s linear infinite}
+.bg .rays.r2{background:repeating-conic-gradient(#ff8fd026 0 2deg,#0000 2deg 9deg);animation-duration:120s;animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bg canvas{position:absolute;inset:0;width:100%;height:100%}
+.bg::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 40%,#0000 45%,#04020fd0 100%)}
+.stage::before{content:"";position:absolute;inset:-4% -16%;z-index:-1;pointer-events:none;
+  background:radial-gradient(closest-side,#ffc86b40,#c36bff26 55%,#0000);animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.55;transform:scale(1.06)}}
+/* ===== ロゴ ===== */
+.crown{display:block;width:40px;margin:10px auto 0;filter:drop-shadow(0 0 8px #ffb100aa)}
+.app h1{margin-top:2px;font:800 clamp(34px,10.5vw,50px)/1.2 "Shippori Mincho B1","Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif;letter-spacing:.16em;text-indent:.16em;
+  background:linear-gradient(100deg,#0000 38%,#fffe 50%,#0000 62%) 160% 0/250% 100% no-repeat,linear-gradient(180deg,#fff8d6 0%,#ffd45e 38%,#c88a1d 52%,#ffe9a0 74%,#e0a73a 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 1px 0 #6b3a00) drop-shadow(0 3px 0 #3a1c00) drop-shadow(0 0 14px #ffb10077);animation:shine 4.5s ease-in-out infinite}
+@keyframes shine{0%,30%{background-position:160% 0,0 0}70%,100%{background-position:-60% 0,0 0}}
+.crest{display:flex;align-items:center;gap:10px;margin:4px 6px 6px;font:700 10px/1 "Cinzel",serif;letter-spacing:.42em;color:#ffe9a8;text-shadow:0 0 8px #ffb10088}
+.crest i{flex:1;height:1px;background:linear-gradient(90deg,#0000,#ffd36b)}
+.crest i:last-child{background:linear-gradient(90deg,#ffd36b,#0000)}
+/* ===== UI(ボタン・天井バー)を金×紫のゴージャス仕様に ===== */
+:root{--panel:#22103f;--line:#5b3f8f}
+.app .pill{background:linear-gradient(#2c1650,#1a0c34);border:1px solid #c9a24a88;box-shadow:inset 0 1px 0 #ffffff22,0 0 10px #0006;font-family:"Shippori Mincho B1","Yu Mincho",serif}
+.app .pill b{color:#ffe08a;font-family:"Cinzel",serif;font-weight:900}
+#gems::before,.app .pull small::before{content:"";display:inline-block;width:.85em;height:.85em;border-radius:50%;margin-right:.4em;vertical-align:-.1em;background:radial-gradient(circle at 35% 30%,#fff7c4,#ffc83d 55%,#b87510);box-shadow:0 0 0 1px #7a4a00}
+/* 単発・10連 */
+.app .pull{font-family:"Shippori Mincho B1","Yu Mincho","Hiragino Mincho ProN",serif;font-weight:800;letter-spacing:.14em;border:2px solid #ffe08a;border-radius:16px;
+  box-shadow:0 6px 0 #1b0a00,0 10px 22px #0008,inset 0 0 0 2px #00000030,inset 0 0 0 3px #ffffff40;text-shadow:0 2px 0 #0006}
+.app .pull small{font:700 12px/1.4 "Cinzel","Shippori Mincho B1",serif;letter-spacing:.08em;text-shadow:none}
+.app .pull:active{transform:translateY(5px);box-shadow:0 1px 0 #1b0a00,0 2px 8px #0008,inset 0 0 0 2px #00000030,inset 0 0 0 3px #ffffff40}
+.app .one{color:#fff;
+  background:linear-gradient(110deg,#0000 40%,#fff6 50%,#0000 60%) -150% 0/250% 100% no-repeat,linear-gradient(#fff4,#fff0 52%),linear-gradient(180deg,#6f66ff,#3b2fb5 55%,#231676);animation:sweep 4.2s ease-in-out infinite}
+.app .one.free{background:linear-gradient(110deg,#0000 40%,#fff6 50%,#0000 60%) -150% 0/250% 100% no-repeat,linear-gradient(#fff4,#fff0 52%),linear-gradient(180deg,#ff8fab,#ef476f 55%,#c9184a);animation:sweep 3.4s ease-in-out infinite}
+.app .one.free small::before{display:none}
+.app .ten{color:#4a1d00;text-shadow:0 1px 0 #fff9;border-color:#fff4c4;
+  background:linear-gradient(110deg,#0000 40%,#fffa 50%,#0000 60%) -150% 0/250% 100% no-repeat,linear-gradient(#fff9,#fff0 50%),linear-gradient(180deg,#ffe27a,#ffbf2f 48%,#e98a14 52%,#ffd25e);
+  filter:drop-shadow(0 0 8px #ffc83d88);animation:sweep 3.4s ease-in-out infinite,pulse10 2.4s ease-in-out infinite}
+@keyframes sweep{0%,30%{background-position:-150% 0,0 0,0 0}75%,100%{background-position:150% 0,0 0,0 0}}
+@keyframes pulse10{50%{filter:drop-shadow(0 0 18px #ffd45ecc)}}
+.app .pull:disabled{animation:none;filter:grayscale(.8)}
+.app .pull em{top:-13px;right:8px;padding:2px 9px;border:1.5px solid #ffe08a;border-radius:7px;background:linear-gradient(#ff6b8a,#c81463);
+  font:800 10.5px/1.4 "Shippori Mincho B1",serif;letter-spacing:.06em;color:#fff;transform:rotate(3deg);box-shadow:0 2px 0 #5a0030,0 0 10px #ff4fa088;text-shadow:none}
+/* 天井バー */
+.app .pity{margin:8px 2px 18px;font:600 12px/1.4 "Shippori Mincho B1",serif;letter-spacing:.08em;color:#e8d9ff}
+.app .pity b{font:900 20px/1 "Cinzel",serif;color:#ffe08a;text-shadow:0 0 10px #ffb10099;padding:0 3px}
+.app .pity>div:first-child>span:first-child::before{content:"✦ ";color:#ffd36b}
+.app .bar{position:relative;height:14px;margin-top:7px;border:1px solid #c9a24a;border-radius:9px;overflow:visible;background:linear-gradient(#0a0418,#1c0c36);box-shadow:inset 0 2px 4px #000a,0 0 10px #ffc83d33}
+.app .bar i{border-radius:9px;background:repeating-linear-gradient(115deg,#ffffff38 0 7px,#0000 7px 14px) 0 0/auto,linear-gradient(90deg,#b81d6e,#ff6fae 45%,#ffd45e);box-shadow:0 0 10px #ffb100aa;animation:stripes 1.2s linear infinite}
+@keyframes stripes{to{background-position:14px 0,0 0}}
+.app .bar::after{content:"";position:absolute;inset:0;border-radius:9px;background:repeating-linear-gradient(90deg,#0000 0 calc(10% - 1px),#ffffff2e calc(10% - 1px) 10%);pointer-events:none}
+.app .bar::before{content:"✦";position:absolute;right:-6px;top:50%;transform:translateY(-54%);z-index:2;font-size:20px;line-height:1;color:#fff0b8;text-shadow:0 0 6px #ffb100,0 0 14px #ffb100}
+/* メニュー */
+.app .menu button{background:linear-gradient(#2c1650,#1a0c34);border:1px solid #c9a24a99;border-radius:12px;padding:11px 0;font:700 13px/1 "Shippori Mincho B1","Yu Mincho",serif;letter-spacing:.2em;color:#f6e9c0;box-shadow:inset 0 1px 0 #ffffff22,0 3px 0 #0007;transition:transform .08s,box-shadow .15s}
+.app .menu button:hover{box-shadow:inset 0 1px 0 #ffffff33,0 0 14px #ffc83d66,0 3px 0 #0007}
+.app .menu button:active{transform:translateY(2px);box-shadow:0 1px 0 #0007}
+#mRate::before,#mEx::before,#mLog::before,#mCode::before{content:"◆ ";color:#ffd36b}#mLog::before{content:"◆ ";color:#ffd36b}
+/* 全〇種バッジ(控えめに) */
+.app .stage>span:first-child{background:rgba(34,16,63,.7);border:1px solid #c9a24a66;color:#e8d9ff;font:600 11px/1.6 "Shippori Mincho B1","Yu Mincho",serif;letter-spacing:.1em;padding:1px 10px}
+/* ===== ガチャ結果・演出画面・ダイアログ ===== */
+#ov{background:radial-gradient(90% 60% at 50% 35%,#3b1458,#14072c 60%,#06031a)}
+#ov .rs-title{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;max-width:440px;font:800 30px/1.2 "Shippori Mincho B1","Yu Mincho",serif;letter-spacing:.22em;text-indent:.22em;
+  background:linear-gradient(180deg,#fff8d6,#ffd45e 40%,#c88a1d 55%,#ffe9a0);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 0 #3a1c00) drop-shadow(0 0 12px #ffb10066)}
+#ov .rs-title::before,#ov .rs-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#0000,#ffd36b)}
+#ov .rs-title::after{background:linear-gradient(90deg,#ffd36b,#0000)}
+#ov .stars{font-family:"Shippori Mincho B1","Yu Mincho",serif;font-weight:800;color:#ffe08a;text-shadow:0 0 10px #ffb100aa}
+#ov .card{border-radius:10px;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--c) 50%,#2a0f4f),#160833)}
+#ov .card i{background:linear-gradient(#ff6b8a,#c81463);border:1px solid #ffe08a;font-family:"Shippori Mincho B1",serif;font-weight:800}
+/* LEGENDの後光(控えめ) */
+#ov .gods{background:radial-gradient(circle at 50% 40%,#ffe9a044,#3a2406aa 50%,#0d0700 90%)}
+#ov .gods::before{opacity:.13;animation-duration:50s}
+#ov .gods::after{box-shadow:inset 0 0 90px 10px #ffb10055;animation:none}
+#ov .gods~div .line{border-width:1px;box-shadow:0 0 12px #ffd66b66;animation:none}
+/* 斜めバナー(SSR・UR・LEGEND) */
+#ov .cut{padding:20px 0;border-block:3px solid #ffd45e;
+  background:linear-gradient(110deg,#0000 42%,#fff5 50%,#0000 58%) -150% 0/250% 100% no-repeat,repeating-linear-gradient(115deg,color-mix(in srgb,var(--c) 24%,#0000) 0 2px,#0000 2px 16px),linear-gradient(180deg,#14062e,#3b1460 50%,#14062e);
+  box-shadow:0 -5px 0 -1px #14062e,0 -8px 0 -1px #ffe9a8,0 5px 0 -1px #14062e,0 8px 0 -1px #ffe9a8,0 0 36px color-mix(in srgb,var(--c) 60%,#0000);
+  animation:swipe .35s cubic-bezier(.2,1.4,.4,1) both,cutshine 1.8s .5s ease-in-out infinite}
+#ov .cut b{font:800 min(50px,10vw)/1.15 "Shippori Mincho B1","Yu Mincho",serif;letter-spacing:.14em;text-indent:.14em;-webkit-text-stroke:0;
+  background:linear-gradient(180deg,#fff8d6,#ffd45e 42%,#c88a1d 56%,#ffe9a0);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 0 #2a0f00) drop-shadow(0 0 12px color-mix(in srgb,var(--c) 70%,#0000))}
+#ov .niji-cut{background:linear-gradient(110deg,#0000 42%,#fff6 50%,#0000 58%) -150% 0/250% 100% no-repeat,repeating-linear-gradient(115deg,#ff5ce133 0 2px,#0000 2px 16px),linear-gradient(180deg,#1b0638,#4a1670 50%,#1b0638)}
+#ov .niji-cut b{background:linear-gradient(90deg,#ff7a7a,#ffe36b,#7bff9e,#6bd6ff,#c48bff,#ff7a7a) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;animation:slam .4s .15s both,rain 2s linear infinite}
+#ov .leg-cut{background:linear-gradient(110deg,#0000 42%,#fff8 50%,#0000 58%) -150% 0/250% 100% no-repeat,repeating-linear-gradient(115deg,#ffd45e33 0 2px,#0000 2px 14px),linear-gradient(180deg,#120900,#4a2c00 50%,#120900);
+  box-shadow:0 -5px 0 -1px #14062e,0 -8px 0 -1px #ffe9a8,0 5px 0 -1px #14062e,0 8px 0 -1px #ffe9a8,0 0 28px #ffd34d88;animation:swipe .35s cubic-bezier(.2,1.4,.4,1) both,cutshine 1.1s .4s ease-in-out infinite}
+#ov .leg-cut b{background:linear-gradient(180deg,#fffbe0,#fff 40%,#ffd45e 56%,#fff3b0);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #2a0f00) drop-shadow(0 0 18px #ffd34d)}
+@keyframes cutshine{from{background-position:-150% 0,0 0,0 0}to{background-position:150% 0,0 0,0 0}}
+#ov .acts button,dialog .acts button{background:linear-gradient(#2c1650,#1a0c34);border:1px solid #c9a24a99;border-radius:12px;font:900 15px/1.4 "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;letter-spacing:.04em;color:#f6e9c0;box-shadow:inset 0 1px 0 #ffffff22,0 3px 0 #0007}
+#ov .acts .go,dialog .acts .go{background:linear-gradient(#fff9,#fff0 50%),linear-gradient(180deg,#ffe27a,#ffbf2f 48%,#e98a14 52%,#ffd25e);color:#4a1d00;border-color:#fff4c4;box-shadow:0 3px 0 #1b0a00,0 0 14px #ffc83d66}
+#ov .acts button:active,dialog .acts button:active{transform:translateY(2px)}
+/* スキップボタン(金×紫のガチャUI仕様) */
+#ov #skip{top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-height:40px;padding:9px 16px 9px 18px;border:1px solid #c9a24a;border-radius:12px;
+  background:linear-gradient(110deg,#0000 40%,#fff5 50%,#0000 60%) -150% 0/250% 100% no-repeat,linear-gradient(#fff2,#fff0 50%),linear-gradient(#2c1650,#1a0c34);
+  color:#f6e9c0;font:800 13px/1 "Shippori Mincho B1","Yu Mincho","Hiragino Mincho ProN",serif;letter-spacing:.2em;text-shadow:0 1px 0 #000a;
+  box-shadow:inset 0 1px 0 #ffffff33,inset 0 0 0 1px #00000040,0 3px 0 #0008,0 0 14px #ffc83d33;animation:skipsweep 4s ease-in-out infinite;transition:transform .08s,box-shadow .15s}
+#ov #skip::before{content:"✦";margin-right:.55em;color:#ffd36b;text-shadow:0 0 8px #ffb100}
+#ov #skip i{font:900 14px/1 "Cinzel",serif;font-style:normal;margin-left:.2em;letter-spacing:0;color:#ffe08a}
+#ov #skip:hover{box-shadow:inset 0 1px 0 #ffffff44,inset 0 0 0 1px #00000040,0 3px 0 #0008,0 0 18px #ffc83d88}
+#ov #skip:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #ffffff33,0 1px 0 #0008,0 0 10px #ffc83d55}
+#pops{position:absolute;inset:0;z-index:1;pointer-events:none}
+#pops .card{display:block;width:100%;animation:none!important;padding-bottom:1px}
+@keyframes popin{from{transform:scale(.2) rotate(-10deg);opacity:0}60%{transform:scale(1.22)}to{transform:scale(1)}}
+.hero{position:relative}
+.hero::before{content:"";position:absolute;inset:-32%;z-index:-1;pointer-events:none;background:radial-gradient(circle,var(--c) 0%,color-mix(in srgb,var(--c) 40%,#0000) 36%,#0000 68%);opacity:.6;animation:breathe 3s ease-in-out infinite}
+#ov .card.hi::before{content:"";position:absolute;inset:-30%;z-index:-1;pointer-events:none;background:radial-gradient(circle,var(--c),#0000 66%);opacity:.55}
+@keyframes skipsweep{0%,35%{background-position:-150% 0,0 0,0 0}80%,100%{background-position:150% 0,0 0,0 0}}
+html dialog{background:linear-gradient(#2a1450,#1a0c34);border:1px solid #c9a24a99;box-shadow:0 0 30px #ffc83d22,inset 0 1px 0 #ffffff22}
+html dialog h2{font-family:"Shippori Mincho B1","Yu Mincho",serif;color:#ffe08a;letter-spacing:.14em;text-shadow:0 0 10px #ffb10066}
+html dialog h2::before{content:"✦ ";color:#ffd36b}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i class="rays"></i><i class="rays r2"></i><canvas id="bgfx"></canvas></div>
+<script>
+/* 背景アニメ: ボケ(金の光玉)・きらめき・流れ星。数や速さは下の数字で調整 */
+(function(){var cv=document.getElementById("bgfx"),g=cv.getContext("2d"),W,H,D=Math.min(devicePixelRatio||1,2),R=Math.random,
+still=matchMedia("(prefers-reduced-motion:reduce)").matches,bok=[],spk=[],met=null,nm=3000;
+function fit(){W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;g.setTransform(D,0,0,D,0,0)}fit();addEventListener("resize",fit);
+for(var i=0;i<14;i++)bok.push({x:R(),y:R(),r:30+R()*70,v:.012+R()*.02,p:R()*6,a:.05+R()*.08,c:R()<.3?"255,143,208":"255,205,107"});
+for(i=0;i<46;i++)spk.push({x:R(),y:R(),s:3+R()*7,p:R()*6,w:.5+R()*1.4,u:.004+R()*.01});
+function star(x,y,s){var k=s*.13;g.beginPath();g.moveTo(x,y-s);g.quadraticCurveTo(x+k,y-k,x+s,y);g.quadraticCurveTo(x+k,y+k,x,y+s);g.quadraticCurveTo(x-k,y+k,x-s,y);g.quadraticCurveTo(x-k,y-k,x,y-s);g.fill()}
+function frame(t){requestAnimationFrame(still?function(){}:frame);
+ var ov=document.getElementById("ov");if(ov&&ov.classList.contains("on"))return;
+ g.clearRect(0,0,W,H);t/=1000;
+ bok.forEach(function(b){var x=b.x*W+Math.sin(t*.3+b.p)*30,y=(((b.y-t*b.v)%1)+1)%1*(H+200)-100,q=g.createRadialGradient(x,y,0,x,y,b.r);
+  q.addColorStop(0,"rgba("+b.c+","+b.a+")");q.addColorStop(.7,"rgba("+b.c+","+b.a*.6+")");q.addColorStop(1,"rgba("+b.c+",0)");g.fillStyle=q;g.beginPath();g.arc(x,y,b.r,0,7);g.fill()});
+ g.shadowColor="#ffc94d";g.shadowBlur=8;g.fillStyle="#fff1b8";
+ spk.forEach(function(k){var w=.5+.5*Math.sin(t*k.w*2+k.p);g.globalAlpha=.25+.75*w;star(k.x*W,(((k.y-t*k.u)%1)+1)%1*H,k.s*(.45+w*.6))});
+ g.globalAlpha=1;g.shadowBlur=0;
+ if(!met&&t*1000>nm)met={x:W*(.4+R()*.6),y:-10,l:0};
+ if(met){met.l+=1;var a=met.l/40,x=met.x-met.l*14,y=met.y+met.l*8,q=g.createLinearGradient(x,y,x+120,y-68);q.addColorStop(0,"rgba(255,243,200,"+Math.max(0,1-a)+")");q.addColorStop(1,"rgba(255,243,200,0)");
+  g.strokeStyle=q;g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(x+120,y-68);g.stroke();if(met.l>60||y>H){met=null;nm=t*1000+5000+R()*6000}}}
+if(still){frame(4000)}else requestAnimationFrame(frame)})();
+</script>
+<script>
+/* ============================================================
+   ここを書き換えると、ガチャの中身を変えられます
+   ============================================================ */
+const SETTINGS={
+  title:"きせかえガチャ",
+  banner:"",
+
+  cost:150,          // 1回に使う石
+  startGems:1000,   // 最初に持っているコイン
+  refill:15000,      // 「＋補充」で増える石
+  pity:70,           // 天井。この回数目でSSR以上確定（途中で出てもリセットなし）
+  rates:{LEGEND:1.0, UR:2.0, SSR:5.0, SR:8.0, R:10.0, N:20.0, UC:24.0, C:30.0},  // レア度ごとの確率(%)
+  pickupShare:0.7,
+  cutWords:{SSR:"出現", UR:"顕現", LEGEND:"降臨"},
+  codes:{"WELCOME10":1,"POKETEN":1,"KARAAGE":1,"TOMOYASU":1,"MOAIHAGE":1},  // コード: 10連チケット枚数（1コード1回まで）  // 演出バナーの言葉(「SSR ○○」の○○部分)
+
+  characters:[
+{id:"i306edc235f", image:"", rarity:"C", name:"すし", title:"アイコン", line:"ロビーで使えるアイコン"},
+{id:"i34067f74cf", image:"", rarity:"C", name:"ラーメン", title:"アイコン", line:"ロビーで使えるアイコン"},
+{id:"i8f780d2c27", image:"", rarity:"SSR", name:"ファイヤー（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+{id:"i4021bebe06", image:"", rarity:"SSR", name:"ファイヤー（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+{id:"id6ca97b87d", image:"", rarity:"SSR", name:"サンダー（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+{id:"if6c01db404", image:"", rarity:"SSR", name:"サンダー（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+{id:"ib4f1bded1e", image:"", rarity:"SSR", name:"フリーザー（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+{id:"i04331e73ba", image:"", rarity:"SSR", name:"フリーザー（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+{id:"i6018915784", image:"", rarity:"UR", name:"はなび", title:"アニメーション", line:"アイコンに付けるアニメーション"},
+{id:"i5e1b626dc0", image:"", rarity:"UR", name:"ふうせん", title:"アニメーション", line:"アイコンに付けるアニメーション"},
+{id:"i9bf75a2ec4", image:"", rarity:"UR", name:"すいちゅう", title:"フレーム", line:"アイコンを飾るフレーム"},
+{id:"id7f3b7bcc6", image:"", rarity:"SSR", name:"もりのなか", title:"フレーム", line:"アイコンを飾るフレーム"},{id:"ibeb304f253", image:"", rarity:"UR", name:"てんしのわ", title:"アクセサリ", line:"アイコンに付けるアクセサリ"},{id:"i08b915be92", image:"", rarity:"R", name:"ゆきだるま", title:"フレーム", line:"アイコンを飾るフレーム"},{id:"i318aa2bbaa", image:"", rarity:"LEGEND", name:"ゆきのもり", title:"フレーム", line:"アイコンを飾るフレーム"},{id:"i6a4b29708d", image:"", rarity:"LEGEND", name:"いちにち", title:"背景", line:"アイコンの背景"},{id:"i600ea9b2ea", image:"", rarity:"UR", name:"ぴかぴか", title:"アニメーション", line:"アイコンに付けるアニメーション"},
+    {id:"i2666bd3e96", image:"", rarity:"SSR", name:"ゆらゆら", title:"アニメーション", line:"アイコンに付けるアニメーション"},
+    {id:"i78c1a822e8", image:"", rarity:"SR", name:"どきどき", title:"アニメーション", line:"アイコンに付けるアニメーション"},
+    {id:"i2bd294664c", image:"", rarity:"SSR", name:"ちょうちょ", title:"アニメーション", line:"アイコンに付けるアニメーション"},
+    {id:"idfc410e6c1", image:"", rarity:"LEGEND", name:"くるくる", title:"アニメーション", line:"アイコンに付けるアニメーション"},
+    {id:"i264cc3f7c0", image:"", rarity:"LEGEND", name:"ぴょんぴょん", title:"アニメーション", line:"アイコンに付けるアニメーション"},
+    {id:"i85255af0db", image:"", rarity:"SSR", name:"ぷにぷに", title:"アニメーション", line:"アイコンに付けるアニメーション"},
+    {id:"ie75e1fa652", image:"", rarity:"UR", name:"きらきら", title:"アニメーション", line:"アイコンに付けるアニメーション"},
+    {id:"ib014baaafe", image:"", rarity:"LEGEND", name:"ミュウツー（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ic3b39e7d18", image:"", rarity:"LEGEND", name:"ルギア（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ia278720b8c", image:"", rarity:"LEGEND", name:"ホウオウ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ia95b49cbcd", image:"", rarity:"LEGEND", name:"カイオーガ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ie1af4ad68b", image:"", rarity:"LEGEND", name:"グラードン（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i755904f049", image:"", rarity:"LEGEND", name:"レックウザ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ic6da43a0e0", image:"", rarity:"LEGEND", name:"ミュウツー（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ie8980b8ac6", image:"", rarity:"LEGEND", name:"ルギア（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i76a98e66d8", image:"", rarity:"LEGEND", name:"ホウオウ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i234533fa46", image:"", rarity:"LEGEND", name:"カイオーガ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ia1f3dea5e9", image:"", rarity:"LEGEND", name:"グラードン（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i8e7d766d52", image:"", rarity:"LEGEND", name:"レックウザ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i3c23ab3b94", image:"", rarity:"LEGEND", name:"ゾーマ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i550d5843b0", image:"", rarity:"LEGEND", name:"しんりゅう", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"id250d786ef", image:"", rarity:"LEGEND", name:"レインボー", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i3838693d60", image:"", rarity:"LEGEND", name:"うちゅう", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i4bc33eac17", image:"", rarity:"SSR", name:"げっこう", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i19d3d94d43", image:"", rarity:"LEGEND", name:"にじ", title:"背景", line:"アイコンの背景"},
+    {id:"i7438110861", image:"", rarity:"UR", name:"ピカチュウ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i6dc7ae1d31", image:"", rarity:"UR", name:"レトロピカチュウ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i8caf2cd1bc", image:"", rarity:"UR", name:"イーブイ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i881e213f71", image:"", rarity:"UR", name:"シャワーズ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i01b8392ef0", image:"", rarity:"UR", name:"サンダース（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i24f8576e34", image:"", rarity:"UR", name:"ブースター（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i33ea0b3933", image:"", rarity:"UR", name:"ミュウ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ia68be2f07f", image:"", rarity:"UR", name:"エーフィ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i57c61e49d6", image:"", rarity:"UR", name:"ブラッキー（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ibd1aa074f8", image:"", rarity:"SSR", name:"ライコウ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ia400588106", image:"", rarity:"SSR", name:"エンテイ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i63d48860da", image:"", rarity:"SSR", name:"スイクン（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ia906dcb5ea", image:"", rarity:"UR", name:"リーフィア（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i95a0a247a6", image:"", rarity:"UR", name:"グレイシア（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"idc3412d953", image:"", rarity:"UR", name:"ニンフィア（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"iaca548434f", image:"", rarity:"UR", name:"ピカチュウ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i9be5f33b95", image:"", rarity:"UR", name:"イーブイ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i28aefd67cd", image:"", rarity:"UR", name:"ミュウ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ide66e26000", image:"", rarity:"SSR", name:"ライコウ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"iaf09e6b5eb", image:"", rarity:"SSR", name:"エンテイ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i35af88be63", image:"", rarity:"SSR", name:"スイクン（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i181e84b3d8", image:"", rarity:"UR", name:"メタルキング", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ia96e2c6166", image:"", rarity:"UR", name:"てんし", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i5e5c187462", image:"", rarity:"SR", name:"ギャラクシー", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i176db9fa93", image:"", rarity:"UR", name:"あめふる", title:"背景", line:"アイコンの背景"},
+    {id:"i4d4267f5b7", image:"", rarity:"UR", name:"ゆきふる", title:"背景", line:"アイコンの背景"},
+    {id:"ic6e6d2b83b", image:"", rarity:"UR", name:"ゆきの結晶", title:"背景", line:"アイコンの背景"},
+    {id:"iecb281b8e9", image:"", rarity:"UR", name:"さくら吹雪", title:"背景", line:"アイコンの背景"},
+    {id:"i8a32b3abf0", image:"", rarity:"UR", name:"ティアラ", title:"アクセサリ", line:"アイコンに付けるアクセサリ"},
+    {id:"i39958bcbd3", image:"", rarity:"UR", name:"まるサングラス", title:"アクセサリ", line:"アイコンに付けるアクセサリ"},
+    {id:"i691881adf6", image:"", rarity:"SSR", name:"フシギバナ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"id7a68c712c", image:"", rarity:"SSR", name:"リザードン（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i13c048787a", image:"", rarity:"SSR", name:"カメックス（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ie3458ed322", image:"", rarity:"SSR", name:"カイリュー（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i4134d4fc1c", image:"", rarity:"SSR", name:"ガブリアス（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ia9889a33e7", image:"", rarity:"SSR", name:"ルカリオ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i1f199a9d0a", image:"", rarity:"SSR", name:"フシギバナ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i4a4c7c9577", image:"", rarity:"SSR", name:"リザードン（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i6431092947", image:"", rarity:"SSR", name:"カメックス（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i61170ec494", image:"", rarity:"SSR", name:"カイリュー（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i34043d01b1", image:"", rarity:"SSR", name:"ガブリアス（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i32185e1787", image:"", rarity:"SSR", name:"バラモス", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i04b4d01d3c", image:"", rarity:"SSR", name:"キラーマシン", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"if492018af6", image:"", rarity:"SSR", name:"はぐれメタル", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i38d4878996", image:"", rarity:"SR", name:"ボツ1", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i1d2113b2a4", image:"", rarity:"SR", name:"ボツ2", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i2528173401", image:"", rarity:"SR", name:"ボツ3", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ib751efc910", image:"", rarity:"UR", name:"ゆきやま", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"iacdb33755c", image:"", rarity:"UR", name:"さくらのもり", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i8f4074c2f9", image:"", rarity:"UR", name:"あきのもり", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"idc7befd620", image:"", rarity:"R", name:"たいよう", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ib48ee34022", image:"", rarity:"R", name:"ひかりの輪", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"if8c9130e9d", image:"", rarity:"SSR", name:"くも", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i1690940cde", image:"", rarity:"UR", name:"あまのがわ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ic04d180a8e", image:"", rarity:"SSR", name:"ほしぞら", title:"背景", line:"アイコンの背景"},
+    {id:"i7c066e090f", image:"", rarity:"SR", name:"ひかりの粒", title:"背景", line:"アイコンの背景"},
+    {id:"iec52431bfd", image:"", rarity:"SSR", name:"はなのヘアピン", title:"アクセサリ", line:"アイコンに付けるアクセサリ"},
+    {id:"i0bf5236ddd", image:"", rarity:"SSR", name:"ピンクリボン", title:"アクセサリ", line:"アイコンに付けるアクセサリ"},
+    {id:"ie347eed840", image:"", rarity:"SR", name:"フシギソウ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i3a6340265e", image:"", rarity:"SR", name:"リザード（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i088643d2b2", image:"", rarity:"SR", name:"カメール（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ibf7c76f460", image:"", rarity:"SR", name:"ゲンガー（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i073abf7587", image:"", rarity:"SR", name:"ラプラス（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i4607dd8d6a", image:"", rarity:"SR", name:"サーナイト（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"id55a6bdcc8", image:"", rarity:"SR", name:"ゲンガー（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"if05e6256eb", image:"", rarity:"SR", name:"ラプラス（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i8bf5c2a11c", image:"", rarity:"SR", name:"ドラゴン", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i23b5d3f03e", image:"", rarity:"SR", name:"ゴーレム", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i32f2b5926a", image:"", rarity:"SR", name:"ミミック", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ibe8f823264", image:"", rarity:"SR", name:"メタルスライム", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i2ebf41734d", image:"", rarity:"SR", name:"りゅう", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"frame-neko", type:"frame", image:"", rarity:"SR", name:"ねこ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ide53e7b7f1", image:"", rarity:"SSR", name:"ほうおう", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i1475fb8b9c", image:"", rarity:"SR", name:"うさ耳", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i936aa23987", image:"", rarity:"SR", name:"オーロラ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i873572acb2", image:"", rarity:"SR", name:"ゆらめきオーラ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ie9db876b1a", image:"", rarity:"R", name:"しゃぼん玉", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ibf82946828", image:"", rarity:"SSR", name:"ほたる", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i1eda162385", image:"", rarity:"R", name:"いなずま", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ifedfc6d49e", image:"", rarity:"SR", name:"ほしあかり", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ib8aaeff8da", image:"", rarity:"SR", name:"ほのおゆらめき", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ibcf11c0617", image:"", rarity:"SR", name:"ゆらゆら波", title:"フレーム", line:"アイコンに付けるフレーム"},
+{id:"ia386f55c90", image:"", rarity:"R", name:"メロディ", title:"フレーム", line:"ロビーで使えるフレーム"},
+{id:"i6d05f0d4db", image:"", rarity:"R", name:"あめだま", title:"フレーム", line:"ロビーで使えるフレーム"},
+{id:"i39b924aa6a", image:"", rarity:"R", name:"てんとうむし", title:"フレーム", line:"ロビーで使えるフレーム"},
+    {id:"i68169c6cd4", image:"", rarity:"R", name:"タイヤ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i4f52065c8e", image:"", rarity:"SR", name:"ほしくず", title:"背景", line:"アイコンの背景"},
+    {id:"i7eeb750689", image:"", rarity:"SR", name:"ダーク", title:"背景", line:"アイコンの背景"},
+    {id:"i0cece74bb5", image:"", rarity:"SR", name:"てんくう", title:"背景", line:"アイコンの背景"},
+    {id:"i48b73aa206", image:"", rarity:"SR", name:"うみなみ", title:"背景", line:"アイコンの背景"},
+    {id:"i9801747705", image:"", rarity:"SR", name:"かがりび", title:"背景", line:"アイコンの背景"},
+    {id:"i5a6ab79441", image:"", rarity:"SR", name:"まほう使いの帽子", title:"アクセサリ", line:"アイコンに付けるアクセサリ"},
+    {id:"ia988abb332", image:"", rarity:"SR", name:"ベレー帽", title:"アクセサリ", line:"アイコンに付けるアクセサリ"},
+    {id:"ica30cd77e4", image:"", rarity:"R", name:"フシギダネ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ib2294204d6", image:"", rarity:"R", name:"ヒトカゲ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ib1c4f97952", image:"", rarity:"R", name:"ゼニガメ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i64e62c7dcf", image:"", rarity:"R", name:"ロコン（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i302eff4fdc", image:"", rarity:"R", name:"プリン（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i34f9bdc59c", image:"", rarity:"R", name:"ニャース（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ie1360e3497", image:"", rarity:"R", name:"メタモン（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i2075ac36d5", image:"", rarity:"R", name:"ピチュー（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i91cddfe446", image:"", rarity:"R", name:"トゲピー（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i13faad10f3", image:"", rarity:"R", name:"マリル（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i451fdb4b19", image:"", rarity:"R", name:"ミミッキュ（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i649838342a", image:"", rarity:"R", name:"フシギダネ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ib3bc7ab895", image:"", rarity:"R", name:"ゼニガメ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i7138054a46", image:"", rarity:"R", name:"ヒトカゲ（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i2d4465c05e", image:"", rarity:"R", name:"ロコン（アート）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i75ef2e3c6a", image:"", rarity:"R", name:"ひとくいばこ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i6b5ace1f18", image:"", rarity:"R", name:"さまようよろい", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ia3e52fc80d", image:"", rarity:"R", name:"キメラ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ifed1bc277d", image:"", rarity:"R", name:"スライムナイト", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ib67d588c21", image:"", rarity:"R", name:"にじ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i39224a4fed", image:"", rarity:"R", name:"きらめきゴールド", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i931b4055cf", image:"", rarity:"R", name:"おうかん", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ic53d99679f", image:"", rarity:"R", name:"こおりきらめき", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i34dd35ca33", image:"", rarity:"R", name:"ゆき降る", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i644dbe652f", image:"", rarity:"R", name:"あわ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i6e3b4ecf45", image:"", rarity:"R", name:"さくら舞う", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i74b0ff27b0", image:"", rarity:"R", name:"ぎんが", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i89de83d4a2", image:"", rarity:"R", name:"けも耳", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"id5fc6cc9a1", image:"", rarity:"R", name:"あくま", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i27dacfd7f6", image:"", rarity:"R", name:"くま耳", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i1b5fc6b631", image:"", rarity:"R", name:"オーロラ", title:"背景", line:"アイコンの背景"},
+    {id:"ic6a480f7f0", image:"", rarity:"R", name:"ゆうぐれ", title:"背景", line:"アイコンの背景"},
+    {id:"i776c776b1d", image:"", rarity:"R", name:"うみのあわ", title:"背景", line:"アイコンの背景"},
+    {id:"i442836aef2", image:"", rarity:"SSR", name:"うず", title:"背景", line:"アイコンの背景"},
+    {id:"i0ff9a5b8df", image:"", rarity:"N", name:"コダック（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i9fb9b48d4a", image:"", rarity:"N", name:"コイキング（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i85d58074d9", image:"", rarity:"N", name:"カビゴン（ドット）", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i876c0b7229", image:"", rarity:"N", name:"スライム", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i7c2389197f", image:"", rarity:"N", name:"ドラキー", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i41f2423140", image:"", rarity:"N", name:"ホイミスライム", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i58bdb39662", image:"", rarity:"N", name:"おおきづち", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"id29c1c9cf5", image:"", rarity:"N", name:"ももんじゃ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ie7d4e9c5b2", image:"", rarity:"N", name:"あおねこ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"iba7d294503", image:"", rarity:"N", name:"あざらし", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i9eeba50600", image:"", rarity:"N", name:"うさぎ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i64054f599d", image:"", rarity:"N", name:"かに", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ic32edf5348", image:"", rarity:"N", name:"きつね", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i085c59eacf", image:"", rarity:"N", name:"きんのぶた", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i6f1623969f", image:"", rarity:"N", name:"くま", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i42da172818", image:"", rarity:"N", name:"コーギー", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i0c095a171d", image:"", rarity:"N", name:"さる", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"iecab16310c", image:"", rarity:"N", name:"しばいぬ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i71f800e7cb", image:"", rarity:"N", name:"ぞう", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"id65df27eb3", image:"", rarity:"N", name:"たぬき", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i4b985ce788", image:"", rarity:"N", name:"ハムスター", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i692f19bc8f", image:"", rarity:"N", name:"パンダ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i65fd21608c", image:"", rarity:"N", name:"ひつじ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i5e0cf74da9", image:"", rarity:"N", name:"ひよこ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i4793336ca3", image:"", rarity:"N", name:"へび", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i750fdc6e40", image:"", rarity:"UC", name:"ペンギン", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ief2991e8ec", image:"", rarity:"N", name:"まねきねこ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ia3ce6b3ee0", image:"", rarity:"N", name:"りす", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i714ba29f97", image:"", rarity:"N", name:"さくら", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i7c00dbf1af", image:"", rarity:"N", name:"もみじ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i1e0d2cadfc", image:"", rarity:"N", name:"ひまわり", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ic1b30aa0a7", image:"", rarity:"N", name:"ちょうちょ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i9e5ffaf764", image:"", rarity:"N", name:"ゆうやけ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i607f984eac", image:"", rarity:"N", name:"うみ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i762af921ac", image:"", rarity:"N", name:"ひかり", title:"背景", line:"アイコンの背景"},
+    {id:"if3ea4cadff", image:"", rarity:"N", name:"ほのお", title:"背景", line:"アイコンの背景"},
+    {id:"i9f13ffd1d2", image:"", rarity:"N", name:"しましま", title:"背景", line:"アイコンの背景"},
+    {id:"if0905bcb33", image:"", rarity:"UC", name:"いぬさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ie1bcaa5322", image:"", rarity:"UC", name:"うさぎさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i9dd680021c", image:"", rarity:"UC", name:"うしさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i6e2b9045ed", image:"", rarity:"UC", name:"うまさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"iedc62f14f3", image:"", rarity:"UC", name:"おおかみさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i9411d8e967", image:"", rarity:"UC", name:"かえるさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i94428de044", image:"", rarity:"UC", name:"きつねさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i94401b8f37", image:"", rarity:"UC", name:"くまさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i267e7cec07", image:"", rarity:"UC", name:"さるさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ic5b2333430", image:"", rarity:"UC", name:"とらさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i732dddce38", image:"", rarity:"UC", name:"ドラゴンさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i97c0199fbc", image:"", rarity:"UC", name:"にわとりさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i583b7c503f", image:"", rarity:"UC", name:"ねこさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i0f73b62f22", image:"", rarity:"UC", name:"ねずみさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ic1af51e60d", image:"", rarity:"UC", name:"ハムスターさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i73a7142b1b", image:"", rarity:"UC", name:"パンダさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i6a2f2cdd99", image:"", rarity:"UC", name:"ぶたさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i3e9a3cfd7a", image:"", rarity:"UC", name:"ユニコーンさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ifb10f7dce5", image:"", rarity:"UC", name:"ライオンさん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ic9cc987f16", image:"", rarity:"UC", name:"あらいぐま", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"iacfe2ba490", image:"", rarity:"UC", name:"きりん", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"if80d667ac3", image:"", rarity:"UC", name:"くじら", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i71c64f72ac", image:"", rarity:"UC", name:"コアラ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i4e09de9901", image:"", rarity:"UC", name:"しか", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i05d3a42a8f", image:"", rarity:"UC", name:"たこ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i44d8669922", image:"", rarity:"UC", name:"なまけもの", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i43c7670d61", image:"", rarity:"UC", name:"はりねずみ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i8702531e2c", image:"", rarity:"UC", name:"ふくろう", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i05d9b44de5", image:"", rarity:"UC", name:"ペンギン", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i7250dc4f34", image:"", rarity:"UC", name:"こおり", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ibb9c51ad2c", image:"", rarity:"UC", name:"ほのお", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i89949a45a7", image:"", rarity:"UC", name:"ルビー", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i7488fd31d7", image:"", rarity:"UC", name:"エメラルド", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i2f8da5d5dd", image:"", rarity:"UC", name:"サファイア", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"icc1a2631d9", image:"", rarity:"N", name:"クリスマス", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i9a4cfa928a", image:"", rarity:"N", name:"おんぷ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i67b2e0dca3", image:"", rarity:"UC", name:"もり", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i8dbc5ea3b7", image:"", rarity:"N", name:"ほし", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"icda2671783", image:"", rarity:"N", name:"ハート", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i648b0e6320", image:"", rarity:"UC", name:"さくらいろ", title:"背景", line:"アイコンの背景"},
+    {id:"i41045b8868", image:"", rarity:"UC", name:"そらいろ", title:"背景", line:"アイコンの背景"},
+    {id:"i2ede06940b", image:"", rarity:"UC", name:"わかくさいろ", title:"背景", line:"アイコンの背景"},
+    {id:"id961a758e1", image:"", rarity:"UC", name:"ゆうやけいろ", title:"背景", line:"アイコンの背景"},
+    {id:"i8e1511ee24", image:"", rarity:"UC", name:"よぞらいろ", title:"背景", line:"アイコンの背景"},
+    {id:"ibc0d8f13fe", image:"", rarity:"C", name:"あおい盾", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"if950d825a5", image:"", rarity:"C", name:"あおいドクロ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"idca8db75ba", image:"", rarity:"C", name:"いなずまの杖", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i7894e7b96b", image:"", rarity:"C", name:"こおりの結晶", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"id27e277c3e", image:"", rarity:"C", name:"しにがみの鎌", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"iee9546ba3b", image:"", rarity:"C", name:"しんじゅの貝", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i318f53f207", image:"", rarity:"C", name:"すいしょう玉", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i721232abe5", image:"", rarity:"C", name:"たからばこ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i1cccbecfe7", image:"", rarity:"C", name:"ダイヤの指輪", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i3c2a8a073f", image:"", rarity:"C", name:"ダイヤモンド", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i37f620be56", image:"", rarity:"C", name:"ちょうちょ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ic016113b6e", image:"", rarity:"C", name:"つきと雲", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i7906d731cd", image:"", rarity:"C", name:"てんきゅうぎ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ie9e1a9f83d", image:"", rarity:"C", name:"ドクロ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"icabef3662e", image:"", rarity:"C", name:"ドラゴンの卵", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i6826952aa1", image:"", rarity:"C", name:"ながれぼし", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i49f233d315", image:"", rarity:"C", name:"プリズム", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i9f7bfddf58", image:"", rarity:"C", name:"星空", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ic723d93409", image:"", rarity:"C", name:"ほのおの剣", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"if3143f55cc", image:"", rarity:"C", name:"ほのおの宝珠", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i5590da2fbe", image:"", rarity:"C", name:"ポータル", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"icf3f5dd1f7", image:"", rarity:"C", name:"まほうのランプ", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i803291cb8c", image:"", rarity:"C", name:"みずの宝珠", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i5511fcbb59", image:"", rarity:"C", name:"むらさきの宝珠", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"if16b9cbaea", image:"", rarity:"C", name:"ゆきの結晶", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"iee6d978cc0", image:"", rarity:"C", name:"ルビー", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i83dde21f97", image:"", rarity:"C", name:"レコード", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"ib82eb6e69c", image:"", rarity:"C", name:"わくせいクリスタル", title:"アイコン", line:"ロビーで使えるアイコン"},
+    {id:"i7e1d045560", image:"", rarity:"C", name:"ゴールド", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i93aa200cc8", image:"", rarity:"C", name:"シルバー", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i9a7800602a", image:"", rarity:"C", name:"ブロンズ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i4268304707", image:"", rarity:"C", name:"あか", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"icc1aa33a43", image:"", rarity:"C", name:"オレンジ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"iaf56e18f1e", image:"", rarity:"C", name:"きいろ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i3618b37adb", image:"", rarity:"C", name:"みどり", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ib560061806", image:"", rarity:"C", name:"みずいろ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i0b28e58b9a", image:"", rarity:"C", name:"あお", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"if511b5bdd7", image:"", rarity:"C", name:"むらさき", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i4f3bd06a17", image:"", rarity:"C", name:"ピンク", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"i08ffbc86d5", image:"", rarity:"C", name:"しろ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"if58bafc9da", image:"", rarity:"C", name:"くろ", title:"フレーム", line:"アイコンに付けるフレーム"},
+    {id:"ib56546e0ef", image:"", rarity:"C", name:"あか", title:"背景", line:"アイコンの背景"},
+    {id:"i9098135ab5", image:"", rarity:"C", name:"あお", title:"背景", line:"アイコンの背景"},
+    {id:"ic872ee78f4", image:"", rarity:"C", name:"みどり", title:"背景", line:"アイコンの背景"},
+    {id:"i862232d348", image:"", rarity:"C", name:"きいろ", title:"背景", line:"アイコンの背景"},
+    {id:"i79b39f761c", image:"", rarity:"C", name:"むらさき", title:"背景", line:"アイコンの背景"},
+    {id:"ib90213cc0a", image:"", rarity:"C", name:"ピンク", title:"背景", line:"アイコンの背景"},
+    {id:"ifb2f61a4e5", image:"", rarity:"C", name:"オレンジ", title:"背景", line:"アイコンの背景"},
+    {id:"i9ec2e42f6e", image:"", rarity:"C", name:"みずいろ", title:"背景", line:"アイコンの背景"},
+    {id:"icb9e7ffdc9", image:"", rarity:"C", name:"くろ", title:"背景", line:"アイコンの背景"}
+  ]
+};
+</script>
+<style>
+.app{max-width:480px;margin:0 auto;padding:12px 16px 32px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:5px 14px;font-weight:700;font-variant-numeric:tabular-nums}
+.pill b{color:#7fe7ff}
+.top .r{display:flex;gap:8px}
+h1{font:800 clamp(30px,9vw,42px)/1.2 "M PLUS Rounded 1c",sans-serif;text-align:center;margin-top:14px;letter-spacing:.08em;background:linear-gradient(#fff 35%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;color:var(--mute);font-size:12px}
+.stage{position:relative;margin:4px auto 0;width:100%;max-width:380px}
+.stage canvas{display:block;width:100%;aspect-ratio:380/440}
+.pick{position:absolute;top:8px;width:92px;text-align:center;font-size:11px;font-weight:700;line-height:1.4;animation:float 3.2s ease-in-out infinite}
+.pick svg{width:100%;display:block;filter:drop-shadow(0 0 10px #ff8fd0)}
+.pick.l{left:-6px}.pick.rr{right:-6px;animation-delay:-1.6s}
+.pick span{display:inline-block;background:var(--rose);color:#2a0618;border-radius:99px;padding:0 8px}
+@keyframes float{50%{transform:translateY(-7px)}}
+.pity{margin:2px 0 14px;font-size:12px;color:var(--mute)}
+.pity div{display:flex;justify-content:space-between}
+.pity b{color:var(--gold);font-size:14px}
+.bar{height:8px;border-radius:9px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--rose),var(--gold));transition:width .4s}
+.pulls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pull{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:78px;border-radius:16px;padding:12px 6px;font-weight:900;font-size:19px;line-height:1.4;border:2px solid #fff8;box-shadow:0 5px 0 #0006;transition:transform .08s}
+.pull:active{transform:translateY(4px);box-shadow:0 1px 0 #0006}
+.pull small{display:block;font-size:12px;font-weight:700}
+.pull em{position:absolute;top:-9px;right:8px;background:#ff5d8f;color:#fff;font-size:10px;font-weight:900;padding:2px 7px;border-radius:999px;font-style:normal;box-shadow:0 2px 0 #0005}
+.one{background:linear-gradient(#7d8bff,#4a3fd0)}
+.ten{background:linear-gradient(#ffe38a,#f59a3c);color:#4a1d00;position:relative}
+.ten em{position:absolute;top:-11px;right:-4px;font-style:normal;font-size:11px;background:var(--rose);color:#fff;border-radius:99px;padding:1px 9px}
+.pull:disabled{filter:grayscale(.8);opacity:.6;cursor:default}
+.menu{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:14px}
+.menu button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 0;font-size:12px;font-weight:700;font-family:"M PLUS Rounded 1c",sans-serif}
+.note{text-align:center;color:var(--mute);font-size:11px;margin-top:10px}
+</style>
+<main class="app">
+ <p class="sub" style="text-align:left;margin:0 0 6px"><a href="../" style="color:#7fe7ff;font-weight:700;text-decoration:none">← ゲーム置き場へ戻る</a></p>
+ <div class="top"><div style="display:flex;gap:8px;align-items:center"><div class="pill"><b id="gems">1000</b> コイン</div><div class="pill"><b id="shards">0</b> かけら</div></div><div class="r"><button class="pill" id="mute" aria-pressed="false">音 ON</button></div></div>
+ <svg class="crown" viewBox="0 0 64 42" aria-hidden="true"><defs><linearGradient id="gcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4b8"/><stop offset=".5" stop-color="#ffc83d"/><stop offset="1" stop-color="#b87510"/></linearGradient></defs><path d="M4 34 8 9l15 13L32 4l9 18L56 9l4 25z" fill="url(#gcg)"/><rect x="5" y="36" width="54" height="5" rx="2" fill="url(#gcg)"/><circle cx="8" cy="8" r="3.4" fill="#fff4b8"/><circle cx="32" cy="3.6" r="3.4" fill="#fff4b8"/><circle cx="56" cy="8" r="3.4" fill="#fff4b8"/></svg>
+ <h1>きせかえガチャ</h1>
+ <div class="crest"><i></i><span>DRESS UP COLLECTION</span><i></i></div>
+ <div class="stage"><span id="totalBadge" style="position:absolute;top:6px;right:6px;z-index:2;background:linear-gradient(#3a1c66,#241040);border:1px solid #c9a24a99;border-radius:99px;padding:4px 14px;font-size:14.4px;font-weight:700;color:#ffe08a;box-shadow:inset 0 1px 0 #ffffff22,0 0 10px #0006;font-family:'Shippori Mincho B1',serif;letter-spacing:.08em">全300種</span><canvas id="machine" width="760" height="880" aria-label="星の球が入ったガチャマシン"></canvas></div>
+ <div class="pity"><div><span>SSR以上確定まで</span><span>あと <b id="left">80</b> 回</span></div><div class="bar"><i id="pbar" style="width:0"></i></div></div>
+ <div class="pulls">
+  <button class="pull one" id="b1"><em id="b1FreeBadge" hidden>毎日無料1回</em>単発<small>150 コイン</small></button>
+  <button class="pull ten" id="b10"><em>SR以上1体確定</em>10連<small>1500 コイン</small></button>
+ </div>
+ <div id="ticketRow" style="display:none;margin-top:8px"><button id="bTicket" style="width:100%;padding:10px 0;border-radius:12px;background:linear-gradient(#7a4d12,#4a2c08);border:1px solid #ffc83d;color:#ffe9b0;font-weight:700;cursor:pointer">10連チケット使用(残り <span id="ticketN">0</span> 枚)</button></div>
+ <nav class="menu"><button id="mRate">提供割合</button><button id="mEx">かけら交換</button><button id="mLog">履歴</button><button id="mCode">コード入力</button></nav>
+
+
+<section id="equipSec" style="margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 14px">
+ <h2 style="font:800 22px 'M PLUS Rounded 1c',sans-serif;text-align:center;margin:0 0 4px">装備</h2>
+ <div id="equipPreview" style="display:flex;justify-content:center;padding:78px 0 4px;min-height:190px"></div>
+ <div id="accAdjCtl" style="text-align:center;margin:2px 0 0"></div>
+ <div id="equipNow" class="sub" style="min-height:18px"></div>
+ <div id="equipSlots"></div>
+</section>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;z-index:10;display:none;background:#07081c}
+.ov.on{display:block}
+#fx{position:absolute;inset:0;width:100%;height:100%}
+#scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;overflow:auto;text-align:center}
+#skip{position:absolute;top:12px;right:12px;z-index:2;background:#0009;border:1px solid #fff6;border-radius:99px;padding:6px 16px;font-weight:700}
+.up{pointer-events:none}
+#scene{z-index:1}
+.niji{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;animation:fadein .3s}
+.niji::before{content:"";position:absolute;left:50%;top:50%;width:250vmax;height:250vmax;margin:-125vmax;background:conic-gradient(#ff4d6d,#ffb13d,#ffee4d,#4dff88,#4dd2ff,#7a6bff,#ff5ce1,#ff4d6d);-webkit-mask:repeating-conic-gradient(#000 0 6deg,#0000 9deg 17deg,#000 20deg);mask:repeating-conic-gradient(#000 0 6deg,#0000 9deg 17deg,#000 20deg);opacity:.35;animation:spin 9s linear infinite}
+.niji::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 30px 10px #ff4d9d,inset 0 0 90px 24px #ff4d9daa;animation:hue 1.2s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+@keyframes hue{to{filter:hue-rotate(360deg)}}
+@keyframes fadein{from{opacity:0}}
+.niji-cut{background:linear-gradient(90deg,#ff4d6d,#ffb13d,#ffee4d,#4dff88,#4dd2ff,#7a6bff,#ff5ce1,#ff4d6d)}
+.niji~div .line{border:3px solid #ff77c8;animation:hue 1.5s linear infinite}
+.card.cur:not(.no){border-color:#ff5ce1;animation:deal .35s both,hue 1.5s .4s linear infinite}
+dialog .card.cur:not(.no){animation:hue 1.5s linear infinite}
+.hero.born{animation:born .7s ease-out both}
+@keyframes born{from{transform:scale(.6);filter:brightness(0) invert(1) drop-shadow(0 0 40px #fff)}40%{filter:brightness(0) invert(1) drop-shadow(0 0 40px var(--c))}}
+.up.UR{font-size:64px}
+.gods{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;animation:fadein .3s;background:radial-gradient(circle,#fff6c0,#ffb10055 40%,#1a0e00 88%)}
+.gods::before{content:"";position:absolute;left:50%;top:50%;width:250vmax;height:250vmax;margin:-125vmax;background:conic-gradient(#fff3b0,#ffb100,#fff,#ffc94d,#fff3b0,#ff9d00,#fff3b0);-webkit-mask:repeating-conic-gradient(#000 0 5deg,#0000 8deg 14deg,#000 17deg);mask:repeating-conic-gradient(#000 0 5deg,#0000 8deg 14deg,#000 17deg);opacity:.5;animation:spin 6s linear infinite}
+.gods::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 40px 14px #ffd34d,inset 0 0 120px 30px #ffb100aa;animation:pulse .9s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.4}}
+.gods~div .line{border:3px solid #ffd66b;box-shadow:0 0 24px #ffd66b;animation:pulse 1.2s ease-in-out infinite}
+.leg-cut{background:linear-gradient(90deg,#8a5a00,#ffd34d,#fff7c4,#ffd34d,#8a5a00)}
+.leg-cut b{-webkit-text-stroke:8px #4a2a00}
+.rar.LEGEND{font-size:84px;background:linear-gradient(90deg,#fff7c4,#ffd34d,#fff,#ffb100,#fff7c4);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 0 14px #ffd34d);animation:slam .4s .15s both,rain 1.4s linear infinite}
+.card.leg:not(.no){border-color:#ffd66b;box-shadow:0 0 18px #ffd66b,inset 0 0 12px #ffe9a0;animation:deal .35s both,glow 1.2s .4s ease-in-out infinite}
+dialog .card.leg:not(.no){animation:glow 1.2s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 30px #fff,inset 0 0 20px #fff}}
+.hint{position:absolute;bottom:28px;left:0;right:0;text-align:center;font-weight:700;letter-spacing:.2em;animation:blink 1.2s infinite;pointer-events:none}
+@keyframes blink{50%{opacity:.3}}
+.flash{position:fixed;inset:0;z-index:30;pointer-events:none;background:#fff;opacity:0}
+.hero{width:min(78vw,44vh,340px);animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.hero svg{width:100%;display:block;filter:drop-shadow(0 0 24px var(--c))}
+.hero>div{filter:drop-shadow(0 0 24px var(--c))}
+@keyframes pop{from{transform:scale(.2) rotate(-8deg);opacity:0}}
+.rar{font:900 56px/1 var(--num);color:var(--c);text-shadow:0 0 18px var(--c),0 3px 0 #000;animation:slam .4s .15s both}
+.rar.UR{background:linear-gradient(90deg,#ff7a7a,#ffe36b,#7bff9e,#6bd6ff,#c48bff,#ff7a7a);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;font-size:80px;animation:slam .4s .15s both,rain 2s linear infinite}
+@keyframes slam{from{transform:scale(3);opacity:0}}
+@keyframes rain{to{background-position:200%}}
+ .up{font:800 54px var(--disp);margin-top:-48vh;color:#fff;text-shadow:0 0 12px var(--c),0 0 30px var(--c),0 4px 0 #000;animation:slam .35s both;white-space:nowrap}
+.cut{position:absolute;left:-10%;right:-10%;top:40%;padding:18px 0;transform:rotate(-7deg);background:repeating-linear-gradient(115deg,var(--c) 0 26px,#14103a 26px 40px);border-block:5px solid #fff;animation:swipe .35s cubic-bezier(.2,1.4,.4,1) both}
+.cut b{display:block;font:800 52px var(--disp);color:#fff;-webkit-text-stroke:8px #14103a;paint-order:stroke fill;letter-spacing:.1em;animation:slam .4s .15s both}
+@keyframes swipe{from{transform:translateX(-110%) rotate(-7deg)}}
+.stars{color:var(--gold);font-size:20px;letter-spacing:4px;animation:slam .4s .3s both}
+.name{font:800 28px var(--disp);text-shadow:0 2px 8px #000}
+.title{font-size:12px;color:var(--mute)}
+.line{max-width:320px;background:#000a;border:1px solid var(--c);border-radius:12px;padding:8px 14px;font:600 15px var(--disp)}
+.tag{display:inline-block;font-weight:900;font-size:12px;border-radius:99px;padding:0 10px;background:var(--rose)}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%;max-width:440px}
+.grid.solo{grid-template-columns:120px;justify-content:center}
+.card{position:relative;border-radius:9px;border:2px solid var(--c);background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--c) 55%,#161944),#11133a);padding:2px 2px 0;animation:deal .35s both;min-width:0}
+.card svg{width:100%;display:block}
+.card b{display:block;font:900 13px var(--num);color:var(--c);text-shadow:0 1px 2px #000}
+.card i{position:absolute;top:-6px;left:-4px;font:900 9px sans-serif;background:var(--rose);border-radius:4px;padding:0 4px}
+.card.hi{box-shadow:0 0 14px var(--c)}
+.card.no{filter:brightness(.25) grayscale(1)}
+@keyframes deal{from{transform:translateY(30px) rotateY(90deg);opacity:0}}
+.acts{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;justify-content:center}
+.acts button{border-radius:12px;padding:10px 22px;font-weight:900;background:var(--panel);border:2px solid var(--line)}
+.acts .go{background:linear-gradient(#ffe38a,#f59a3c);color:#4a1d00;border-color:#fff8}
+dialog{margin:auto;width:min(440px,calc(100% - 24px));max-height:86vh;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:16px}
+dialog::backdrop{background:#000b}
+dialog h2{font:800 20px var(--disp);margin-bottom:10px}
+dialog table{width:100%;border-collapse:collapse;font-size:13px}
+dialog td{border-bottom:1px solid var(--line);padding:4px}
+dialog td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+dialog .grid{grid-template-columns:repeat(4,1fr)}
+dialog .card{animation:none}
+
+/* ===== ログインボーナス（見本 gacha-login-bonus-mock から移植） ===== */
+body.lb-pop{overflow:hidden}
+body.lb-pop .app{filter:blur(3px) brightness(.72)}
+.app{transition:filter .35s}
+.lb-overlay{position:fixed;inset:0;z-index:900;display:grid;place-items:center;padding:16px;background:rgba(4,2,18,.55);opacity:0;pointer-events:none;transition:opacity .3s}
+.lb-overlay.show{opacity:1;pointer-events:auto}
+.lb-modal{position:relative;width:min(680px,100%);max-height:calc(100dvh - 32px);overflow:auto;border-radius:22px;padding:30px 26px 24px;text-align:center;
+  background:linear-gradient(180deg,#2b1a5e,#171238 55%,#120c30);border:2px solid #a8842a;
+  box-shadow:0 0 0 4px #0006,0 0 70px #ffb10055,0 24px 60px #000c,inset 0 1px 0 #ffe9a055;
+  transform:scale(.82) translateY(26px);opacity:0}
+.lb-overlay.show .lb-modal{animation:lb-pop .48s cubic-bezier(.2,1.45,.35,1) forwards}
+@keyframes lb-pop{to{transform:none;opacity:1}}
+.lb-modal.shake{animation:lb-shake .38s ease}
+@keyframes lb-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+.lb-modal::before{content:"";position:absolute;inset:7px;border:1.5px solid #ffd66b44;border-radius:16px;pointer-events:none}
+.lb-spark{position:absolute;width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px 2px #ffb10088;opacity:0;pointer-events:none}
+.lb-overlay.show .lb-spark{animation:lb-spark 1.5s ease-out forwards}
+@keyframes lb-spark{0%{opacity:0;transform:translateY(8px) scale(.4)}25%{opacity:1}100%{opacity:0;transform:translateY(-46px) scale(1.15)}}
+.lb-kicker{color:var(--rose);font-weight:900;letter-spacing:.34em;text-indent:.34em;font-size:12.5px}
+.lb-modal h2{font:800 clamp(28px,7vw,40px)/1.25 "Shippori Mincho B1","Yu Mincho",serif;letter-spacing:.1em;text-indent:.1em;margin-top:2px;
+  background:linear-gradient(180deg,#fff8d6,#ffd45e 45%,#c88a1d 58%,#ffe9a0);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #3a1c00)}
+.lb-lead{color:#d8d5ff;font-weight:700;margin-top:6px}
+.lb-lead b{color:var(--gold);font-size:1.18em}
+.lb-days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin:20px 0 6px}
+.lb-day{position:relative;border-radius:14px;padding:11px 2px 9px;background:#ffffff10;border:1.5px solid #ffffff22;color:var(--mute)}
+.lb-day .d{font-size:11.5px;font-weight:900;letter-spacing:.06em}
+.lb-day svg{width:34px;height:34px;margin:5px auto 2px;display:block;filter:grayscale(.85) brightness(.75)}
+.lb-day .amt{font-family:"Cinzel",serif;font-weight:900;font-size:16px;line-height:1.15}
+.lb-day .unit{font-size:10.5px;font-weight:700}
+.lb-day.done{background:#ffd66b14;border-color:#a8842a66;color:#cbb26a}
+.lb-day.done svg{filter:grayscale(.35) brightness(.9)}
+.lb-day.done::after{content:"済";position:absolute;right:5px;top:5px;width:19px;height:19px;border-radius:50%;background:#e94f8d;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center;transform:rotate(-10deg);box-shadow:0 2px 6px #0008}
+.lb-day.today{background:linear-gradient(180deg,#fff3c4,#ffd66b);border-color:#fff0b0;color:#5a3800;box-shadow:0 0 26px #ffb100aa,0 8px 20px #0008;animation:lb-todayPulse 1.15s ease-in-out infinite}
+.lb-day.today svg{filter:none}
+.lb-day.today .amt{font-size:19px}
+@keyframes lb-todayPulse{50%{transform:translateY(-4px) scale(1.045);box-shadow:0 0 40px #ffb100dd,0 12px 24px #0008}}
+.lb-day.today .tag{position:absolute;left:50%;top:-11px;transform:translateX(-50%);white-space:nowrap;background:#e94f8d;color:#fff;font-size:11px;font-weight:900;padding:2px 10px;border-radius:999px;box-shadow:0 3px 8px #0008}
+.lb-note{color:var(--mute);font-size:12.5px;font-weight:700;margin-top:10px}
+.lb-claim{margin-top:16px;width:min(340px,100%);padding:15px;border-radius:15px;font-size:18px;font-weight:900;letter-spacing:.12em;text-indent:.12em;color:#4a2c00;
+  background:linear-gradient(180deg,#ffe9a0,#ffc93d 55%,#e8a91c);box-shadow:0 5px 0 #8a5a00,0 12px 28px #ffb10055;transition:transform .08s,box-shadow .08s}
+.lb-claim:hover{filter:brightness(1.06)}
+.lb-claim:active{transform:translateY(4px);box-shadow:0 1px 0 #8a5a00}
+.lb-claim.got{background:linear-gradient(180deg,#ff8fbe,#e94f8d);color:#fff;box-shadow:0 5px 0 #8e2450,0 12px 28px #e94f8d55}
+.lb-gain{position:absolute;left:50%;top:96px;transform:translateX(-50%);font-family:"Cinzel",serif;font-weight:900;font-size:34px;color:var(--gold);text-shadow:0 2px 0 #6b3a00,0 0 22px #ffb100;opacity:0;pointer-events:none;white-space:nowrap}
+.lb-gain.go{animation:lb-gain 1.25s ease-out forwards}
+@keyframes lb-gain{0%{opacity:0;transform:translate(-50%,16px) scale(.7)}22%{opacity:1;transform:translate(-50%,0) scale(1.12)}40%{transform:translate(-50%,-6px) scale(1)}100%{opacity:0;transform:translate(-50%,-58px)}}
+@media (max-width:560px){
+  .lb-modal{padding:24px 14px 20px}
+  .lb-days{grid-template-columns:repeat(4,1fr)}
+  .lb-day:nth-child(5){grid-column:1}
+  .lb-day svg{width:30px;height:30px}
+}
+</style>
+<div class="ov" id="ov" role="dialog" aria-label="ガチャ演出"><canvas id="fx"></canvas><div id="scene" aria-live="polite"></div><button id="skip">スキップ<i aria-hidden="true">≫</i></button></div>
+<div class="flash" id="flash"></div>
+<dialog id="dlg2" style="z-index:60"><div style="text-align:center;padding:6px 4px"><h3 id="dh2" style="margin:4px 0 8px"></h3><div id="db2"></div><button id="dx2" style="margin-top:12px;padding:8px 26px;border-radius:99px;background:var(--gold);border:none;font-weight:700;cursor:pointer">閉じる</button></div></dialog>
+<dialog id="dlg"><h2 id="dh"></h2><div id="db"></div><div class="acts"><button id="dx">閉じる</button></div></dialog>
+<div class="lb-overlay" id="lbOverlay" role="dialog" aria-modal="true" aria-labelledby="lbTitle" hidden>
+  <section class="lb-modal">
+    <div class="lb-gain" id="lbGain"></div>
+    <p class="lb-kicker">LOGIN BONUS</p>
+    <h2 id="lbTitle">ログインボーナス</h2>
+    <p class="lb-lead" id="lbLead"></p>
+    <div class="lb-days" id="lbDays"></div>
+    <p class="lb-note">毎日ログインでコインゲット！ 途切れたら1日目から。</p>
+    <button type="button" class="lb-claim" id="lbClaim">受け取る</button>
+  </section>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const COL={C:"#9a8f86",UC:"#7fd69a",N:"#b9c3d6",R:"#59b6ff",SR:"#c983ff",SSR:"#ffcb45",UR:"#ff77c8",LEGEND:"#ffe27a"};
+const ORDER=["C","UC","N","R","SR","SSR","UR","LEGEND"]; // 星の数用
+/* RANK = 演出の強さ。0:地味 1:R 2:SR 3:SSR(派手) 4:UR(虹) 5:LEGEND(神) */
+const RANK={C:0,UC:0,N:0,R:1,SR:2,SSR:3,UR:4,LEGEND:5}, RATE=Object.fromEntries(["LEGEND","UR","SSR","SR","R","N","UC","C"].filter(r=>SETTINGS.characters.some(c=>c.rarity==r)).map(r=>[r,SETTINGS.rates[r]]));
+const PITY=SETTINGS.pity,COST=SETTINGS.cost;
+const SHARD_GAIN={C:1,UC:2,N:5,R:7,SR:10,SSR:20,UR:30,LEGEND:50};
+const SHARD_COST={C:100,UC:150,N:200,R:300,SR:500,SSR:600,UR:800,LEGEND:1000};
+const key=r=>r=="UR"?"rainbow":r=="LEGEND"?"legend":COL[r],god=r=>RANK[r]>=4;
+// [rarity,name,title,line,main,sub,ears,wing,hat,eye]
+const CH=SETTINGS.characters.map(c=>({id:c.id,r:c.rarity,n:c.name,t:c.title,q:c.line,c:c.color||"#8f9bff",s:c.accent||"#ffd66b",ear:c.ears||"none",wing:c.wing||"none",hat:c.hat||"none",eye:c.eyes||"dot",img:(window.Deco&&Deco.ITEMS[c.id]?(function(di){var rel=di.img||(di.layers&&di.layers[0]&&(di.layers[0].img||di.layers[0].src))||"";return rel?Deco.url(rel):"deco";})(Deco.ITEMS[c.id]):c.image),pickup:!!c.pickup}));
+try{document.getElementById("totalBadge").textContent="全"+CH.length+"種";}catch(e){}
+const BY=Object.fromEntries(CH.map(h=>[h.id,h]));
+const urs=CH.filter(h=>h.r=="UR"),picks=urs.filter(h=>h.pickup),others=urs.filter(h=>!h.pickup),any=a=>a[Math.random()*a.length|0];
+const star=(x,y,r,f,k=.45)=>`<path fill="${f}" d="M${Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,d=i%2?r*k:r;return (x+Math.cos(a)*d).toFixed(1)+" "+(y+Math.sin(a)*d).toFixed(1)}).join("L")}Z"/>`;
+function decoName(){try{return localStorage.getItem("poketap-name")||localStorage.getItem("dasen-name")||""}catch(e){return ""}}
+function art(h,px){
+ px=px||200;
+ if(window.Deco&&Deco.ITEMS[h.id]&&Deco.ITEMS[h.id].type==="animation"){const eq=Object.assign({},Deco.getEquip(),{animation:h.id});return `<div style="width:100%;aspect-ratio:1;margin:auto;container-type:inline-size;position:relative" role="img" aria-label="${h.n}"><div style="position:absolute;left:0;top:0;width:280px;height:280px;display:grid;place-items:center;transform-origin:0 0;transform:scale(calc(100cqw / 280px))">${Deco.avatarHTML(eq,230,decoName(),"#4361ee")}</div></div>`}
+ if(h.img&&window.Deco&&Deco.ITEMS[h.id]){const di=Deco.ITEMS[h.id];const anim=di.anim||(di.layers||[]).some(l=>l.cls&&l.cls!=="lay")||di.grad==="rainbowspin"||di.circleclip;if(anim)return `<div style="width:100%;aspect-ratio:1;margin:auto;container-type:inline-size;position:relative" role="img" aria-label="${h.n}"><div style="position:absolute;left:0;top:0;width:280px;height:280px;display:grid;place-items:center;transform-origin:0 0;transform:scale(.82);transform:scale(calc(100cqw / 280px))">${Deco.thumbHTML(h.id,230)}</div></div>`}
+ if(h.img&&window.Deco&&Deco.ITEMS[h.id]&&Deco.ITEMS[h.id].type==="icon"){const di=Deco.ITEMS[h.id];return `<div style="width:100%;aspect-ratio:1;margin:auto;container-type:inline-size;position:relative" role="img" aria-label="${h.n}"><div style="position:absolute;left:0;top:0;width:280px;height:280px;display:grid;place-items:center;transform-origin:0 0;transform:scale(calc(100cqw / 280px))"><span class="deco-circle" style="position:relative;display:inline-block;width:230px;height:230px;background:transparent"><img class="deco-iconimg${di.big?" bigicon":""}" src="${Deco.url(di.img)}" alt=""${di.pix?' style="image-rendering:pixelated"':""}></span></div></div>`}
+ if(window.Deco&&Deco.ITEMS[h.id]){return `<div style="width:100%;aspect-ratio:1;margin:auto;container-type:inline-size;position:relative" role="img" aria-label="${h.n}"><div style="position:absolute;left:0;top:0;width:280px;height:280px;display:grid;place-items:center;transform-origin:0 0;transform:scale(calc(100cqw / 280px))">${Deco.thumbHTML(h.id,230)}</div></div>`} if(h.img){if(h.t==="フレーム")return `<svg viewBox="0 0 200 200" style="overflow:visible" role="img" aria-label="${h.n}"><image href="${h.img}" x="-36.4" y="-36.4" width="272.9" height="272.9"/></svg>`;return `<svg viewBox="0 0 200 200" role="img" aria-label="${h.n}"><image href="${h.img}" width="200" height="200"/></svg>`;}
+ const c=h.c,s=h.s,O=`stroke="#241a45" stroke-width="4" stroke-linejoin="round"`,both=g=>g+`<g transform="matrix(-1 0 0 1 200 0)">${g}</g>`;
+ const wing={none:"",angel:`<path ${O} fill="#fff" d="M62 128C20 118 4 82 12 56c14 18 24 16 30 14-4 12 4 20 14 20-2 12 8 18 20 18z"/>`,
+  bat:`<path ${O} fill="${s}" d="M64 126C36 112 20 90 8 68q30-4 62 30 0 8 4 14z M8 68q14 26 12 46 16-12 24 2 12-8 22 6"/>`,
+  dragon:`<path ${O} fill="${s}" d="M66 126L8 52q44 0 74 46z"/><path fill="none" ${O} d="M8 52l40 56M8 52l60 60"/>`,
+  fairy:`<g ${O} fill="${s}" fill-opacity=".65"><ellipse cx="38" cy="100" rx="32" ry="18" transform="rotate(30 38 100)"/><ellipse cx="44" cy="134" rx="24" ry="13" transform="rotate(-20 44 134)"/></g>`}[h.wing];
+ const ear={none:"",cat:`<path ${O} fill="${c}" d="M48 82L44 30l40 26z"/><path fill="${s}" d="M54 66l-2-22 20 14z"/>`,
+  fox:`<path ${O} fill="${c}" d="M46 86Q26 40 36 18q30 12 50 38z"/><path fill="${s}" d="M50 66Q38 46 42 32q18 10 30 24z"/>`,
+  bunny:`<path ${O} fill="${c}" d="M68 66C40 36 42 2 56 4s30 30 32 56z"/><path fill="${s}" d="M70 54C54 34 52 16 58 16s18 20 20 40z"/>`,
+  round:`<circle ${O} fill="${c}" cx="56" cy="60" r="18"/><circle fill="${s}" cx="56" cy="60" r="8"/>`,
+  horn:`<path ${O} fill="${s}" d="M62 68Q38 46 46 20q8 24 36 34z"/>`,
+  fin:`<path ${O} fill="${s}" d="M50 100L18 74q2 26 8 30-6 6-8 18l32-4z"/>`}[h.ear];
+ const eye={dot:`<ellipse cx="78" cy="102" rx="7" ry="10" fill="#241a45"/><circle cx="80" cy="98" r="3" fill="#fff"/>`,
+  shine:`<ellipse cx="78" cy="101" rx="10" ry="13" fill="#241a45"/><ellipse cx="78" cy="106" rx="7" ry="6" fill="${s}"/><circle cx="82" cy="95" r="4" fill="#fff"/>`,
+  star:`<ellipse cx="78" cy="101" rx="11" ry="13" fill="#241a45"/>${star(78,101,9,"#ffe36b")}`,
+  fierce:`<path d="M66 90l24 8" ${O} fill="none"/><ellipse cx="79" cy="106" rx="7" ry="8" fill="#241a45"/><circle cx="81" cy="103" r="2.5" fill="#fff"/>`,
+  smile:`<path d="M68 106q10-14 20 0" ${O} fill="none"/>`,wink:`<ellipse cx="78" cy="102" rx="7" ry="10" fill="#241a45"/><circle cx="80" cy="98" r="3" fill="#fff"/>`,
+  sleep:`<path d="M68 100q10 10 20 0" ${O} fill="none"/>`}[h.eye];
+ const eyes=h.eye=="wink"?eye+`<path d="M112 104q10-12 20 0" ${O} fill="none"/>`:both(eye);
+ const hat={none:"",crown:`<path ${O} fill="#ffd34d" d="M76 56l-4-30 17 14 11-22 11 22 17-14-4 30z"/><circle cx="100" cy="46" r="5" fill="#ff5d8f"/>`,
+  moon:`<path ${O} fill="#ffe27a" d="M112 14a26 26 0 1 0 14 40 21 21 0 0 1-14-40z"/>`,
+  witch:`<path ${O} fill="${c}" d="M40 66q60-22 120 0-60-6-120 0zM62 58Q90 40 104 2q4 30 34 56-38-10-76 0z"/>${star(102,40,9,s)}`,
+  halo:`<ellipse cx="100" cy="30" rx="32" ry="9" fill="none" stroke="#ffe27a" stroke-width="7"/>`,
+  flame:`<path ${O} fill="#ff7a3d" d="M100 58c-28-6-18-30-4-48 0 18 30 20 18 42z"/><path fill="#ffe36b" d="M101 54c-12-4-8-16-1-24 2 9 14 12 1 24z"/>`,
+  flower:`<g transform="translate(138 64)">${[0,72,144,216,288].map(a=>`<ellipse ${O} fill="${s=="#7ed957"?"#ff7fab":s}" cy="-11" rx="8" ry="11" transform="rotate(${a})"/>`).join("")}<circle r="7" fill="#ffe36b"/></g>`,
+  leaf:`<path ${O} fill="${s}" d="M100 56q-4-34 38-42 2 36-38 42z"/><path ${O} fill="none" d="M100 58q4-16 20-28"/>`,
+  bolt:`<path ${O} fill="#ff8a3d" d="M108 6L80 40h18l-8 24 32-36h-18z"/>`,
+  crystal:`<path ${O} fill="#e8fbff" d="M100 10l16 26-16 24-16-24zM70 34l12 10-4 20-14-12zM130 34l-12 10 4 20 14-12z"/>`}[h.hat];
+ let back="";
+ if(god(h.r)){const L=h.r=="LEGEND",N=L?24:16;back=Array.from({length:N},(_,i)=>`<path fill="${i%2?"#fff6c0":L?"#ffc02e":"#ff9fdc"}" opacity="${L?.65:.45}" d="M100 105L94 0h12z" transform="rotate(${i*360/N} 100 105)"/>`).join("");if(L)back+=`<circle cx="100" cy="105" r="96" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/>`}
+ if(RANK[h.r]>=3)back+=`<circle cx="100" cy="105" r="86" fill="none" stroke="#ffe27a" stroke-width="2" stroke-dasharray="3 8"/>`;
+ if(RANK[h.r]>=2)back+=star(24,30,9,"#fff6b0",.3)+star(178,46,12,"#fff6b0",.3)+star(172,168,7,"#fff6b0",.3);
+ return `<svg viewBox="0 0 200 200" role="img" aria-label="${h.n}">${back}<g>${both(wing)}</g>
+ <path ${O} fill="${c}" d="M68 186q-4-50 32-50t32 50q-32 12-64 0z"/><path fill="${s}" d="M80 148q20 14 40 0l-8 24-12-8-12 8z"/>
+ ${h.ear=="none"?"":both(ear)}<ellipse ${O} fill="${c}" cx="100" cy="100" rx="60" ry="52"/>
+ <path fill="#fff1e4" d="M50 108q4-34 50-20 46-14 50 20-6 40-50 40t-50-40z"/>
+ ${eyes}${both(`<ellipse cx="64" cy="120" rx="10" ry="6" fill="#ff8fa8" opacity=".7"/>`)}
+ <path ${O} fill="${h.eye=="sleep"?"none":"#ff6f8b"}" d="M91 120q9 ${h.eye=="fierce"?6:14} 18 0z"/>${hat}
+ <ellipse ${O} fill="#fff1e4" cx="72" cy="164" rx="10" ry="9"/><ellipse ${O} fill="#fff1e4" cx="128" cy="164" rx="10" ry="9"/></svg>`;
+}
+
+// ---- 保存 ----
+const KEY="deco-gacha-v1";
+const fresh=()=>({gems:SETTINGS.startGems,pity:0,shards:0,tickets:0,usedCodes:[],own:{},log:[],total:0,mute:false,lastFreeDate:null,loginBonus:{lastDate:null,streak:0},updatedAt:0});
+let S=fresh();
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
+const fixInitialCoins=st=>{if(st&&st.gems===30000&&!st.total&&!Object.keys(st.own||{}).length)st.gems=SETTINGS.startGems;return st};
+fixInitialCoins(S);
+const todayKey=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const save=()=>{S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{if(window.GameHubAccount)GameHubAccount.queueSyncGachaState()}catch(e){}};
+
+// ---- 音 ----
+let AC,bus,wet,nbuf;
+function audio(){
+ if(S.mute)return null;
+ try{
+  if(!AC){
+   AC=new (window.AudioContext||window.webkitAudioContext)();
+   const comp=AC.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=6;comp.connect(AC.destination);
+   bus=AC.createGain();bus.gain.value=.9;bus.connect(comp);
+   const rv=AC.createConvolver(),len=AC.sampleRate*1.8|0,ir=AC.createBuffer(2,len,AC.sampleRate);
+   for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}
+   rv.buffer=ir;wet=AC.createGain();wet.gain.value=.35;wet.connect(rv).connect(comp);
+   nbuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  }
+  AC.resume();return AC;
+ }catch(e){return null}
+}
+function env(src,t,d,v,att,rev){const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+d);src.connect(g);g.connect(bus);if(rev)g.connect(wet)}
+function tone(f,d=.15,type="sine",v=.12,when=0,to,rev,att=.005){
+ if(!audio())return;const t=AC.currentTime+when,o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);
+ if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);env(o,t,d,v,att,rev);o.start(t);o.stop(t+d+.05);
+}
+function noise(d,v,when=0,f0=2000,f1=f0,type="bandpass",att=.005,rev){
+ if(!audio())return;const t=AC.currentTime+when,n=AC.createBufferSource(),fl=AC.createBiquadFilter();n.buffer=nbuf;n.loop=true;
+ fl.type=type;fl.frequency.setValueAtTime(f0,t);fl.frequency.exponentialRampToValueAtTime(f1,t+d);n.connect(fl);env(fl,t,d,v,att,rev);n.start(t,Math.random());n.stop(t+d+.05);
+}
+const boom=(w=0,v=.5)=>{tone(150,.9,"sine",v,w,30,true);noise(.5,v*.6,w,1200,80,"lowpass",.005,true)};
+const crack=(n=1)=>{noise(.12,.35,0,3500,900,"highpass");tone(220*n,.12,"square",.1,0,80);tone(880*n,.25,"triangle",.12,.02,1760*n,true)};
+const sparkle=(n=10,w=0)=>{const P=[1047,1175,1319,1568,1760,2093,2349,2637,3136];for(let i=0;i<n;i++)tone(P[(i*2)%P.length],.35,"sine",.06,w+i*.045,0,true)};
+const riser=d=>{noise(d,.22,0,300,7000,"bandpass",d*.9);tone(110,d,"sawtooth",.08,0,880,true,d*.8)};
+const kyuin=()=>{for(const k of [1,1.007,1.5])tone(500*k,1.1,"sawtooth",.07,0,3600*k,true,.05);sparkle(14,.5)};
+const heart=w=>{tone(70,.18,"sine",.6,w,40);tone(60,.2,"sine",.45,w+.2,35)};
+const brass=(notes,w,d)=>notes.forEach(f=>{for(const k of [1,1.006])tone(f*k,d,"sawtooth",.035,w,0,true,.02)});
+const godChord=(w=0)=>{boom(w,.8);boom(w+.5,.7);brass([392,494,587,784],w,2.2);brass([523,659,784,1047,1568],w+.6,2.8);for(let i=0;i<24;i++)tone(880*Math.pow(2,i/12),.5,"triangle",.07,w+.2+i*.05,0,true);sparkle(40,w+.5)};
+function jingle(r){
+ if(RANK[r]==0)tone(659,.25,"triangle",.14,0,0,true);
+ else if(r=="R"){tone(659,.2,"triangle",.14);tone(988,.35,"triangle",.14,.09,0,true)}
+ else if(r=="SR"){[659,831,988,1319].forEach((f,i)=>tone(f,.45,"triangle",.13,i*.07,0,true));noise(.3,.08,0,6000,9000,"highpass")}
+ else{
+  boom();brass([523,659,784],0,.18);brass([523,659,784],.2,.18);brass([587,740,880],.4,.18);brass([784,988,1175,1568],.62,1.6);sparkle(18,.65);
+  if(r=="UR"){boom(.62,.6);brass([1047,1319,1568,2093],1.5,1.8);sparkle(30,1.5)}
+  if(r=="LEGEND"){boom(.62,.7);brass([1047,1319,1568,2093],1.5,1.8);godChord(1.2)}
+ }
+}
+
+// ---- 抽選 ----
+function rollOne(minSR){
+ S.pity++;S.total++;let r,h;const pityFire=S.pity>=PITY;
+ if(pityFire&&urs.length){const pool=CH.filter(c=>RANK[c.r]>=3);let x=Math.random()*pool.reduce((a,c)=>a+RATE[c.r]/CH.filter(y=>y.r==c.r).length,0);h=pool.find(c=>(x-=RATE[c.r]/CH.filter(y=>y.r==c.r).length)<0)||pool[0];r=h.r}
+ else{
+  const keys=Object.keys(RATE).filter(k=>!minSR||RANK[k]>=2);
+  const eff={...RATE};
+  let x=Math.random()*keys.reduce((a,k)=>a+eff[k],0);
+  r=keys.find(k=>(x-=eff[k])<0)||keys[keys.length-1];
+  if(r=="UR"&&picks.length&&others.length)h=any(Math.random()<SETTINGS.pickupShare?picks:others);
+  else h=any(CH.filter(c=>c.r==r));
+ }
+ if(pityFire)S.pity=0;
+ const isNew=!S.own[h.id];S.own[h.id]=(S.own[h.id]||0)+1;const shard=isNew?0:(SHARD_GAIN[h.r]||0);if(shard)S.shards=(S.shards||0)+shard;
+ S.log.unshift(h.id);S.log.length=Math.min(S.log.length,100);
+ return {h,isNew,count:S.own[h.id],shard};
+}
+
+// ---- ガチャマシン(物理演算) ----
+const mc=$("machine"),m=mc.getContext("2d");
+const HUES=["#59b6ff","#c983ff","#ffcb45","#ff77c8","#5fdc9c","#ff7468"];
+const CX=380,CY=300,R=235,BR=33;
+const balls=Array.from({length:36},(_,i)=>({x:CX-150+(i%7)*50+Math.random()*8,y:CY+170-(i/7|0)*66,vx:0,vy:0,a:Math.random()*7,w:0,c:HUES[i%6]}));
+let spinT=0,knob=0,outs=[],omen=0,finger=null,clackAt=0;
+function clack(v){const n=performance.now();if(v>260&&n-clackAt>55&&AC&&!S.mute){clackAt=n;tone(900+Math.random()*900,.04,"triangle",Math.min(.09,v/12000))}}
+// 接触の衝撃。n は相手から自分へ向かう法線、(rvx,rvy) は接触点の相対速度
+function impulse(rvx,rvy,nx,ny){
+ const vn=rvx*nx+rvy*ny;if(vn>=0)return null;
+ const jn=-vn*(1+(vn<-90?.45:0)),vt=-rvx*ny+rvy*nx,jt=Math.max(-jn*.25,Math.min(jn*.25,-vt/3));
+ clack(-vn);return [jn*nx-jt*ny,jn*ny+jt*nx,jt];
+}
+function step(dt){
+ const spin=spinT>0;if(spin){spinT-=dt;for(const b of balls){b.vx-=(b.y-CY)*22*dt;b.vy+=(b.x-CX)*22*dt;if(b.y>CY+70){b.vy-=(3000+Math.random()*6000)*dt;b.vx+=(Math.random()-.5)*5000*dt}}}
+ for(const b of balls){b.vy+=1900*dt;b.vx*=.9994;b.vy*=.9994;b.w*=.997;b.x+=b.vx*dt;b.y+=b.vy*dt;b.a+=b.w*dt}
+ for(let it=0;it<8;it++)for(let i=0;i<balls.length;i++){
+  const a=balls[i];
+  for(let j=i+1;j<balls.length;j++){
+   const b=balls[j],dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy;if(d2>=4*BR*BR)continue;
+   const d=Math.sqrt(d2)||.01,nx=dx/d,ny=dy/d,c=Math.max(0,2*BR-d-.3)*.1;
+   a.x+=nx*c;a.y+=ny*c;b.x-=nx*c;b.y-=ny*c;
+   const s=(a.w+b.w)*BR,p=impulse(a.vx-b.vx+ny*s,a.vy-b.vy-nx*s,nx,ny);
+   if(p){a.vx+=p[0]/2;a.vy+=p[1]/2;b.vx-=p[0]/2;b.vy-=p[1]/2;a.w-=p[2]/BR;b.w-=p[2]/BR}
+  }
+  // 回転する羽根と指は、動く障害物として扱う
+  const hit=(px,py,pr,pvx,pvy)=>{const dx=a.x-px,dy=a.y-py,d=Math.hypot(dx,dy)||.01,o=BR+pr-d;if(o<=0)return;const nx=dx/d,ny=dy/d;a.x+=nx*o*.5;a.y+=ny*o*.5;const p=impulse(a.vx-pvx+ny*a.w*BR,a.vy-pvy-nx*a.w*BR,nx,ny);if(p){a.vx+=p[0];a.vy+=p[1];a.w-=p[2]*2/BR}};
+  if(finger)hit(finger.x,finger.y,30,finger.vx,finger.vy);
+  const dx=a.x-CX,dy=a.y-CY,d=Math.hypot(dx,dy);
+  if(d>R-BR){
+   const nx=-dx/d,ny=-dy/d;a.x=CX-nx*(R-BR);a.y=CY-ny*(R-BR);
+   const p=impulse(a.vx+ny*a.w*BR,a.vy-nx*a.w*BR,nx,ny);if(p){a.vx+=p[0];a.vy+=p[1];a.w-=p[2]*2/BR}
+  }
+ }
+ // ゆっくりな揺れは減衰させて止める
+ if(!spin&&!finger)for(const b of balls){if(b.vx*b.vx+b.vy*b.vy<900){b.vx*=.9;b.vy*=.9;b.w*=.9}}
+}
+function capsule(g,x,y,r,a,c){
+ g.save();g.translate(x,y);g.rotate(a);
+ g.fillStyle=c=="rainbow"||c=="legend"?(()=>{const q=g.createLinearGradient(-r,-r,r,r);(c=="legend"?["#fff7c4","#ffc02e","#fff","#ffb100","#fff7c4"]:["#ff6b8a","#ffd84d","#6bffa0","#5cc8ff","#c07bff"]).forEach((h,i)=>q.addColorStop(i/4,h));return q})():c;
+ g.beginPath();g.arc(0,0,r,Math.PI,Math.PI*2);g.fill();
+ g.fillStyle="#f4f3ff";g.beginPath();g.arc(0,0,r,0,Math.PI);g.fill();
+ g.fillStyle="#241a4544";g.fillRect(-r,-r*.07,r*2,r*.14);
+ g.strokeStyle="#241a45";g.lineWidth=r*.07;g.beginPath();g.arc(0,0,r,0,7);g.stroke();
+ g.rotate(-a);
+ const s=g.createRadialGradient(-r*.35,-r*.4,0,0,0,r);s.addColorStop(0,"#ffffffcc");s.addColorStop(.28,"#ffffff22");s.addColorStop(.7,"#0000");s.addColorStop(1,"#14104066");
+ g.fillStyle=s;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.restore();
+}
+// 外に出たカプセル: 互いにぶつかり、転がったあと色を上にして止まる(まれに逆さま)
+const loose=(x,y,vx,vy,r,lv,delay=0)=>({x,y,vx,vy,r,lv,delay,a:(Math.random()-.5)*5,w:(Math.random()-.5)*14,up:Math.random()<.07?Math.PI:0,hitAt:0,open:false});
+function stepLoose(list,dt,l,rt,floor){
+ const live=list.filter(d=>{if(d.delay>0){d.delay-=dt;return false}return !d.open});
+ for(const d of live){
+  d.vy+=2300*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;
+  const e=Math.atan2(Math.sin(d.up-d.a),Math.cos(d.up-d.a));d.w+=e*70*dt;d.w*=Math.exp(-5*dt);d.a+=d.w*dt;
+ }
+ for(let it=0;it<6;it++)for(let i=0;i<live.length;i++){
+  const a=live[i];
+  for(let j=i+1;j<live.length;j++){
+   const b=live[j],dx=a.x-b.x,dy=a.y-b.y,dist=Math.hypot(dx,dy)||.01,o=a.r+b.r-dist;if(o<=0)continue;
+   const nx=dx/dist,ny=dy/dist;a.x+=nx*o*.25;a.y+=ny*o*.25;b.x-=nx*o*.25;b.y-=ny*o*.25;
+   const vn=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;if(vn<0){const k=-vn*(vn<-90?.7:.5);a.vx+=nx*k;a.vy+=ny*k;b.vx-=nx*k;b.vy-=ny*k}
+  }
+  if(a.x<l+a.r){a.x=l+a.r;a.vx=Math.abs(a.vx)*.5}
+  if(a.x>rt-a.r){a.x=rt-a.r;a.vx=-Math.abs(a.vx)*.5}
+  if(a.y>floor-a.r){
+   a.y=floor-a.r;
+   if(a.vy>220){const n=performance.now();if(n-a.hitAt>90){a.hitAt=n;tone(180+Math.random()*120,.08,"square",.07);tone(1100+Math.random()*700,.05,"triangle",.05)}a.w+=a.vx/a.r*.3;a.vy*=-.42}else if(a.vy>0)a.vy=0;
+   if(it==0)a.vx*=Math.exp(-3*dt);
+  }
+ }
+}
+function draw(){
+ const k=spinT>0&&!calm?Math.sin(performance.now()/22)*4:0;
+ m.clearRect(0,0,760,880);m.save();m.translate(k,0);
+ m.fillStyle="#ffffff0d";m.beginPath();m.arc(CX,CY,R,0,7);m.fill();
+ balls.forEach(b=>capsule(m,b.x,b.y,BR,b.a,b.c));
+ m.strokeStyle="#cfd6ff";m.lineWidth=8;m.beginPath();m.arc(CX,CY,R+4,0,7);m.stroke();
+ m.strokeStyle="#ffffff70";m.lineWidth=16;m.lineCap="round";m.beginPath();m.arc(CX,CY,R-24,3.6,4.3);m.stroke();
+ const metal=m.createLinearGradient(180,0,580,0);metal.addColorStop(0,"#3a2d8f");metal.addColorStop(.45,"#7568e0");metal.addColorStop(1,"#2b2070");
+ m.fillStyle=metal;m.strokeStyle="#ffd66b";m.lineWidth=7;
+ m.beginPath();m.moveTo(205,505);m.lineTo(555,505);m.lineTo(615,840);m.quadraticCurveTo(380,885,145,840);m.closePath();m.fill();m.stroke();
+ m.beginPath();m.roundRect(185,495,390,42,20);m.fill();m.stroke();
+ m.beginPath();m.roundRect(330,28,100,44,20);m.fill();m.stroke();
+ for(let i=0;i<11;i++){const on=spinT>0||omen?(performance.now()/90+i|0)%3==0:false;m.fillStyle=omen==5?`hsl(45,100%,${60+30*Math.sin(performance.now()/60+i)}%)`:omen==4?`hsl(${performance.now()/3+i*33},100%,65%)`:omen==2?(on?"#f1d4ff":"#a064e8"):omen==3?(on?"#fff3a0":"#c98a12"):(on?"#fff":"#6d63b8");m.beginPath();m.arc(220+i*32,516,omen||on?11:8,0,7);m.fill()}
+ m.save();m.translate(380,625);m.rotate(knob);
+ m.fillStyle="#eef0ff";m.beginPath();m.arc(0,0,68,0,7);m.fill();m.stroke();
+ m.fillStyle="#ff6fae";m.beginPath();m.roundRect(-62,-17,124,34,17);m.fill();m.restore();
+ m.fillStyle="#0e1030";m.beginPath();m.roundRect(300,720,160,120,[60,60,18,18]);m.fill();m.stroke();
+ for(const d of outs)if(d.delay<=0)capsule(m,d.x,d.y,d.r,d.a,d.skin);
+ m.restore();
+}
+let last=0,acc=0;
+function loop(t){
+ acc+=Math.min(.05,(t-last)/1000||0);last=t;
+ if($("ov").classList.contains("on"))acc=0;
+ else{while(acc>=1/240){step(1/240);stepLoose(outs,1/240,0,760,862);acc-=1/240}if(finger){finger.vx*=.8;finger.vy*=.8}draw()}
+ requestAnimationFrame(loop);
+}
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+for(let i=0;i<600;i++)step(1/240);
+requestAnimationFrame(loop);
+// 指やマウスでカプセルをかき混ぜる
+const at=e=>{const q=mc.getBoundingClientRect();return {x:(e.clientX-q.left)*760/q.width,y:(e.clientY-q.top)*880/q.height}};
+mc.addEventListener("pointerdown",e=>{const p=at(e);if(Math.hypot(p.x-CX,p.y-CY)<R){audio();mc.setPointerCapture(e.pointerId);finger={...p,vx:0,vy:0}}});
+mc.addEventListener("pointermove",e=>{if(!finger)return;const p=at(e),cl=v=>Math.max(-1800,Math.min(1800,v*60));finger={...p,vx:cl(p.x-finger.x),vy:cl(p.y-finger.y)}});
+for(const n of ["pointerup","pointercancel"])mc.addEventListener(n,()=>finger=null);
+
+// ---- 演出キャンバス ----
+const fc=$("fx"),f=fc.getContext("2d");
+let W,H,parts=[],rings=[],bolts=[],mode="stars",col=COL.R,raf=0,charge=0,quake=0,pile=[],shells=[],beams=[],fxLast=0,fxAcc=0;
+function size(){const d=Math.min(devicePixelRatio,2);W=innerWidth;H=innerHeight;fc.width=W*d;fc.height=H*d;f.setTransform(d,0,0,d,0,0)}
+addEventListener("resize",size);
+const pal=(c,t)=>c=="rainbow"?`hsl(${t/3%360},100%,65%)`:c=="legend"?`hsl(${42+Math.sin(t/160)*10},100%,${72+Math.sin(t/90)*12}%)`:c;
+const tint=(t,a)=>col=="rainbow"?`hsla(${(t/6+a)%360},100%,68%,1)`:pal(col,t);
+function burst(n,c,x=W/2,y=H/2){for(let i=0;i<n;i++){const a=Math.random()*7,v=2+Math.random()*11;parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,r:2+Math.random()*4,c:c||`hsl(${Math.random()*360},100%,70%)`})}}
+function confetti(n,g){for(let i=0;i<n;i++)parts.push({x:Math.random()*W,y:-Math.random()*H*.5,vx:(Math.random()-.5)*2,vy:1+Math.random()*3,l:2.6,r:4+Math.random()*4,q:Math.random()*7,c:g?`hsl(${38+Math.random()*20},100%,${60+Math.random()*30}%)`:`hsl(${Math.random()*360},95%,65%)`})}
+const ring=(c,x=W/2,y=H/2)=>rings.push({r:20,l:1,c,x,y});
+function lightning(){for(let k=0;k<6;k++){const a=Math.random()*7,p=[[W/2,H/2]];for(let i=1;i<9;i++)p.push([W/2+Math.cos(a)*i*H/16+(Math.random()-.5)*46,H/2+Math.sin(a)*i*H/16+(Math.random()-.5)*46]);bolts.push({p,l:1})}}
+const bg=Array.from({length:90},()=>({a:Math.random()*7,d:Math.random(),s:.4+Math.random()}));
+function fxLoop(t){
+ f.setTransform(Math.min(devicePixelRatio,2),0,0,Math.min(devicePixelRatio,2),0,0);
+ f.globalCompositeOperation="source-over";f.fillStyle="#07081c";f.fillRect(0,0,W,H);
+ if(quake>.5&&!calm){f.translate((Math.random()-.5)*quake,(Math.random()-.5)*quake);quake*=.9}
+ f.globalCompositeOperation="lighter";
+ const cx=W/2,cy=H/2,R=Math.min(W,H)*.34,max=Math.hypot(W,H)/2;
+ for(const s of bg){s.d+=.0012*s.s*(mode=="gate"?5+charge*14:1);if(s.d>1)s.d=.02;f.fillStyle="#dfe4ff";f.globalAlpha=s.d;f.fillRect(cx+Math.cos(s.a)*s.d*max,cy+Math.sin(s.a)*s.d*max,s.s*2,s.s*2)}
+ f.globalAlpha=1;
+ if(mode!="stars"){
+  for(let i=0;i<18;i++){const a=t/2600+i*Math.PI/9;f.fillStyle=tint(t,i*20);f.globalAlpha=mode=="gate"?.07+charge*.12:.09;f.beginPath();f.moveTo(cx,cy);f.arc(cx,cy,max,a,a+.13);f.fill()}
+  f.globalAlpha=1;
+ }
+ if(mode=="gate"){
+  [1.25,1,.72].forEach((k,n)=>{f.save();f.translate(cx,cy);f.rotate((n%2?-1:1)*t/(900+n*300)*(1+charge));f.strokeStyle=tint(t,n*90);f.lineWidth=n==1?3:1.5;f.beginPath();f.arc(0,0,R*k,0,7);f.stroke();
+   f.setLineDash([2,10]);f.beginPath();f.arc(0,0,R*k*.93,0,7);f.stroke();f.setLineDash([]);
+   f.beginPath();for(let i=0;i<=6;i++){const a=i*Math.PI*2*(n==1?2:1)/6;f[i?"lineTo":"moveTo"](Math.cos(a)*R*k,Math.sin(a)*R*k)}f.stroke();f.restore()});
+  const r=R*(.34+charge*.2+Math.sin(t/160)*.02),g=f.createRadialGradient(cx,cy,0,cx,cy,r*2);
+  g.addColorStop(0,"#fff");g.addColorStop(.35,tint(t,0));g.addColorStop(1,"transparent");f.fillStyle=g;f.beginPath();f.arc(cx,cy,r*2,0,7);f.fill();
+ }
+ if(mode=="gate"){
+  fxAcc+=Math.min(.05,(t-fxLast)/1000||0);while(fxAcc>=1/240){
+   for(const d of pile){if(d.delay>0){d.delay-=1/240;continue}d.vy+=2600/240;d.y+=d.vy/240;if(d.y>d.ty){d.y=d.ty;if(d.vy>200){tone(200+Math.random()*80,.08,"square",.06);d.vy*=-.35}else d.vy=0}}
+   fxAcc-=1/240}
+  for(const b of beams){
+   b.l-=.012;const w=b.w*(.4+b.l*.6),g=f.createLinearGradient(b.x-w,0,b.x+w,0),c=pal(b.c,t);
+   g.addColorStop(0,"transparent");g.addColorStop(.5,c);g.addColorStop(1,"transparent");f.globalAlpha=Math.max(0,b.l);f.fillStyle=g;f.fillRect(b.x-w,0,w*2,b.y);
+  }
+  beams=beams.filter(b=>b.l>0);f.globalAlpha=1;f.globalCompositeOperation="source-over";
+  for(const d of pile){
+   if(d.delay>0)continue;
+   if(d.open){
+    if(pile.length==1||!d.rar)continue;
+    const hi=RANK[d.rar]>=3,rc=d.rar=="UR"?`hsl(${t/3%360},100%,68%)`:d.rar=="LEGEND"?pal("legend",t):COL[d.rar];
+    if(hi){f.save();f.translate(d.x,d.y);f.rotate(t/900);f.fillStyle=rc;f.globalAlpha=.55;for(let q=0;q<12;q++){f.rotate(Math.PI/6);f.beginPath();f.moveTo(0,0);f.arc(0,0,d.r*(q%2?1.7:1.25),-.11,.11);f.fill()}f.restore()}
+    const gr=d.r*(hi?2.3:RANK[d.rar]>=2?2:1.6),g=f.createRadialGradient(d.x,d.y,0,d.x,d.y,gr);g.addColorStop(0,"#fff");g.addColorStop(.3,rc);g.addColorStop(1,"transparent");f.globalAlpha=.85;f.fillStyle=g;f.beginPath();f.arc(d.x,d.y,gr,0,7);f.fill();f.globalAlpha=1;
+    continue;
+   }
+   const c=d.skin,j=d.shake&&!calm?(Math.random()-.5)*d.shake:0;
+   const lc=d.lv==5?pal("legend",t):d.lv==4?`hsl(${t/3%360},100%,65%)`:d.lv==3?COL.SSR:d.lv==2?COL.SR:"",pulse=1+Math.sin(t/120+d.x)*.08;
+   const halo=(r0,r1,a,b)=>{const g=f.createRadialGradient(d.x+j,d.y,r0,d.x+j,d.y,r1);g.addColorStop(0,a);g.addColorStop(.5,b);g.addColorStop(1,"transparent");f.fillStyle=g;f.beginPath();f.arc(d.x+j,d.y,r1,0,7);f.fill()};
+   if(lc){f.globalCompositeOperation="lighter";halo(d.r*.5,d.r*(1.5+d.lv*.2)*pulse,lc,lc);f.globalCompositeOperation="source-over"}
+   capsule(f,d.x+j,d.y,d.r,d.a,c);
+   if(lc){f.globalCompositeOperation="lighter";halo(0,d.r*.95*pulse,"#fff",lc);f.globalCompositeOperation="source-over"}
+  }
+  for(const h of shells){
+   h.x+=h.vx;h.y+=h.vy;h.vy+=.55;h.a+=h.w;
+   f.save();f.translate(h.x,h.y);f.rotate(h.a);f.fillStyle=pal(h.c,t);f.strokeStyle="#241a45";f.lineWidth=3;
+   f.beginPath();f.arc(0,0,h.r,h.top?Math.PI:0,h.top?Math.PI*2:Math.PI);f.closePath();f.fill();f.stroke();f.restore();
+  }
+  shells=shells.filter(h=>h.y<H+80);
+  f.globalCompositeOperation="lighter";
+ }
+ for(const r of rings){r.r+=18;r.l-=.028;f.globalAlpha=Math.max(0,r.l);f.strokeStyle=pal(r.c,t);f.lineWidth=22*r.l;f.beginPath();f.arc(r.x,r.y,r.r,0,7);f.stroke()}
+ rings=rings.filter(r=>r.l>0);
+ for(const b of bolts){b.l-=.05;f.globalAlpha=Math.max(0,b.l);f.strokeStyle="#fff";f.lineWidth=3;f.beginPath();b.p.forEach((p,i)=>f[i?"lineTo":"moveTo"](p[0],p[1]));f.stroke()}
+ bolts=bolts.filter(b=>b.l>0);
+ parts=parts.filter(p=>p.l>0&&p.y<H+20);
+ for(const p of parts){
+  p.x+=p.vx;p.y+=p.vy;p.l-=.012;f.globalAlpha=Math.max(0,Math.min(1,p.l));f.fillStyle=pal(p.c,t);
+  if(p.q!=null){p.q+=.12;p.x+=Math.sin(p.q)*1.5;f.fillRect(p.x,p.y,p.r*Math.cos(p.q*1.7)*2,p.r)}
+  else{p.vx*=.97;p.vy=p.vy*.97+.06;f.beginPath();f.arc(p.x,p.y,p.r,0,7);f.fill()}
+ }
+ f.globalAlpha=1;raf=requestAnimationFrame(fxLoop);
+}
+
+// ---- 進行 ----
+let waiter=null,skipping=false,busy=false;
+const wait=ms=>new Promise(res=>{if(skipping)return res();const done=()=>{clearTimeout(id);waiter=null;res()};const id=ms?setTimeout(done,ms):0;waiter=done});
+// 演出中の待ちは、スキップで即座に打ち切れる
+const sleepers=new Set();
+const sleep=ms=>new Promise(r=>{if(skipping&&$("ov").classList.contains("on"))return r();const done=()=>{clearTimeout(id);sleepers.delete(done);r()};const id=setTimeout(done,ms);sleepers.add(done)});
+$("ov").addEventListener("click",e=>{if(!e.target.closest("button")&&waiter)waiter()});
+addEventListener("keydown",e=>{if(busy&&waiter&&(e.key=="Enter"||e.key==" ")&&e.target.tagName!="BUTTON"){e.preventDefault();waiter()}});
+const doSkip=()=>{if(skipping)return;skipping=true;parts=[];quake=0;[...sleepers].forEach(f=>f());waiter&&waiter()};
+$("skip").addEventListener("pointerdown",e=>{e.preventDefault();doSkip()});
+$("skip").addEventListener("click",doSkip);
+function flash(c="#fff"){if(calm)return;const e=$("flash");e.style.background=pal(c,performance.now());e.animate([{opacity:1},{opacity:0}],{duration:600,easing:"ease-out"})}
+const look=r=>r=="UR"?"rainbow":r=="SSR"?COL.SSR:r=="SR"?COL.SR:COL.R;
+const NIJI='<div class="niji" aria-hidden="true"></div>';
+const CAP=["#59b6ff",COL.SR,COL.SSR,"rainbow","legend"]; // カプセルの昇格色(lv1〜5)
+const GODS='<div class="gods" aria-hidden="true"></div>';
+
+async function summon(n,free){
+  if(document.getElementById("loginGuard")) return; try{
+ const dailyFree=free==="daily";
+ if(dailyFree&&S.lastFreeDate===todayKey()){open_("毎日無料1回","<p>今日の無料分は使用済みです。明日また引けます。</p>");return}
+ const cost=free?0:n*COST;if(busy)return;
+ if(S.gems<cost){open_("コインが足りません","<p>コインが足りません。</p>");return}
+ busy=true;window.__summoning=true;skipping=false;$("b1").disabled=$("b10").disabled=true;
+ S.gems-=cost;if(dailyFree){S.lastFreeDate=todayKey()}else if(free){S.tickets=Math.max(0,(S.tickets||0)-1)}
+ const res=[];for(let i=0;i<n;i++)res.push(rollOne(n==10&&i==9&&!res.some(x=>RANK[x.h.r]>=2)));
+ save();hud(true);
+ const best=res.reduce((a,x)=>RANK[x.h.r]>RANK[a]?x.h.r:a,"N");
+ // それぞれのカプセルの本当の色(lv)と、最初に見せる色。色は上がるだけで下がらない
+ const caps=res.map(x=>({lv:Math.max(1,RANK[x.h.r]),from:1,skin:HUES[Math.random()*HUES.length|0]}));
+ const top=Math.max(...caps.map(c=>c.lv));
+ // ハンドルを回す
+ const tell=top>=2&&Math.random()<.7; // 確定演出を出す確率(SR以上のとき70%)。残り30%は開くまで分からない
+ outs=[];spinT=n==10?2:1.3;omen=tell?top:0;
+ // 背景の光: 基本は白(N)・緑(UC)・青(R)。確定演出が出た/SSR以上が入っているときは50%でそのレア度の色になる
+ const bgc=(tell||top>=3)&&Math.random()<.5?CAP[top-1]:[COL.N,COL.UC,COL.R][Math.random()*3|0];
+ for(let i=0;i<(n==10?14:9);i++){noise(.05,.3,i*.11,2400,1200);tone(160+i*16,.07,"square",.07,i*.11)}
+ if(omen>=3)kyuin();else if(omen==2)sparkle(5,.3);
+ const k0=knob,t0=performance.now(),dur=n==10?1700:1100;
+ (function turn(t){const p=Math.min(1,((t||t0)-t0)/dur);knob=k0+p*Math.PI*(n==10?10:6);if(p<1)requestAnimationFrame(turn)})();
+ await sleep(dur+100);
+ // 排出: 10連はなだれ出る
+ boom(0,.3);noise(.9,.18,0,500,2500);
+ outs=caps.map((c,i)=>{const d=loose(380+(Math.random()-.5)*50,775,(Math.random()-.5)*(n==10?1300:260),-150-Math.random()*(n==10?650:200),n==10?37:44,c.from,i*.075);d.skin=c.skin;return d});
+ await sleep(n==10?2000:1400);
+
+ size();parts=[];rings=[];bolts=[];shells=[];beams=[];charge=0;fxAcc=0;mode="gate";col=bgc;
+ const R0=n==10?Math.min(W/12.5,H/16,46):Math.min(W,H)*.17,gap=Math.min(W/5.2,R0*2.7);
+ pile=caps.map((c,i)=>({x:n==10?W/2+(i%5-2)*gap:W/2,y:-R0*2,vy:0,r:R0,a:0,lv:c.from,skin:c.skin,open:false,
+  ty:n==10?H*.5+(i<5?-1:1)*R0*1.35:H*.62,delay:n==10?(i<5?.55:0)+(i%5)*.09:0}));
+ $("ov").classList.add("on")
+ $("skip").style.display=n==10?"none":"";;$("skip").hidden=false;$("skip").focus();cancelAnimationFrame(raf);raf=requestAnimationFrame(fxLoop);
+ $("scene").innerHTML="";flash();noise(1,.2,0,4000,300);
+ const pause=ms=>skipping?Promise.resolve():sleep(ms);
+ await pause(n==10?2100:1100);
+ // 昇格演出。基本は一発でそのレア度まで到達して光る(段階昇格はまれに出るレア演出)
+ let combo=0;col=bgc;
+ const promote=async(d,to,ladder)=>{
+  const steps=ladder?Array.from({length:to-d.lv},(_,i)=>d.lv+1+i):[to];
+  for(const lv of steps){
+   if(skipping){d.lv=to;return}
+   d.shake=ladder?14:18;riser(ladder?.3:.5);await pause(ladder?(n==10?220:450):(n==10?260:520));d.shake=0;d.lv=lv;combo++;d.vy=-600;
+   const c=CAP[lv-1],cc=lv==4?"#ff77c8":lv==5?"#ffe27a":c;
+   ring(lv==4?"#fff":c,d.x,d.y);burst(30+lv*15,lv==4?null:c,d.x,d.y);lightning();crack(1+combo*.12);quake=10+lv*7;
+   if(lv>=3){col=c;flash(cc);boom(0,.45);kyuin();if(lv==5){godChord();for(let q=0;q<3;q++)ring("legend",d.x,d.y);quake=50}await pause(lv==5?1100:700)}
+   else await pause(320);
+  }
+ };
+ // 単発: 確定演出(70%)のときだけ、開く前にカプセルがそのレア度で光る。10連は開く前の発光なし
+ if(n==1&&tell&&!skipping)await promote(pile[0],caps[0].lv,caps[0].lv>2&&Math.random()<.15);
+ // ため(どの結果でも同じ見た目。色でレア度が漏れないようにする)
+ if(!skipping){
+  col=n==1&&tell?CAP[top-1]:bgc;riser(1.1);heart(0);heart(.55);
+  for(let i=0;i<12;i++){charge=i/11;quake=4+i*1.6;for(const d of pile)d.shake=3+i*1.5;tone(260+i*60,.09,"square",.05);await pause(90)}
+ }
+ // 開封: 1つずつ開き、開く瞬間にそのレア度で光る
+ for(const d of pile)d.shake=0;
+ if(n==10){
+  // 10連: ポンポンとテンポ良く開け、その場で中身が飛び出す。SR以上は演出が強まり、SSR以上は全画面で見せる。カプセルは並んだ順に開く
+  {const old=$("pops");old&&old.remove()}
+  const pops=document.createElement("div");pops.id="pops";$("ov").appendChild(pops);
+  const addPop=(d,x,instant)=>{
+   const r=x.h.r,z=d.r*2.1,e=document.createElement("div");
+   e.style.cssText=`position:absolute;left:${(d.x-z/2).toFixed(1)}px;top:${(d.y-z/2-6).toFixed(1)}px;width:${z.toFixed(1)}px;${instant?"":"animation:popin .38s cubic-bezier(.2,1.5,.4,1) both"}`;
+   e.innerHTML=card(x.h,0,x.isNew,null,x.shard);pops.appendChild(e);
+  };
+  const ord=res.map((_,i)=>i);
+  const PENTA=[0,2,4,7,9,12,14,16];let pc=0,gap=380;
+  for(let oi=0;oi<ord.length;oi++){
+   const k=ord[oi],x=res[k],d=pile[k],r=x.h.r,rk=RANK[r],c=key(r),line=r=="UR"?"#fff":c,hi=rk>=3,last=oi==ord.length-1;
+   // スキップ中は、残りを一気に出す(初入手のSSR以上だけは必ず見せる)
+   if(skipping&&!(hi&&x.isNew)){d.open=true;d.rar=r;addPop(d,x,true);continue}
+   skipping=false;
+   if(rk>=2&&!skipping&&Math.random()<.08)await promote(d,rk,rk>2&&Math.random()<.5); // まれに開く直前の昇格演出
+   d.open=true;d.rar=r;
+   for(const top_ of [true,false])shells.push({x:d.x,y:d.y,vx:(Math.random()-.5)*9,vy:top_?-15:-3,a:d.a,w:(Math.random()-.5)*.35,r:d.r,top:top_,c:top_?d.skin:"#f4f3ff"});
+   beams.push({x:d.x,y:d.y,w:d.r*(hi?4.5:rk>=2?2.6:1.6),c,l:hi?1.5:1});
+   ring(line,d.x,d.y);burst(hi?150:15+rk*25,r=="UR"?null:c,d.x,d.y);quake=8+rk*8;
+   if(rk>=2)flash(r=="UR"?"#ffd7f2":r=="LEGEND"?"#fff3b0":COL[r]); // 開く瞬間に一発でそのレア度の光
+   if(hi){
+    lightning();beams.push({x:W/2,y:H,w:W*.6,c,l:1});for(let q=0;q<3;q++)ring(r=="UR"?`hsl(${q*120},100%,68%)`:"#ffe9a0",d.x,d.y);
+    noise(.15,.25,0,2500,6000,"highpass");await pause(160);
+    pops.style.visibility="hidden";
+    await reveal(x,true,`${oi+1} / ${n}`);
+    pops.style.visibility="";$("scene").innerHTML="";mode="gate";charge=.4;col=bgc;parts=[];shells=[];beams=[];
+    addPop(d,x);pc=0;await pause(380);
+   }else if(rk>=2){
+    // SR: 一回り大きな演出
+    jingle(r);confetti(30);lightning();addPop(d,x);pc=0;await pause(520);
+   }else{
+    // C〜R: コンボ音を上げながら小気味よく
+    tone(523*Math.pow(2,PENTA[pc%PENTA.length]/12),.22,"triangle",.14,0,0,true);noise(.12,.2,0,2500,6000,"highpass");pc++;
+    addPop(d,x);await pause(gap);gap=Math.max(170,gap-24);
+   }
+  }
+  // 全部開いた → 最後の締め
+  if(!skipping){col=CAP[top-1];flash(top==4?"#ffd7f2":top==5?"#fff3b0":"#fff");boom();ring("#fff");burst(160,top==4?null:col);quake=30;if(top>=3)confetti(top==5?300:160,top==5);await pause(900)}
+  pops.remove();
+  pile=[];shells=[];beams=[];mode="show";charge=0;
+ }else{
+ for(let k=0;k<pile.length&&!skipping;k++){
+  const d=pile[k],r=res[k].h.r,c=key(r),line=r=="UR"?"#fff":c,hi=RANK[r]>=3;
+  if(n==10&&RANK[r]>=2&&!skipping&&Math.random()<.08)await promote(d,RANK[r],RANK[r]>2&&Math.random()<.5); // まれに開く直前の昇格演出
+  d.open=true;
+  d.rar=r;
+  for(const top_ of [true,false])shells.push({x:d.x,y:d.y,vx:(Math.random()-.5)*9,vy:top_?-15:-3,a:d.a,w:(Math.random()-.5)*.35,r:d.r,top:top_,c:top_?d.skin:"#f4f3ff"});
+  beams.push({x:d.x,y:d.y,w:d.r*(hi?4.5:1.6),c,l:hi?1.5:1});
+  ring(line,d.x,d.y);burst(hi?150:15+RANK[r]*25,r=="UR"?null:c,d.x,d.y);quake=8+RANK[r]*8;
+  if(n==1&&RANK[r]>=2){flash(r=="UR"?"#ffd7f2":r=="LEGEND"?"#fff3b0":COL[r]);if(hi)lightning()} // 単発: 開く瞬間に一発で光る
+  tone(523*Math.pow(2,k/12*1.6),.3,"triangle",.14,0,0,true);noise(.15,.25,0,2500,6000,"highpass");
+  if(hi&&n>1){
+   flash(r=="UR"?"#ffd7f2":r=="LEGEND"?"#fff3b0":COL.SSR);lightning();confetti(r=="LEGEND"?300:r=="UR"?170:80,r=="LEGEND");jingle(r);if(god(r))kyuin();
+   beams.push({x:W/2,y:H,w:W*.6,c,l:1});
+   if(god(r))$("scene").innerHTML=r=="LEGEND"?GODS:NIJI;
+   if(god(r))for(let q=0,Q=r=="LEGEND"?14:7;q<Q;q++){ring(`hsl(${q*51},100%,65%)`,d.x,d.y);ring(`hsl(${q*51+180},100%,65%)`);burst(45,null,Math.random()*W,Math.random()*H*.7);beams.push({x:W*(q+.5)/Q,y:H,w:W/(Q+2),c:`hsl(${q*51},100%,60%)`,l:1.3});tone(660*Math.pow(2,q/Q),.4,"triangle",.1,0,0,true);await pause(110)}
+   else for(let q=0;q<3;q++){ring("#ffe9a0",d.x,d.y);await pause(150)}
+   await pause(r=="LEGEND"?1600:r=="UR"?900:500);$("scene").innerHTML="";
+  }else await pause(n==10?(r=="SR"?300:170):0);
+ }
+ if(n==1&&!skipping){col=CAP[top-1];await pause(300);flash()}
+ if(n>1&&!skipping){col=CAP[top-1];flash(top==4?"#ffd7f2":top==5?"#fff3b0":"#fff");boom();ring("#fff");burst(200,top==4?null:col);quake=40;if(top>=3)confetti(top==5?300:160,top==5);await pause(650)}
+ pile=[];shells=[];beams=[];
+ mode="show";charge=0;
+ for(let i=0;i<res.length;i++){
+  const x=res[i],hi=RANK[x.h.r]>=3;
+  // スキップしても、初入手のSSR以上は必ず見せる
+  if(skipping&&!(hi&&x.isNew))continue;
+  skipping=false;
+  await reveal(x,n==1,n>1?`${i+1} / ${n}`:"");
+ }
+ }
+ results(res,n);}catch(e){console.error(e);busy=false;window.__summoning=false;$("ov").classList.remove("on");hud();} }
+async function reveal(x,single,count){
+ const h=x.h,hi=RANK[h.r]>=3;col=key(h.r);parts=[];
+ if(h.r=="LEGEND"){
+  // 世界が止まる → 鼓動が速くなる → 画面が割れる → 神の降臨
+  mode="stars";$("scene").innerHTML="";
+  for(let i=0;i<5;i++){heart(i*.62);quake=6+i*5}
+  riser(2.6);await sleep(2800);
+  for(let i=0;i<7;i++){crack(1+i*.25);lightning();quake=18+i*9;flash(i%2?"#fff":"#ffe08a");burst(40,"legend");await sleep(150-i*10)}
+  mode="show";col="legend";flash("#fff");godChord();kyuin();quake=70;
+  for(let q=0;q<4;q++){ring("legend");ring("#fff")}
+  $("scene").innerHTML=`${GODS}<div class="cut leg-cut" style="--c:#ffd66b"><b>LEGEND ${SETTINGS.cutWords.LEGEND}</b></div>`;await sleep(single?1500:1900);
+ }else if(h.r=="UR"){
+  // 暗転 → 鼓動 → 確定
+  mode="stars";$("scene").innerHTML="";heart(0);heart(.6);heart(1.1);riser(1.5);for(let i=0;i<3;i++){quake=5+i*5;await sleep(520)}
+  mode="show";flash();kyuin();lightning();quake=30;
+  $("scene").innerHTML=`${NIJI}<div class="cut niji-cut" style="--c:#ff77c8"><b>UR ${SETTINGS.cutWords.UR}</b></div>`;await sleep(single?800:1300);
+ }else if(h.r=="SSR"){
+  $("scene").innerHTML=`<div class="cut" style="--c:${COL.SSR}"><b>SSR ${SETTINGS.cutWords.SSR}</b></div>`;kyuin();lightning();quake=22;await sleep(single?700:1100);
+ }
+ mode="show";
+ if(hi)flash(COL[h.r]);
+ $("scene").innerHTML=`${h.r=="LEGEND"?GODS:h.r=="UR"?NIJI:""}<div style="--c:${COL[h.r]};display:contents"><div class="rar ${h.r}">${h.r}</div><div class="stars">${"★".repeat(ORDER.indexOf(h.r)+1)}</div><div class="hero ${single?"born":""}">${art(h)}</div>
+ <div>${x.isNew?'<span class="tag">NEW</span>':`<span class="tag" style="background:var(--line)">かけら+${x.shard||0}</span>`}</div>
+ <div class="name">${h.n}</div><div class="line">${h.t}</div></div><div class="title">${count}　タップで次へ</div>`;
+ jingle(h.r);ring(h.r=="UR"?"#fff":COL[h.r]);if(h.r=="UR")for(let q=0;q<6;q++)setTimeout(()=>{if(busy){ring(`hsl(${q*60},100%,65%)`);burst(40,null,Math.random()*W,Math.random()*H*.6)}},q*160);burst(hi?160:RANK[h.r]*25+10,h.r=="UR"?null:COL[h.r]);
+ if(hi){quake=26;confetti(h.r=="LEGEND"?320:h.r=="UR"?220:90,h.r=="LEGEND")}
+ if(h.r=="LEGEND")for(let q=0;q<10;q++)setTimeout(()=>{if(busy){ring("legend");burst(60,"legend",Math.random()*W,Math.random()*H*.7);tone(660*Math.pow(2,q/5),.3,"triangle",.1,0,0,true)}},q*140);
+ await sleep(hi?700:200);await wait(0);
+}
+const card=(h,i,isNew,label,shard)=>`<button class="card ${RANK[h.r]>=3?"hi":""} ${h.r=="UR"?"cur":h.r=="LEGEND"?"leg":""}" data-h="${h.id}" style="--c:${COL[h.r]};animation-delay:${i*.06}s">${isNew?"<i>NEW</i>":""}${art(h,64)}${!isNew&&shard?`<span class="dupov">かけら+${shard}</span>`:""}<b>${label||h.r}</b></button>`;
+function results(res,n){
+ $("skip").hidden=true;mode="show";
+ const best=res.reduce((a,x)=>RANK[x.h.r]>RANK[a]?x.h.r:a,"N");col=key(best);
+ const rare=res.filter(x=>RANK[x.h.r]>=3).length;
+ if(rare)kyuin();
+ $("scene").innerHTML=`${rare?`<div class="stars">SSR以上 ${rare}体 獲得！</div>`:""}<div class="name rs-title">ガチャ結果</div>${res.reduce((a,x)=>a+(x.shard||0),0)>0?`<div class="title">被り分かけら +${res.reduce((a,x)=>a+(x.shard||0),0)}</div>`:""}<div class="grid ${n==1?"solo":""}">${res.map((x,i)=>card(x.h,i,x.isNew,null,x.shard)).join("")}</div>
+ <div class="title">キャラをタップすると詳細が見られます</div>
+ <div class="acts"><button id="back">戻る</button><button class="go" id="again">もう一度${n==10?"10連":"単発"}(${(n*COST).toString()} コイン)</button></div>`;
+ res.forEach((x,i)=>tone(523*Math.pow(2,i/12*2),.18,"triangle",.1,i*.07,0,true));
+ if(RANK[best]>=3){confetti(150);sparkle(16,.7)}
+ $("back").onclick=close_;$("again").onclick=()=>{close_();summon(n)};
+}
+function close_(){{const pp=$("pops");pp&&pp.remove()}cancelAnimationFrame(raf);$("ov").classList.remove("on");outs=[];omen=0;busy=false;window.__summoning=false;hud()}
+
+// ---- 画面とダイアログ ----
+function hud(skipPity){
+ $("gems").textContent=S.gems.toString();if(!skipPity){$("shards").textContent=(S.shards||0).toString();$("left").textContent=Math.max(1,PITY-S.pity);$("pbar").style.width=Math.min(100,S.pity/PITY*100)+"%";}
+ $("ticketRow").style.display=(S.tickets||0)>0?"block":"none";$("ticketN").textContent=(S.tickets||0).toString();$("mute").textContent=S.mute?"音 OFF":"音 ON";$("mute").setAttribute("aria-pressed",S.mute);
+ $("b1").disabled=$("b10").disabled=busy;
+ const freeAvail=S.lastFreeDate!==todayKey();const b1=$("b1");b1.classList.toggle("free",freeAvail);const fb=$("b1FreeBadge");if(fb)fb.hidden=!freeAvail;b1.querySelector("small").textContent=freeAvail?"無料":`${COST.toString()} コイン`;b1.setAttribute("aria-label",freeAvail?"単発（毎日無料1回）":"単発");
+}
+
+// ---- ログインボーナス（連続7日: 50/50/100/100/150/150/300コイン、途切れたら1日目、7日目の次は1日目） ----
+const LB_AMOUNTS=[50,50,100,100,150,150,300];
+const LB_COIN='<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#ffd66b" stroke="#a87400" stroke-width="3"/><circle cx="24" cy="24" r="15.5" fill="none" stroke="#c88a1d" stroke-width="2.5"/><text x="24" y="31" text-anchor="middle" font-size="19" font-weight="900" fill="#8a5a00" font-family="Cinzel,serif">C</text></svg>';
+let lbChecked=false,lbClaimed=false,lbDay=1,lbCoinTimer=null;
+const lbNorm=()=>{ /* 旧セーブ・壊れた値でも落ちないよう正規化 */
+ const lb=(S.loginBonus&&typeof S.loginBonus==="object")?S.loginBonus:{};
+ const streak=Math.floor(Number(lb.streak))||0;
+ return {lastDate:typeof lb.lastDate==="string"?lb.lastDate:null,streak:streak>=1&&streak<=7?streak:0};
+};
+const lbYesterdayKey=()=>{const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+/* 今日受け取る分があれば連続日数(1〜7)、今日受け取り済みなら0 */
+const lbPendingDay=()=>{
+ const lb=lbNorm();
+ if(lb.lastDate===todayKey())return 0;
+ if(lb.lastDate===lbYesterdayKey())return lb.streak%7+1; /* 昨日7日目なら今日は1日目 */
+ return 1;
+};
+function lbRender(){
+ $("lbLead").innerHTML="連続 <b>"+lbDay+"日目</b>！　今日は <b>"+LB_AMOUNTS[lbDay-1]+"コイン</b>";
+ $("lbDays").innerHTML=LB_AMOUNTS.map((amt,i)=>{
+  const n=i+1,cls=n<lbDay||(n===lbDay&&lbClaimed)?"done":n===lbDay?"today":"";
+  return '<div class="lb-day '+cls+'">'
+   +(n===lbDay&&!lbClaimed?'<span class="tag">今日</span>':"")
+   +'<div class="d">'+n+'日目</div>'+LB_COIN
+   +'<div class="amt">'+amt+'</div><div class="unit">コイン</div></div>';
+ }).join("");
+ const c=$("lbClaim");
+ c.textContent=lbClaimed?"閉じる":"受け取る";
+ c.classList.toggle("got",lbClaimed);
+}
+function lbClose(){
+ $("lbOverlay").classList.remove("show");
+ $("lbOverlay").hidden=true;
+ document.body.classList.remove("lb-pop");
+}
+function lbDenyClose(){ /* 受け取るまでは閉じられない */
+ const modal=$("lbOverlay").querySelector(".lb-modal");
+ modal.classList.remove("shake");void modal.offsetWidth;modal.classList.add("shake");
+ $("lbClaim").focus();
+}
+$("lbClaim").onclick=()=>{
+ if(lbClaimed){lbClose();return}
+ const day=lbPendingDay(); /* 押した時点でもう一度判定（二重加算・日付またぎ防止） */
+ if(!day){lbClaimed=true;lbRender();return}
+ lbDay=day;lbClaimed=true;
+ const amt=LB_AMOUNTS[day-1],from=S.gems;
+ S.gems+=amt;
+ S.loginBonus={lastDate:todayKey(),streak:day};
+ save();hud();lbRender();
+ const g=$("lbGain");g.textContent="+"+amt+" コイン";
+ g.classList.remove("go");void g.offsetWidth;g.classList.add("go");
+ /* 後ろのコイン表示を数え上げる */
+ clearInterval(lbCoinTimer);let t=0;
+ lbCoinTimer=setInterval(()=>{
+  t+=.08;
+  $("gems").textContent=Math.round(from+amt*Math.min(1,t)).toString();
+  if(t>=1){clearInterval(lbCoinTimer);hud()}
+ },30);
+};
+$("lbOverlay").addEventListener("click",e=>{
+ if(e.target.id!=="lbOverlay")return;
+ if(lbClaimed)lbClose();else lbDenyClose();
+});
+addEventListener("keydown",e=>{
+ if(!$("lbOverlay").classList.contains("show"))return;
+ if(e.key==="Escape"){if(lbClaimed)lbClose();else lbDenyClose()}
+ else if(e.key==="Tab"){e.preventDefault();$("lbClaim").focus()}
+});
+/* ログイン済みでガチャが使える状態になったら呼ぶ（デモログイン含む）。1回の表示で1回だけ判定する */
+function maybeLoginBonus(){
+ if(lbChecked)return;lbChecked=true;
+ try{ /* ログイン判定で展開し直された保存データが新しければそちらを正とする */
+  const stored=JSON.parse(localStorage.getItem(KEY)||"null");
+  if(stored&&(stored.updatedAt||0)>=(S.updatedAt||0)){S=fixInitialCoins(Object.assign(fresh(),stored));hud()}
+ }catch(e){}
+ lbDay=lbPendingDay();
+ if(!lbDay)return; /* 今日すでに受け取り済み */
+ lbClaimed=false;lbRender();
+ const ov=$("lbOverlay");
+ ov.querySelectorAll(".lb-spark").forEach(el=>el.remove());
+ const modal=ov.querySelector(".lb-modal");
+ for(let i=0;i<16;i++){
+  const sp=document.createElement("span");sp.className="lb-spark";
+  sp.style.left=(4+Math.random()*92)+"%";sp.style.top=(12+Math.random()*70)+"%";
+  sp.style.animationDelay=(Math.random()*.55)+"s";
+  modal.appendChild(sp);
+ }
+ setTimeout(()=>{
+  ov.hidden=false;void ov.offsetWidth;
+  document.body.classList.add("lb-pop");
+  ov.classList.add("show");
+  $("lbClaim").focus();
+ },450);
+}
+window.__maybeLoginBonus=maybeLoginBonus;
+function open_(title,html){$("dh").textContent=title;$("db").innerHTML=html;if(!$("dlg").open)$("dlg").showModal()}
+$("dh").style.fontFamily='"M PLUS Rounded 1c",sans-serif';
+$("dlg").addEventListener("click",e=>{if(e.target===$("dlg"))$("dlg").close()});
+function detail(h){open_(`${h.r}　${h.n}`,`<div style="--c:${COL[h.r]};text-align:center"><div style="max-width:240px;margin:auto">${art(h)}</div><p class="title">${h.t}</p></div>`)}
+document.addEventListener("click",e=>{const c=e.target.closest(".card[data-h]");if(c&&!c.classList.contains("no"))detail(BY[c.dataset.h])});
+$("dx").onclick=()=>$("dlg").close();$("dx2").onclick=()=>$("dlg2").close();$("dlg2").addEventListener("click",e=>{if(e.target===$("dlg2"))$("dlg2").close()});
+$("b1").addEventListener("pointerdown",()=>audio());$("b10").addEventListener("pointerdown",()=>audio());
+$("b1").onclick=()=>summon(1,S.lastFreeDate!==todayKey()?"daily":undefined);$("b10").onclick=()=>summon(10);
+$("mute").onclick=()=>{S.mute=!S.mute;save();hud();tone(880)};
+const rated=r=>RATE[r]/Object.values(RATE).reduce((x,y)=>x+y,0)*100;
+const chance=c=>{if(c.r=="UR"&&picks.length&&others.length)return rated("UR")*(c.pickup?SETTINGS.pickupShare/picks.length:(1-SETTINGS.pickupShare)/others.length);return rated(c.r)/CH.filter(x=>x.r==c.r).length};
+
+// ---- かけら交換 ----
+let exSlot="icon";
+const EX_LABEL={icon:"アイコン",frame:"フレーム",background:"背景",accessory:"アクセサリ",animation:"アニメーション"};
+function exListHTML(){
+ const ids=Object.keys(Deco.ITEMS).filter(id=>Deco.ITEMS[id].type===exSlot)
+  .sort((a,b)=>{const r=["LEGEND","UR","SSR","SR","R","N","UC","C"].indexOf(Deco.ITEMS[a].rarity)-["LEGEND","UR","SSR","SR","R","N","UC","C"].indexOf(Deco.ITEMS[b].rarity);return r!==0?r:Deco.ITEMS[a].name.localeCompare(Deco.ITEMS[b].name,"ja")});
+ return '<div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">'+ids.map(id=>{const e=Deco.ITEMS[id];const cost=SHARD_COST[e.rarity];const owned=S.own[id]>0;const ok=!owned&&(S.shards||0)>=cost;
+  const thumb=Deco.thumbHTML(id,56);
+  const foot=owned?'<div style="font-size:11px;font-weight:700;color:#9fe8a8;line-height:1.35">所持</div><div style="font-size:11px;line-height:1.35">&nbsp;</div>':`<div style="font-size:11px;font-weight:700;color:${COL[e.rarity]};line-height:1.35">${e.rarity}</div><div style="font-size:11px;font-weight:700;color:${COL[e.rarity]};line-height:1.35;white-space:nowrap">かけら${cost}</div>`;
+  return `<button ${owned?"":`data-ex="${id}"`} style="width:86px;height:140px;padding:6px 2px;border-radius:10px;background:rgba(255,255,255,.06);border:2px solid ${COL[e.rarity]};color:inherit;cursor:${owned?"default":"pointer"};opacity:${owned?.55:(ok?1:.45)};display:flex;flex-direction:column;align-items:center"><span style="display:flex;align-items:center;justify-content:center;height:56px">${thumb}</span><div style="font-size:10px;line-height:1.3;margin-top:2px;min-height:2.6em;display:flex;align-items:center;justify-content:center">${e.name}</div>${foot}</button>`}).join("")+'</div>';
+}
+function openExchange(){
+ const tabs=Deco.SLOTS.map(s=>`<button data-exslot="${s}" style="flex:1;border-radius:99px;padding:6px 4px;font-size:13px;${s===exSlot?"background:var(--gold);color:#222":"background:rgba(255,255,255,.08);color:inherit"};border:none;cursor:pointer">${EX_LABEL[s]}</button>`).join("");
+ open_(`かけら交換(所持かけら ${(S.shards||0)}個)`,`<div style="display:flex;gap:6px;margin-bottom:10px">${tabs}</div><div id="exBody">${exListHTML()}</div><p class="note">交換したいアイテムをタップしてください</p>`);
+}
+document.addEventListener("click",e=>{
+ const tb=e.target.closest("[data-exslot]");if(tb){exSlot=tb.dataset.exslot;openExchange();return}
+ const c=e.target.closest("[data-ex]");if(!c)return;
+ const id=c.dataset.ex,ent=Deco.ITEMS[id],cost=SHARD_COST[ent.rarity];
+ if(S.own[id]>0)return;
+ if((S.shards||0)<cost){$("dh2").textContent="かけらが足りません";$("db2").innerHTML=`<p style="text-align:center;margin:0">このアイテムの交換にはかけら${cost}個が必要です</p><p style="text-align:center;margin:4px 0 0">(現在所持 ${(S.shards||0)}個)</p>`;if(!$("dlg2").open)$("dlg2").showModal();return}
+ if(c.dataset.arm!=="1"){c.dataset.arm="1";c.style.background="rgba(255,210,90,.25)";const d=c.querySelector("div:last-child");if(d)d.textContent="もう一度タップで交換";return}
+ S.shards-=cost;S.own[id]=1;S.log.unshift(id);S.log.length=Math.min(S.log.length,100);
+ save();hud();if(typeof renderEquip==="function")renderEquip();openExchange();
+});
+$("mEx").onclick=()=>openExchange();
+$("bTicket").onclick=()=>{if((S.tickets||0)>0)summon(10,true)};
+$("mCode").onclick=()=>{
+ open_("コード入力",`<div style="text-align:center"><p style="margin:0 0 10px">コードを入力すると10連チケットがもらえます</p><input id="codeIn" type="text" placeholder="コードを入力" style="width:80%;padding:10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;text-align:center;font-size:15px;text-transform:uppercase"><div style="margin-top:12px"><button id="codeGo" style="padding:9px 30px;border-radius:99px;background:var(--gold);border:none;font-weight:700;cursor:pointer">交換する</button></div><p id="codeMsg" style="margin:10px 0 0;min-height:1.2em"></p></div>`);
+ $("codeGo").onclick=()=>{
+  const code=($("codeIn").value||"").trim().toUpperCase();
+  const msg=$("codeMsg");
+  if(!code){msg.textContent="コードを入力してください";return}
+  if(!(code in SETTINGS.codes)){msg.textContent="コードが違います";return}
+  if((S.usedCodes||[]).includes(code)){msg.textContent="このコードは使用済みです";return}
+  S.usedCodes=[...(S.usedCodes||[]),code];S.tickets=(S.tickets||0)+SETTINGS.codes[code];
+  save();hud();
+  msg.textContent=`10連チケットを${SETTINGS.codes[code]}枚もらいました！(所持 ${S.tickets}枚)`;
+ };
+};
+
+$("mRate").onclick=()=>open_("提供割合",`<table>${Object.keys(RATE).map(r=>`<tr><td style="color:${COL[r]};font-weight:900">${r}</td><td>${rated(r).toFixed(1)}%</td></tr>`).join("")}</table><p>70回目でSSR以上が確定します(途中でSSR以上が出てもカウントはリセットされません)<br>被ったアイテムはかけらになります(C+1／UC+2／N+5／R+7／SR+10／SSR+20／UR+30／LEGEND+50)<br>かけら交換の必要数：C100／UC150／N200／R300／SR500／SSR600／UR800／LEGEND1000</p>`);
+$("mLog").onclick=()=>open_(`履歴 累計 ${S.total} 回`,S.log.some(i=>BY[i])?`<table>${S.log.filter(i=>BY[i]).map(i=>`<tr><td style="color:${COL[BY[i].r]};font-weight:900">${BY[i].r}</td><td>${BY[i].n}</td></tr>`).join("")}</table><p class="title">直近100件まで表示</p>`:"<p>まだ召喚していません。</p>");
+
+document.title=SETTINGS.title;document.querySelector("h1").textContent=SETTINGS.title;
+$("b10").querySelector("small").textContent=`${(COST*10).toString()} コイン`;
+hud();
+setInterval(()=>{if(!busy)hud()},30000); /* 日付が変わったら無料表示に戻す */
+</script>
+<script>
+/* ログイン必須: Supabaseセッションを確認してからガチャを使えるようにする。
+   確認用デモログイン（?demo=1）は従来通り残す。 */
+(function(){
+  /* 装備変更をユーザー別保存＋Supabase同期へつなぐ */
+  try{
+    if(window.Deco && window.GameHubAccount && !Deco.__syncWrapped){
+      Deco.__syncWrapped=true;
+      ["setEquip","setAccAdj"].forEach(function(fn){
+        var orig=Deco[fn];
+        if(typeof orig==="function") Deco[fn]=function(){ var r=orig.apply(Deco,arguments); GameHubAccount.queueSyncGachaState(); return r; };
+      });
+    }
+  }catch(e){}
+  var demo=false;
+  try{ demo=new URLSearchParams(location.search).get("demo")==="1"; }catch(e){}
+  if(demo){
+    var back=document.querySelector('a[href="../"]');
+    if(back) back.href="../?demo=1";
+    var badge=document.createElement("div");
+    badge.textContent="デモログイン中（確認用）";
+    badge.style.cssText="position:fixed;left:12px;bottom:12px;z-index:998;background:rgba(20,14,40,.92);color:#ffe9a8;border:1px solid #c9a24a;border-radius:999px;padding:7px 14px;font-weight:800;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:flex;align-items:center;gap:10px";
+    var reset=document.createElement("button");
+    reset.type="button";
+    reset.textContent="リセット";
+    reset.style.cssText="background:#ff5d7a;color:#fff;border:none;border-radius:999px;padding:4px 12px;font-weight:800;font-size:12px;cursor:pointer";
+    reset.onclick=function(){
+      if(!confirm("デモの所持・コイン・天井・装備を初期状態に戻しますか？")) return;
+      try{ localStorage.removeItem("deco-gacha-v1"); }catch(e){}
+      try{ localStorage.removeItem("deco-gacha-v1:demo"); }catch(e){}
+      try{ localStorage.removeItem("deco-equip-v1"); }catch(e){}
+      try{ localStorage.removeItem("deco-equip-v1:demo"); }catch(e){}
+      location.reload();
+    };
+    badge.appendChild(reset);
+    if(document.body) document.body.appendChild(badge);
+    else document.addEventListener("DOMContentLoaded",function(){ document.body.appendChild(badge); });
+    if(window.__maybeLoginBonus) window.__maybeLoginBonus();
+    return;
+  }
+  function guard(html){
+    var o=document.getElementById("loginGuard");
+    if(!o){ o=document.createElement("div"); o.id="loginGuard";
+      o.style.cssText="position:fixed;inset:0;z-index:999;background:rgba(5,2,20,.94);display:grid;place-items:center;color:#ffe9a8;font-family:inherit;text-align:center;padding:20px";
+      document.body.appendChild(o); }
+    o.innerHTML=html;
+    return o;
+  }
+  function showLogin(){
+    try{ localStorage.removeItem("hub-gacha-presence"); }catch(e){}
+    guard('<div><p style="font-size:22px;font-weight:900;margin:0 0 12px">ログインしてください</p><p style="margin:0 0 20px;color:#eaf0ff">きせかえガチャはログイン後に使えます。<br>所持データはユーザーごとに保存され、毎日無料で1回引けます。</p><a href="../" style="display:inline-block;padding:12px 26px;border-radius:999px;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);color:#2b1d00;font-weight:900;text-decoration:none">ゲーム置き場でログインする</a></div>');
+  }
+  function ready(){
+    var o=document.getElementById("loginGuard"); if(o) o.remove();
+  }
+  /* サーバー側の所持データが画面の状態より新しければ反映する（別端末で引いた分など） */
+  function applyServerState(profile){
+    if(!profile || !profile.gacha_state) return;
+    try{
+      var server=profile.gacha_state;
+      if(typeof S==="undefined" || window.__summoning) return;
+      if((server.updatedAt||0) < (window.__HUB_RESET_AT||0)) return;
+      if((S.updatedAt||0) >= (server.updatedAt||0)) return;
+      S=fixInitialCoins(Object.assign(fresh(), server));
+      localStorage.setItem("deco-gacha-v1", JSON.stringify(S));
+      if(profile.equip_state) localStorage.setItem("deco-equip-v1", JSON.stringify(profile.equip_state));
+      if(window.GameHubAccount) GameHubAccount.stashActiveData();
+      if(typeof hud==="function") hud();
+    }catch(e){}
+  }
+  function check(){
+    if(!window.GameHubAccount){ showLogin(); return; }
+    guard('<div><p style="font-size:20px;font-weight:900;margin:0">ログインを確認中…</p></div>');
+    GameHubAccount.init().then(function(st){
+      if(st && st.user){
+        GameHubAccount.activateLocalData(st.user.id, st.profile && st.profile.gacha_state, st.profile && st.profile.equip_state);
+        ready();
+        applyServerState(st.profile);
+        /* サーバーにまだ無ければ現在のローカル状態を保存しておく */
+        if(st.profile && (!st.profile.gacha_state || (st.profile.gacha_state.updatedAt||0) < (window.__HUB_RESET_AT||0))) GameHubAccount.syncGachaState();
+        if(window.__maybeLoginBonus) window.__maybeLoginBonus();
+      }else{
+        showLogin();
+      }
+    }).catch(function(){ showLogin(); });
+  }
+  if(document.body) check(); else document.addEventListener("DOMContentLoaded",check);
+})();
+</script>
+<script src="../shared/gacha-presence.js?v=20261219d"></script>
+
+
+<script>
+(function(){
+  var SLOT_LABEL = {icon:"アイコン", frame:"フレーム", background:"背景", accessory:"アクセサリ", animation:"アニメーション"};
+  var lastSig = "";
+  function sig(){ try { return localStorage.getItem("deco-gacha-v1") || ""; } catch(e){ return ""; } }
+  var activeSlot = "icon";
+  function bindAccDrag(){
+    var pv = document.getElementById("equipPreview");
+    var el = pv ? pv.querySelector(".deco-acc") : null;
+    if (!el || !pv) return;
+    el.style.pointerEvents = "none";
+    var ringPx = 170, circle = ringPx * 238 / 280, s = circle / 320;
+    function hitMotif(ev){
+      var eqT = Deco.getEquip();
+      if (!eqT.accessory) return false;
+      var op = el.offsetParent || pv;
+      var orr = op.getBoundingClientRect();
+      var ix = (ev.clientX - (orr.left + op.clientLeft + el.offsetLeft)) / el.offsetWidth * 512;
+      var iy = (ev.clientY - (orr.top + op.clientTop + el.offsetTop)) / el.offsetHeight * 512;
+      var adjT = eqT.accAdj || Deco.centeredAdj(eqT.accessory);
+      return Deco.accHit(eqT.accessory, ix, iy, adjT.r || 0);
+    }
+    pv.onpointermove = function(ev){ pv.style.cursor = hitMotif(ev) ? "grab" : ""; };
+    pv.onpointerdown = function(ev){
+      if (!hitMotif(ev)) return;
+      ev.preventDefault();
+      var eq0 = Deco.getEquip();
+      if (!eq0.accessory) return;
+      var adj = eq0.accAdj || Deco.centeredAdj(eq0.accessory);
+      var sx = ev.clientX, sy = ev.clientY, ox = adj.x, oy = adj.y;
+      pv.setPointerCapture(ev.pointerId);
+      pv.style.cursor = "grabbing";
+      function mv(e2){
+        adj.x = ox + (e2.clientX - sx) / s;
+        adj.y = oy + (e2.clientY - sy) / s;
+        var ca = Deco.clampAccAdj(eq0.accessory, adj);
+        if (ca) { adj.x = ca.x; adj.y = ca.y; }
+        el.style.left = (ringPx / 2 - 256 * s * adj.s + adj.x * s).toFixed(1) + "px";
+        el.style.top = (ringPx / 2 - 330 * s * adj.s + adj.y * s).toFixed(1) + "px";
+      }
+      function up(e2){
+        pv.removeEventListener("pointermove", mv);
+        pv.removeEventListener("pointerup", up);
+        pv.style.cursor = "";
+        Deco.setAccAdj(eq0.accessory, adj);
+        renderEquip();
+      }
+      pv.addEventListener("pointermove", mv);
+      pv.addEventListener("pointerup", up);
+    };
+}
+function renderEquip(){
+    if (!window.Deco) return;
+    var eq = Deco.getEquip();
+    var pv = document.getElementById("equipPreview");
+    pv.innerHTML = Deco.avatarHTML(eq, 170, decoName(), "#4361ee");
+    var av = pv.querySelector(".deco-av");
+    var topOver = 0, botOver = 0;
+    if (av) {
+      var ar = av.getBoundingClientRect();
+      [".deco-frame"].forEach(function(s){
+        var el = pv.querySelector(s);
+        if (!el) return;
+        var r = el.getBoundingClientRect();
+        topOver = Math.max(topOver, ar.top - r.top);
+        botOver = Math.max(botOver, r.bottom - ar.bottom);
+      });
+    }
+    pv.style.paddingTop = Math.max(8, Math.ceil(topOver) + 2) + "px";
+    pv.style.paddingBottom = Math.max(4, Math.ceil(botOver) + 2) + "px";
+    var ctl = document.getElementById("accAdjCtl");
+    if (ctl) {
+      if (eq.accessory) {
+        var cur = eq.accAdj || Deco.centeredAdj(eq.accessory);
+        var rng = Deco.accScaleRange(eq.accessory);
+        ctl.innerHTML = '<div style="font-size:12px;color:#cbb8ff">アクセサリはプレビューをドラッグで移動できます</div>' +
+          '<label style="font-size:12px;color:#cbb8ff">大きさ <input id="accScale" type="range" min="' + rng.min.toFixed(2) + '" max="' + rng.max.toFixed(2) + '" step="0.01" value="' + cur.s + '" style="vertical-align:middle;width:130px"></label> ' +
+          '<label style="font-size:12px;color:#cbb8ff">回転 <input id="accRot" type="range" min="0" max="360" step="1" value="' + (cur.r || 0) + '" style="vertical-align:middle;width:110px"></label> ' +
+          '<button id="accReset" style="font-size:12px;padding:2px 10px">位置リセット</button>';
+        document.getElementById("accRot").addEventListener("input", function(ev){
+          var a3 = (Deco.getEquip().accAdj) || Deco.centeredAdj(eq.accessory);
+          a3.r = +ev.target.value;
+          Deco.setAccAdj(eq.accessory, a3);
+          var pv3 = document.getElementById("equipPreview");
+          pv3.innerHTML = Deco.avatarHTML(Deco.getEquip(), 170, decoName(), "#4361ee");
+          bindAccDrag();
+        });
+        document.getElementById("accScale").addEventListener("input", function(ev){
+          var a2 = (Deco.getEquip().accAdj) || Deco.centeredAdj(eq.accessory);
+          a2.s = +ev.target.value;
+          Deco.setAccAdj(eq.accessory, a2);
+          var pv2 = document.getElementById("equipPreview");
+          pv2.innerHTML = Deco.avatarHTML(Deco.getEquip(), 170, decoName(), "#4361ee");
+          bindAccDrag();
+        });
+        document.getElementById("accReset").addEventListener("click", function(){
+          Deco.setAccAdj(eq.accessory, null);
+          renderEquip();
+        });
+        bindAccDrag();
+      } else {
+        ctl.innerHTML = "";
+      }
+    }
+    var nowEl = document.getElementById("equipNow");
+    nowEl.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;max-width:420px;margin:2px auto 0;text-align:left;font-size:13px";
+    nowEl.innerHTML = Deco.SLOTS.map(function(s){
+      return '<span><b style="color:#ffd54a">' + SLOT_LABEL[s] + '</b>：' + (eq[s] ? Deco.ITEMS[eq[s]].name : "なし") + "</span>";
+    }).join("");
+    var host = document.getElementById("equipSlots");
+    host.innerHTML = "";
+    var reset = document.createElement("button");
+    reset.textContent = "全装備をリセット";
+    reset.style.cssText = "display:block;margin:12px 0 0 auto;border-radius:99px;padding:6px 14px;font-size:13px;font-weight:800;background:rgba(255,255,255,.08);color:inherit;border:2px solid transparent;cursor:pointer";
+    reset.onclick = function(){ Deco.SLOTS.forEach(function(s){ Deco.setEquip(s, null); }); renderEquip(); };
+    host.appendChild(reset);
+    var tabs = document.createElement("div");
+    tabs.style.cssText = "display:flex;gap:6px;flex-wrap:nowrap;margin-top:12px";
+    Deco.SLOTS.forEach(function(slot){
+      var ids = Deco.ownedList(slot);
+      var tb = document.createElement("button");
+      tb.textContent = SLOT_LABEL[slot];
+      tb.style.cssText = "flex:1;border-radius:99px;padding:6px 4px;font-size:13px;white-space:nowrap;font-weight:800;background:" +
+        (activeSlot === slot ? "#ffd54a" : "rgba(255,255,255,.08)") + ";color:" +
+        (activeSlot === slot ? "#2a1c00" : "inherit") + ";border:2px solid transparent;cursor:pointer";
+      tb.onclick = function(){ activeSlot = slot; renderEquip(); };
+      tabs.appendChild(tb);
+    });
+    host.appendChild(tabs);
+    var counts = document.createElement("div");
+    counts.className = "sub";
+    counts.style.cssText = "margin-top:8px;text-align:left";
+    counts.textContent = Deco.SLOTS.map(function(s){
+      var total = Object.keys(Deco.ITEMS).filter(function(k){ return Deco.ITEMS[k].type === s; }).length;
+      return SLOT_LABEL[s] + " " + Deco.ownedList(s).length + "/" + total;
+    }).join("　");
+    host.appendChild(counts);
+    var slot = activeSlot;
+    var ids = Deco.ownedList(slot);
+    var grid = document.createElement("div");
+    grid.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;margin-top:10px";
+    var none = document.createElement("button");
+    none.textContent = "なし";
+    none.style.cssText = "width:64px;height:87px;display:grid;place-items:center;border-radius:10px;padding:0;font-weight:700;background:rgba(255,255,255,.08);border:2px solid " + (eq[slot] ? "transparent" : "#ffd54a") + ";color:inherit;cursor:pointer";
+    none.onclick = function(){ Deco.setEquip(slot, null); renderEquip(); };
+    grid.appendChild(none);
+    if (!ids.length) {
+      var p = document.createElement("span");
+      p.className = "sub"; p.textContent = "まだ持っていません。ガチャで引いてみよう。";
+      p.style.alignSelf = "center";
+      grid.appendChild(p);
+    }
+    ids.forEach(function(id){
+      var e = Deco.ITEMS[id];
+      var b = document.createElement("button");
+      b.title = e.name + "（" + e.rarity + "）";
+      var RC = {LEGEND:"#ffb100",UR:"#ff6fae",SSR:"#ffd66b",SR:"#b388ff",R:"#7fb2ff",N:"#9fe8a9",UC:"#c9d4e8",C:"#a9abd8"};
+      var sel = eq[slot] === id;
+      b.style.cssText = "position:relative;width:64px;border-radius:10px;padding:4px 0 3px;background:rgba(255,255,255,.06);border:2px solid " + RC[e.rarity] + ";cursor:pointer;line-height:0;display:flex;flex-direction:column;align-items:center;gap:2px" + (sel ? ";z-index:2" : "");
+      b.innerHTML = '<span style="height:62px;display:flex;align-items:center;justify-content:center">' + (slot === "animation" ? Deco.avatarHTML(Object.assign({}, eq, {animation: id}), 52, decoName(), "#4361ee") : Deco.thumbHTML(id, 52)) + '</span><span style="font:900 10px var(--num);color:' + RC[e.rarity] + ';line-height:1.2">' + e.rarity + "</span>" + (sel ? '<span style="position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;background:#ffd54a;color:#2a1c00;font:900 12px/18px sans-serif;text-align:center">✓</span>' : "");
+      b.onclick = function(){ Deco.setEquip(slot, eq[slot] === id ? null : id); renderEquip(); };
+      grid.appendChild(b);
+    });
+    host.appendChild(grid);
+  }
+  lastSig = sig();
+  renderEquip();
+  setInterval(function(){ if (window.__summoning || document.getElementById("ov").classList.contains("on")) return; var s = sig(); if (s !== lastSig) { lastSig = s; renderEquip(); } }, 1000);
+})();
+</script>
+</body>
+</html>

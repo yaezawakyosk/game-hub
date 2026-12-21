@@ -8,8 +8,9 @@
 <title>POKETEN | そのポケモン、10個の質問で当てられる？</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<script src="../shared/peerjs.min.js?v=20261219f"></script>
+<script src="../shared/room-peer.js?v=20261219j"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -62,10 +63,11 @@
   /* トップ */
   .hero{ color:#fff; display:flex; gap:18px; align-items:center; padding:8px 4px 24px; }
   .q-badge{
-    flex:0 0 auto; width:72px; height:72px; border-radius:50%; background:var(--yellow); color:var(--navy);
+    flex:0 0 auto; width:92px; height:92px; background:none; color:#fff;
     display:grid; place-items:center; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800;
-    font-size:34px; line-height:1; letter-spacing:-.02em; border:5px solid #fff; transform:rotate(-6deg);
+    font-size:34px; line-height:1; letter-spacing:-.02em; transform:rotate(-6deg);
   }
+  .q-badge svg{ width:100%; height:100%; display:block; overflow:visible; }
   .hero h1{ margin:0; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:clamp(42px,8vw,68px); line-height:1; letter-spacing:.03em; }
   .hero h1 .hl{ color:var(--yellow); }
   .logo-sub{ margin:8px 0 0 4px; font-weight:900; font-size:clamp(14px,2.6vw,17px); letter-spacing:.14em; color:#c9d6ff; }
@@ -106,7 +108,6 @@
   .room-code .code{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:32px; letter-spacing:.22em; color:var(--yellow); line-height:1; }
   .topbar .meta{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .pill{ background:rgba(255,255,255,.14); color:#fff; border-radius:999px; padding:6px 14px; font-size:13px; font-weight:900; }
-  .btn-leave{ background:transparent; border:2px solid rgba(255,255,255,.45); color:#fff; border-radius:11px; padding:8px 16px; font-weight:900; min-height:40px; }
   /* 効果音ON/OFF（個人設定。自分のブラウザだけに効く）。右上固定（右下はNetlifyバッジと重なるため） */
   .sound-toggle{
     position:fixed; right:16px; z-index:90;
@@ -136,7 +137,7 @@
   }
   .member.off{ opacity:.5; }
   .kick-btn{ margin-left:6px; padding:2px 10px; border-radius:999px; border:2px solid #e5484d; background:#fff; color:#e5484d; font-weight:900; cursor:pointer; font-size:12px; }
-  .avatar{ flex:0 0 auto; width:32px; height:32px; border-radius:50%; color:#fff; display:grid; place-items:center; font-weight:900; font-size:15px; }
+  .avatar{ flex:0 0 auto; width:32px; height:32px; border-radius:50%; color:#fff; display:grid; place-items:center; font-weight:900; font-size:15px; line-height:1; padding-bottom:.06em; }
   .member .score{ color:var(--muted); font-size:13px; font-weight:700; }
   .tag-parent{ background:var(--yellow); color:var(--navy); font-size:11px; font-weight:900; border-radius:999px; padding:3px 9px; }
   .member .st{ font-size:15px; line-height:1; }
@@ -271,10 +272,11 @@
   /* 回答エリア */
   .guess-rows{ display:flex; flex-direction:column; gap:12px; margin-top:14px; }
   .guess-row{ display:flex; gap:10px; align-items:flex-start; }
-  .guess-row .gname{ flex:0 0 118px; display:flex; align-items:center; gap:8px; font-weight:900; font-size:16px; min-height:56px; overflow:hidden; }
-  .guess-row .gname span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .guess-row .gname{ flex:0 0 118px; display:flex; align-items:center; gap:8px; font-weight:900; font-size:16px; min-height:56px; overflow:visible; min-width:0; }
+  .guess-row .gname span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .guess-row .grow{ flex:1; min-width:0; }
   .guess-row .btn{ min-height:56px; }
+  .confirm-box .guess-row{ margin-top:12px; }
   .decided-line{ display:flex; align-items:center; gap:10px; font-size:17px; font-weight:700; padding:8px 2px; flex-wrap:wrap; }
   .decided-line .mark{ font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; font-size:24px; width:32px; text-align:center; }
   .mark-ok{ color:var(--green); } .mark-ng{ color:var(--red); } .mark-wait{ color:var(--gray); }
@@ -318,7 +320,7 @@
   .cell-dot{ color:#c3c9dc; font-size:16px; } .cell-dot.done{ color:var(--green); }
 
   /* 結果 */
-  .result-wrap{ position:relative; overflow:hidden; border-radius:6px; }
+  .result-wrap{ position:relative; overflow:visible; border-radius:6px; }
   .result-title{
     text-align:center; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800;
     font-size:clamp(30px,6.5vw,44px); margin:4px 0 2px; animation:pop-in .5s both cubic-bezier(.2,1.6,.4,1);
@@ -409,7 +411,7 @@
     .history-card{ padding:18px 16px; }
     .hero{ gap:13px; padding-bottom:18px; }
     .logo-sub{ font-size:13px; letter-spacing:.03em; margin-left:2px; white-space:nowrap; }
-    .q-badge{ width:56px; height:56px; font-size:26px; border-width:4px; }
+    .q-badge{ width:72px; height:72px; font-size:26px; }
     .answers .ans-btn{ min-height:76px; font-size:21px; padding:16px 4px; }
     .guess-row .gname{ flex-basis:86px; font-size:15px; }
     .guess-row .btn{ padding:14px 16px; }
@@ -514,16 +516,202 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
+<link rel="stylesheet" href="../shared/deco.css?v=20261220a">
+<script src="../shared/deco.js?v=20261219f"></script>
+<script src="../shared/hub-avatar.js?v=20261220a"></script>
+<script src="../account.js?v=20261220a"></script>
+<script src="../shared/coin-award.js?v=20261219g"></script>
+<style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
+<style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
+.members[hidden]{display:none!important}
+.topbar,.lobbyTop{background:transparent!important;border:none!important;box-shadow:none!important}
+.member-row .deco-av,.player-row .deco-av,#lobbyPlayers .deco-av{width:56px!important;height:56px!important;margin:0!important;flex:0 0 56px!important}
+.host-tag{background:#ffc928;color:#16213c;font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px;flex:0 0 auto;white-space:nowrap}
+</style>
+
+<style>
+/* ===== POKETENタイトル（見本反映） =====
+   推理風の深い紺×水色×黄色。最初は全文字が小さく、虫眼鏡が左から右へ
+   1ターンなぞるたびに通った文字が本来の大きさへズームする。
+   虫眼鏡が定位置に収まってから「10」が出る。薄い「？」はロゴの後ろの飾り */
+body{background:
+  radial-gradient(900px 520px at 50% -120px, rgba(56,182,227,.28), transparent 62%),
+  radial-gradient(700px 500px at 92% 108%, rgba(255,210,63,.10), transparent 60%),
+  linear-gradient(165deg,#0a1e38 0%,#071426 52%,#050f1f 100%)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(rgba(111,211,242,.13) 1.2px,transparent 1.3px);
+  background-size:34px 34px;
+  mask-image:radial-gradient(ellipse 90% 70% at 50% 32%,#000 30%,transparent 78%);
+  -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 32%,#000 30%,transparent 78%)}
+.wrap{position:relative;z-index:1}
+html,body{overflow-x:clip}
+.hero.pten-hero{display:block;text-align:center;padding:64px 4px 24px}
+/* ページ（カード幅860px）に対して小さく見えたため約1.3倍に拡大。
+   文字最大108px・虫眼鏡最大151pxで全体幅約680px・高さ151pxに収め、
+   カード幅を超えず、狭い画面では画面幅に収まるよう比例して縮む */
+.pten-logo{--pten-size:clamp(42px,10.6vw,108px);--pten-mag:clamp(59px,14.8vw,151px);
+  position:relative;width:fit-content;max-width:100%;margin:0 auto;
+  padding-right:calc(var(--pten-mag) + 14px);min-height:var(--pten-mag);
+  display:flex;align-items:center;line-height:1}
+.pten-logo .pten-ghost{position:absolute;z-index:0;pointer-events:none;user-select:none;
+  font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1;color:rgba(111,211,242,.15)}
+/* 背景の「？」はあくまで背景。薄く後ろに置く */
+.pten-logo .pten-ghost.q1{left:2%;top:0;font-size:50px;transform:rotate(-12deg)}
+.pten-logo .pten-ghost.q2{left:42%;top:64%;font-size:40px;color:rgba(255,210,63,.10);transform:rotate(10deg)}
+.pten-logo .pten-ghost.q3{right:16%;top:2%;font-size:45px;color:rgba(111,211,242,.11);transform:rotate(14deg)}
+.pten-logo.play .pten-ghost{animation:ptenGhostFloat 3.4s ease-in-out infinite alternate}
+.pten-logo.play .pten-ghost.q2{animation-delay:-.9s}
+.pten-logo.play .pten-ghost.q3{animation-delay:-1.8s}
+@keyframes ptenGhostFloat{from{opacity:.55;translate:0 2px}to{opacity:1;translate:0 -4px}}
+/* .hero h1（font-size最大68px・M PLUS Rounded）より詳細度を上げないと
+   ロゴ文字だけ小さいままになり、虫眼鏡の移動距離（--pten-size基準）とずれて
+   虫眼鏡が通る前に文字が大きくなって見える。見本はspanだったため起きなかった */
+.pten-logo .pten-word{position:relative;z-index:1;display:flex;align-items:baseline;margin:0;
+  font-family:"Baloo 2","M PLUS Rounded 1c",sans-serif;font-weight:800;
+  font-size:var(--pten-size);letter-spacing:.01em;line-height:1}
+.pten-word .pten-l{display:inline-block;transform:scale(.34);transform-origin:center 72%;opacity:.5}
+.pten-word .poke{color:#fff;text-shadow:0 4px 0 rgba(5,15,31,.55),0 10px 26px rgba(0,0,0,.45)}
+.pten-word .ten{color:#ffd23f;text-shadow:0 4px 0 rgba(122,84,0,.55),0 10px 26px rgba(0,0,0,.45)}
+.pten-logo.play .pten-l{animation-duration:2.17s;animation-timing-function:cubic-bezier(.2,.9,.3,1.25);animation-fill-mode:forwards}
+.pten-logo.play .l0{animation-name:ptenZoomL0}
+.pten-logo.play .l1{animation-name:ptenZoomL1}
+.pten-logo.play .l2{animation-name:ptenZoomL2}
+.pten-logo.play .l3{animation-name:ptenZoomL3}
+.pten-logo.play .l4{animation-name:ptenZoomL4}
+.pten-logo.play .l5{animation-name:ptenZoomL5}
+.pten-logo.play .l6{animation-name:ptenZoomL6}
+@keyframes ptenZoomL0{0%,5%{transform:scale(.34);opacity:.5}11%{transform:scale(1.16);opacity:1}17%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL1{0%,16%{transform:scale(.34);opacity:.5}22%{transform:scale(1.16);opacity:1}28%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL2{0%,27%{transform:scale(.34);opacity:.5}33%{transform:scale(1.16);opacity:1}39%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL3{0%,38%{transform:scale(.34);opacity:.5}44%{transform:scale(1.16);opacity:1}50%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL4{0%,49%{transform:scale(.34);opacity:.5}55%{transform:scale(1.16);opacity:1}61%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL5{0%,60%{transform:scale(.34);opacity:.5}66%{transform:scale(1.16);opacity:1}72%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL6{0%,71%{transform:scale(.34);opacity:.5}77%{transform:scale(1.16);opacity:1}83%,100%{transform:scale(1);opacity:1}}
+.pten-mag-svg{position:absolute;right:0;top:50%;margin-top:calc(var(--pten-mag)/-2);z-index:2;
+  width:var(--pten-mag);height:auto;overflow:visible;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
+.pten-logo.play .pten-mag-svg{animation:ptenSearchSweep 2.17s ease-in-out forwards}
+@keyframes ptenSearchSweep{
+  0%{transform:translate(calc(var(--pten-size)*-5.45),-10px) rotate(-10deg);opacity:0}
+  5%{opacity:1}
+  8%{transform:translate(calc(var(--pten-size)*-4.85),0) rotate(-5deg);opacity:1}
+  19%{transform:translate(calc(var(--pten-size)*-4.22),-3px) rotate(-3deg);opacity:1}
+  30%{transform:translate(calc(var(--pten-size)*-3.58),0) rotate(-5deg);opacity:1}
+  41%{transform:translate(calc(var(--pten-size)*-2.95),-3px) rotate(-3deg);opacity:1}
+  52%{transform:translate(calc(var(--pten-size)*-2.32),0) rotate(-5deg);opacity:1}
+  63%{transform:translate(calc(var(--pten-size)*-1.68),-3px) rotate(-3deg);opacity:1}
+  74%{transform:translate(calc(var(--pten-size)*-1.05),0) rotate(-5deg);opacity:1}
+  86%{transform:translate(calc(var(--pten-size)*-.28),-5px) rotate(-2deg);opacity:1}
+  93%{transform:translate(0,-3px) rotate(1deg);opacity:1}
+  100%{transform:translate(0,0) rotate(0deg);opacity:1}}
+.pten-zoom-num{transform-box:fill-box;transform-origin:center;transform:scale(.3);opacity:0}
+.pten-zoom-num text{stroke:#7a5400;stroke-width:1.5;paint-order:stroke}
+.pten-logo.play .pten-zoom-num{animation:ptenZoomNum .42s ease-out 2.27s forwards}
+@keyframes ptenZoomNum{0%{transform:scale(.3);opacity:0}35%{opacity:1}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
+.pten-catch{margin:14px auto 0;font-size:clamp(15px,4vw,27px);font-weight:800;
+  letter-spacing:.04em;text-indent:.04em;color:#eaf5ff;
+  text-shadow:0 2px 14px rgba(0,0,0,.5);white-space:nowrap}
+.pten-catch .ch{display:inline-block;opacity:0;transform:translateY(10px)}
+.pten-catch.play .ch{animation:ptenChIn .38s cubic-bezier(.2,.9,.3,1.2) forwards}
+.pten-catch .num{color:#ffd23f}
+@keyframes ptenChIn{to{opacity:1;transform:translateY(0)}}
+.pten-catch-underline{width:240px;max-width:60%;height:3px;margin:14px auto 0;border-radius:99px;
+  background:repeating-linear-gradient(90deg,#6fd3f2 0 10px,transparent 10px 18px);
+  opacity:0;transform:scaleX(0);transform-origin:center}
+.pten-catch.play + .pten-catch-underline{animation:ptenUnderlineIn .54s cubic-bezier(.2,.9,.3,1) 2.71s forwards}
+@keyframes ptenUnderlineIn{from{opacity:0;transform:scaleX(0)}to{opacity:.75;transform:scaleX(1)}}
+/* 遊び方は番号の丸バッジ付き（見本） */
+.rules ol{list-style:none;padding-left:0;display:flex;flex-direction:column;gap:11px;line-height:1.5}
+.rules li{display:flex;align-items:center;gap:12px;counter-increment:pten-rule}
+.rules{counter-reset:pten-rule}
+.rules li::before{content:counter(pten-rule);flex:none;width:28px;height:28px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(56,182,227,.18);border:1.5px solid #38b6e3;color:#8fe0fb;
+  font-family:"Baloo 2",sans-serif;font-weight:800;font-size:15px;line-height:1;padding-bottom:1px}
+@media (max-width:640px){
+  .hero.pten-hero{padding-top:64px;padding-bottom:20px}
+  .pten-logo{padding-right:calc(var(--pten-mag) + 8px)}
+  .pten-catch{letter-spacing:.02em;text-indent:.02em}
+}
+@media (prefers-reduced-motion:reduce){
+  .pten-logo.play .pten-l,.pten-logo.play .pten-mag-svg,.pten-logo.play .pten-zoom-num,
+  .pten-logo.play .pten-ghost{animation:none}
+  .pten-word .pten-l{transform:none;opacity:1}
+  .pten-zoom-num{transform:scale(1);opacity:1}
+  .pten-catch .ch{opacity:1;transform:none;animation:none}
+  .pten-catch.play + .pten-catch-underline{animation:none;opacity:.75;transform:none}
+}
+</style>
+<style>
+
+/* ===== POKETENタイトル見本を再実装（背景の？・大きさ・余白・動き） ===== */
+.pten-clue-line{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:.5;z-index:0}
+.pten-bg-questions{position:fixed;inset:0;z-index:0;pointer-events:none;user-select:none;overflow:hidden}
+.pten-bg-questions .pten-bg-q{position:absolute;font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1;color:rgba(111,211,242,.13);animation:ptenBgQFloat 5.5s ease-in-out infinite alternate}
+.pten-bg-questions .bq1{left:4%;top:6%;font-size:54px;color:rgba(111,211,242,.10);transform:rotate(-12deg)}
+.pten-bg-questions .bq4{right:3%;top:54%;font-size:60px;color:rgba(111,211,242,.08);transform:rotate(-9deg);animation-delay:-.8s}
+.pten-bg-questions .bq5{left:7%;bottom:5%;font-size:40px;color:rgba(255,210,63,.07);transform:rotate(13deg);animation-delay:-3.4s}
+@keyframes ptenBgQFloat{from{opacity:.55;translate:0 3px}to{opacity:1;translate:0 -5px}}
+.wrap{width:min(900px,100%);max-width:900px;padding:18px 18px 26px}
+.hero.pten-hero{padding:42px 4px 0}
+.pten-logo{--pten-size:clamp(48px,min(13.5vw,15vh),124px);--pten-mag:clamp(80px,min(18.5vw,20.5vh),172px);padding-right:calc(var(--pten-mag) + 10px)}
+.pten-mag-svg{transform:translate(0,0) rotate(0deg);will-change:transform}
+.pten-logo.play .pten-mag-svg{animation:ptenSearchSweep 2.17s linear forwards}
+@keyframes ptenSearchSweep{
+  0%{transform:translate(calc(var(--pten-size)*-5.45),-10px) rotate(-10deg);opacity:0}
+  5%{opacity:1}
+  8%{transform:translate(calc(var(--pten-size)*-4.85),0) rotate(-5deg);opacity:1}
+  19%{transform:translate(calc(var(--pten-size)*-4.22),-3px) rotate(-3deg);opacity:1}
+  30%{transform:translate(calc(var(--pten-size)*-3.58),0) rotate(-5deg);opacity:1}
+  41%{transform:translate(calc(var(--pten-size)*-2.95),-3px) rotate(-3deg);opacity:1}
+  52%{transform:translate(calc(var(--pten-size)*-2.32),0) rotate(-5deg);opacity:1}
+  63%{transform:translate(calc(var(--pten-size)*-1.68),-3px) rotate(-3deg);opacity:1}
+  74%{transform:translate(calc(var(--pten-size)*-1.05),0) rotate(-5deg);opacity:1}
+  86%{transform:translate(calc(var(--pten-size)*-.30),-2px) rotate(-2deg);opacity:1}
+  100%{transform:translate(0,0) rotate(0deg);opacity:1}}
+.pten-zoom-num{transform-box:view-box;transform-origin:62px 62px}
+.pten-logo.play .pten-zoom-num{animation:ptenZoomNum .42s ease-out 2.25s both}
+.pten-catch{margin:10px auto 0;font-size:clamp(16px,min(4.3vw,4.6vh),32px)}
+.pten-catch-underline{margin-top:11px}
+#screen-home{margin-top:20px;padding:24px 28px 26px;border-radius:24px;background:linear-gradient(180deg,rgba(23,48,80,.92),rgba(13,32,56,.96));border:1px solid rgba(111,211,242,.28);box-shadow:0 24px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)}
+#screen-home .entry-grid{margin-top:18px}
+#screen-home .entry-panel{padding:19px 22px 20px;border-radius:18px}
+#screen-home .entry-title{text-align:center}
+#screen-home .entry-desc{margin:7px 0 15px;text-align:center}
+#screen-home .rules{margin-top:22px;padding-top:0;border-top:none}
+#screen-home .rules h2{text-align:center;letter-spacing:.14em;text-indent:.14em;color:#bfe9fb}
+#screen-home .rules ol{width:fit-content;max-width:100%;margin:11px auto 0;gap:9px}
+@media(max-width:640px){
+  .wrap{padding:14px 12px 24px}
+  .hero.pten-hero{padding:48px 2px 0}
+  .pten-logo{padding-right:calc(var(--pten-mag) + 8px)}
+  #screen-home{padding:22px 18px 24px}
+  .pten-bg-questions .bq1{font-size:36px}
+  .pten-bg-questions .bq4{font-size:40px}
+  .pten-bg-questions .bq5{display:none}
+}
+@media(prefers-reduced-motion:reduce){.pten-bg-questions .pten-bg-q{animation:none}}
+
+</style>
 </head>
 <body>
+<svg class="pten-clue-line" viewBox="0 0 1200 800" preserveAspectRatio="none" aria-hidden="true"><path d="M-40 620 C 260 520, 420 700, 700 560 S 1080 420, 1260 500" fill="none" stroke="rgba(255,210,63,.16)" stroke-width="2.5" stroke-dasharray="2 12" stroke-linecap="round"/><circle cx="180" cy="566" r="5" fill="rgba(255,210,63,.35)"/><circle cx="700" cy="560" r="5" fill="rgba(111,211,242,.4)"/><circle cx="1060" cy="452" r="5" fill="rgba(255,210,63,.35)"/></svg>
+<div class="pten-bg-questions" aria-hidden="true"><span class="pten-bg-q bq1">?</span><span class="pten-bg-q bq4">?</span><span class="pten-bg-q bq5">?</span></div>
 <div class="wrap">
 
-  <header class="hero" id="hero">
-    <div class="q-badge" aria-hidden="true">10</div>
-    <div>
-      <h1>POKE<span class="hl">TEN</span></h1>
-      <p class="logo-sub">そのポケモン、10個の質問で当てられる？</p>
+  <header class="hero pten-hero" id="hero">
+    <div class="pten-logo play" id="ptenLogo" aria-label="POKETEN">
+      <h1 class="pten-word" aria-hidden="true"><span class="pten-l l0 poke">P</span><span class="pten-l l1 poke">O</span><span class="pten-l l2 poke">K</span><span class="pten-l l3 poke">E</span><span class="pten-l l4 ten">T</span><span class="pten-l l5 ten">E</span><span class="pten-l l6 ten">N</span></h1>
+      <svg class="pten-mag-svg" viewBox="0 0 150 150" role="img" aria-label="虫眼鏡で拡大される10">
+        <defs><clipPath id="ptenLensClip"><circle cx="62" cy="62" r="43"/></clipPath></defs>
+        <line x1="102" y1="102" x2="132" y2="132" stroke="#2f7de1" stroke-width="18" stroke-linecap="round"/>
+        <line x1="114" y1="114" x2="132" y2="132" stroke="#174a86" stroke-width="18" stroke-linecap="round"/>
+        <circle cx="62" cy="62" r="48" fill="rgba(111,211,242,.08)"/>
+        <g clip-path="url(#ptenLensClip)"><g class="pten-zoom-num"><text x="62" y="62" dy="0.35em" text-anchor="middle" letter-spacing="0" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="54" fill="#ffd23f">10</text></g></g>
+        <circle cx="62" cy="62" r="48" fill="none" stroke="#6fd3f2" stroke-width="10"/>
+      </svg>
     </div>
+    <p class="logo-sub pten-catch play" id="ptenCatch" aria-label="そのポケモン、10個の質問で当てられる？"><span aria-hidden="true"><span class="ch" style="animation-delay:1.710s">そ</span><span class="ch" style="animation-delay:1.752s">の</span><span class="ch" style="animation-delay:1.794s">ポ</span><span class="ch" style="animation-delay:1.836s">ケ</span><span class="ch" style="animation-delay:1.878s">モ</span><span class="ch" style="animation-delay:1.920s">ン</span><span class="ch" style="animation-delay:1.962s">、</span><span class="ch num" style="animation-delay:2.004s">1</span><span class="ch num" style="animation-delay:2.046s">0</span><span class="ch" style="animation-delay:2.088s">個</span><span class="ch" style="animation-delay:2.130s">の</span><span class="ch" style="animation-delay:2.172s">質</span><span class="ch" style="animation-delay:2.214s">問</span><span class="ch" style="animation-delay:2.256s">で</span><span class="ch" style="animation-delay:2.298s">当</span><span class="ch" style="animation-delay:2.340s">て</span><span class="ch" style="animation-delay:2.382s">ら</span><span class="ch" style="animation-delay:2.424s">れ</span><span class="ch" style="animation-delay:2.466s">る</span><span class="ch" style="animation-delay:2.508s">？</span></span></p>
+    <div class="pten-catch-underline" aria-hidden="true"></div>
   </header>
 
   <section id="screen-home" class="card">
@@ -566,7 +754,6 @@
       </div>
       <div class="meta">
         <span class="pill" id="round-pill">ラウンド 1</span>
-        <button class="btn-leave" id="btn-leave">退出</button>
       </div>
     </div>
     <div class="members" id="members"></div>
@@ -595,10 +782,11 @@
 
 var PEER_PREFIX = "poke-akinator-v5-";
 var MAX_PLAYERS = 6, MIN_PLAYERS = 2;
-var TOTAL_QUESTIONS = 10;   // 質問数は10問固定（折り返しはQ5後）
+var TOTAL_QUESTIONS = 10;   // 質問数の初期値（設定で10/15/20、折り返しは半分経過後）
 function defaultSettings(){
   return {
     rounds:"3",               // "1" | "3" | "5" | "7" | "10"
+    questions:"10",           // "10" | "15" | "20"
     parentMode:"random",      // "order" | "random"
     avoidRepeatParent:true,   // 2連続で親にならない（ランダム時に直前の親を除外）
     halfwayEnabled:true,
@@ -608,6 +796,7 @@ function defaultSettings(){
 }
 var SETTING_VALUES = {
   rounds:["1","3","5","7","10"],
+  questions:["10","15","20"],
   parentMode:["order","random"],
   avoidRepeatParent:[true,false],
   halfwayEnabled:[true,false],
@@ -634,7 +823,7 @@ var HINTS = [
   "四足歩行ですか？","二足歩行ですか？","しっぽがありますか？","水の中に住んでいますか？",
   "空を飛べますか？","初代（赤・緑）に登場しますか？","メガシンカしますか？"
 ];
-var PLAYER_COLORS = ["#ef3e4a","#2f7de1","#00a99d","#f07d18","#7b4fd0"];
+var PLAYER_COLORS = ["#4361ee"]; /* ゲストアイコン色は青で統一 */
 var CONFETTI_COLORS = ["#ef3e4a","#ffc928","#2f7de1","#00a99d","#f07d18","#7b4fd0"];
 
 /* 全国図鑑の種族名（正式名称）全1025種。フォルム違いは含まない。
@@ -965,6 +1154,15 @@ function spriteUrl(name){
     ? "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/" + dex + ".png"
     : "";
 }
+/* 進化前・進化後の有無: a=進化前のみ b=進化後のみ c=両方 -=なし */
+var EVOLUTION_FLAGS = "bcabcabcabcabcabcabababacababcabcacabacabcbcababababababcbabcabcabcabcababcabababcbbababababcabbababababaaabbabccb-bcbabacbacc--ba--baaabbaba-a---bca--bcabcabcababababaababbbbcbabcaacaaabcabbabbaaabab-abbabbababa--bbcbabcbba-a-baabacb-babbb-a---bca---bcabcabcababcbcacabcabcabababcabababcabaabcababbba--bcababa----cbabababa-ba-bcababa----babababababa--babc-a-bbabcabaa--bcabca----------bcabcabcabcabababcababababaaba-bababaababaaababbababbb--bcabbabababa-babbaaaaaaaaaaaaaaaaaaa----------------bcabcabcababcababababababcababcababa-bcabca--bcabcabababbcaba-baba-bababababababcabcababcaba-bababa-bababcabcababcabcaba-ba-ba-babc-baba--bcaba------------bcabcabcababcabcababcababa-babcabababababababababaa---bca-babababa------bcabcabcabcababcaba-baba-babababababababca---baba-ba--------bca----bcaa----------ba---babcabcabcababcabcababababababcabaaba-babababababcabcaaaaaaaba--ba----ba----bbca---ba------aaaaaa-bcabcabcababababcabababca-bcabaababababababa-babababcaba-baba--baba-ba---aaaaa------------bcaba----------cba----aa------";
+function evolutionLabel(name){
+  var f = EVOLUTION_FLAGS[dexOf(name) - 1];
+  if (f === "c") return "進化前あり・進化後あり";
+  if (f === "a") return "進化前あり・進化後なし";
+  if (f === "b") return "進化前なし・進化後あり";
+  return "進化前なし・進化後なし";
+}
 function generationLabel(name){
   var dex = dexOf(name);
   for (var i=0;i<GENERATIONS.length;i++) if (dex <= GENERATIONS[i][0]) return GENERATIONS[i][1];
@@ -1037,7 +1235,8 @@ try {
 var ui = {
   confirmGuess:null, confirmFinal:null, confirmContinue:false,
   error:"", showHints:false, suggestFor:null, drafts:{},
-  seenVerdicts:{}, overlayQueue:[], overlayCurrent:null, overlayTimer:null
+  seenVerdicts:{}, overlayQueue:[], overlayCurrent:null, overlayTimer:null,
+  myChildGuesses:{}
 };
 
 /* 効果音は個人設定。自分のブラウザだけに効き、他のプレイヤーには同期しない */
@@ -1051,7 +1250,8 @@ var host = {
   connPid:{},         // conn.peer -> playerId
   commitments:{},     // childId -> commitment（非公開）
   pendingAnswers:{},  // childId -> answer（全員そろうまで非公開）
-  reveals:{}          // childId -> {name, verified, disconnected}
+  reveals:{},         // childId -> {name, verified, disconnected}
+  childGuesses:{}     // guesserId -> {targetId:ポケモン名}（他の子の予想。結果発表まで非公開）
 };
 var G = null; // 公開状態（配信対象。秘密の名前は含まない）
 var parentRevealTimer = null;
@@ -1066,7 +1266,7 @@ function newPublicState(){
     questions:[],            // {text, answers:{childId:key}}
     currentQ:null,           // {text, answeredBy:[childId]}
     decided:{},              // childId -> {guess, correct:null|bool, stage, award, disconnected}
-    revealDone:[], results:null
+    revealDone:[], results:null, coinAward:null
   };
 }
 
@@ -1135,9 +1335,9 @@ function playerColor(state, id){
   if (state) for (var i=0;i<state.players.length;i++) if (state.players[i].id === id) idx = i;
   return PLAYER_COLORS[idx % PLAYER_COLORS.length];
 }
-function avatarHtml(state, id){
-  var name = playerName(state, id);
-  return '<span class="avatar" style="background:' + playerColor(state,id) + '">' + esc(name ? name.charAt(0) : "?") + '</span>';
+function avatarHtml(state, id, size){
+  var p = playerById(state, id);
+  return HubAvatar.html(p, size || 56, playerColor(state, id));
 }
 function chipHtml(key){
   var d = answerDef(key);
@@ -1164,8 +1364,8 @@ function settingsOf(state){
   });
   return d;
 }
-function totalQuestions(state){ return TOTAL_QUESTIONS; }
-function halfwayPoint(state){ return TOTAL_QUESTIONS / 2; }
+function totalQuestions(state){ return parseInt(settingsOf(state).questions,10) || TOTAL_QUESTIONS; }
+function halfwayPoint(state){ return Math.floor(totalQuestions(state) / 2); }
 function roundsLabel(state){ return settingsOf(state).rounds + "ラウンド"; }
 function parentModeLabel(state){
   return settingsOf(state).parentMode === "order" ? "順番" : "ランダム";
@@ -1199,6 +1399,7 @@ function successorId(state){
 }
 function broadcast(){
   if (!me.isHost || !G) return;
+  if (window.HubCoins) HubCoins.ensureAward(G, "poketen", G.phase === "finalResult");
   var snapshot = JSON.parse(JSON.stringify(G));
   Object.keys(host.conns).forEach(function(pid){
     var conn = host.conns[pid];
@@ -1208,7 +1409,7 @@ function broadcast(){
   if (succ && host.conns[succ] && host.conns[succ].open){
     try {
       host.conns[succ].send({ type:"backup", state:snapshot, priv:{
-        commitments:host.commitments, pendingAnswers:host.pendingAnswers, reveals:host.reveals
+        commitments:host.commitments, pendingAnswers:host.pendingAnswers, reveals:host.reveals, childGuesses:host.childGuesses
       }});
     } catch(e){}
   }
@@ -1224,7 +1425,7 @@ function connectedPlayers(){ return G.players.filter(function(p){ return p.conne
 function resetRoundFields(){
   G.secretDone = []; G.questions = []; G.currentQ = null;
   G.decided = {}; G.revealDone = []; G.results = null;
-  host.commitments = {}; host.pendingAnswers = {}; host.reveals = {};
+  host.commitments = {}; host.pendingAnswers = {}; host.reveals = {}; host.childGuesses = {};
 }
 function setupRound(){
   var active = connectedPlayers();
@@ -1272,6 +1473,8 @@ function isFinalRound(){
 }
 /* 試合開始（ロビーからの開始・再戦共通）。スコアをリセットし設定を適用する */
 function startMatch(){
+  if (G.players.some(function(p){ return p.gachaOpen; })) return false;
+  G.coinAward = null;
   var active = connectedPlayers();
   if (active.length < MIN_PLAYERS) return false;
   G.players = active;
@@ -1435,13 +1638,21 @@ function finishRevealIfReady(){
       stage:d.stage, verified:!!rev.verified,
       prevGuess:d.prevGuess || "",
       corrected:corrected, disconnected:!!rev.disconnected || !!d.disconnected,
-      parentPoints:parentPoints, childPoints:childPoints
+      parentPoints:parentPoints, childPoints:childPoints,
+      childGuesses:Object.keys(host.childGuesses).filter(function(gid){
+        return host.childGuesses[gid] && host.childGuesses[gid][cid];
+      }).map(function(gid){
+        var gname = host.childGuesses[gid][cid];
+        return { guesserId:gid, guess:gname,
+          correct:!rev.disconnected && canonicalPokemon(rev.name) === gname };
+      })
     };
   });
   G.phase = "result";
 }
 
 function handleAction(senderId, msg){
+  if (msg.type === "gacha"){ var gp = playerById(G, senderId); if (gp){ gp.gachaOpen = !!msg.open; if (msg.deco) gp.deco = (window.Deco && Deco.sanitizeEquip) ? Deco.sanitizeEquip(msg.deco) : msg.deco; broadcast(); } return; }
   if (!me.isHost || !G || !msg || !msg.type) return;
   var sender = playerById(G, senderId);
   if (!sender || !sender.connected) return;
@@ -1519,7 +1730,16 @@ function handleAction(senderId, msg){
       broadcast();
       break;
 
-    case "finalGuesses": // Q10終了後、未確定の全員分を一括回答
+    case "childGuess": // 最終回答待ちに、他の子のポケモンを予想する（暇つぶし）
+      if (G.phase !== "final" || !isChild) return;
+      if (msg.targetId === senderId || undecidedIds(G).indexOf(msg.targetId) < 0) return;
+      var cg = canonicalPokemon(msg.guess);
+      if (!cg) return;
+      if (!host.childGuesses[senderId]) host.childGuesses[senderId] = {};
+      host.childGuesses[senderId][msg.targetId] = cg;
+      break;
+
+    case "finalGuesses": // 質問終了後、未確定の全員分を一括回答
       if (G.phase !== "final" || !isParent) return;
       if (!msg.guesses || typeof msg.guesses !== "object") return;
       var targets = undecidedIds(G);
@@ -1605,7 +1825,7 @@ function handleAction(senderId, msg){
 function sendAction(msg){
   if (me.isHost) handleAction(me.id, msg);
   else if (me.hostConn && me.hostConn.open) me.hostConn.send(msg);
-  else showBanner("ホストとの接続が切れています。退出して入り直してください。");
+  else showBanner("ホストとの接続が切れています。ゲーム置き場へ戻って入り直してください。");
 }
 
 /* ============================================================
@@ -1618,15 +1838,20 @@ function showHomeError(text, retryAction){
   $("btn-home-retry").hidden = !homeRetryAction;
   $("home-error").classList.add("show");
   $("home-info").classList.remove("show");
+  try { $("home-error").scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(e){}
 }
 $("btn-home-retry").addEventListener("click", function(){
   var action = homeRetryAction;
   homeRetryAction = null;
   if (action) action();
 });
-function setHomeButtonsEnabled(enabled){
-  $("btn-create").disabled = !enabled;
-  $("btn-join").disabled = !enabled;
+function setHomeButtonsEnabled(enabled, busy){
+  var c = $("btn-create"), j = $("btn-join");
+  if (!c.dataset.label) c.dataset.label = c.textContent;
+  if (!j.dataset.label) j.dataset.label = j.textContent;
+  c.disabled = !enabled; j.disabled = !enabled;
+  c.textContent = (!enabled && busy === "create") ? "作成中…" : c.dataset.label;
+  j.textContent = (!enabled && busy === "join") ? "接続中…" : j.dataset.label;
 }
 /* PeerJS 本体が読み込めていない場合（CDN 障害など）は別 CDN から読み直す。
    それでも駄目なら、無限に待たずエラー＋再試行ボタンを出す。 */
@@ -1654,9 +1879,32 @@ function ensurePeerLoaded(onReady, onFail){
 function showHomeInfo(text){
   var el = $("home-info"); el.textContent = text; el.classList.add("show");
   $("home-error").classList.remove("show");
+  try { el.scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(e){}
 }
+/* ホスト引き継ぎの完了通知だけは一時表示にする。
+   30秒経つか、引き継ぎ直後の再描画を過ぎてから画面が更新されたら消す。
+   エラー等のバナーは従来通り残す */
+var bannerAutoTimer = null;
+var bannerTransient = false;
+var bannerShownAt = 0;
 function showBanner(text){
-  var el = $("game-banner"); el.textContent = text; el.classList.add("show");
+  var el = $("game-banner");
+  if (bannerAutoTimer){ clearTimeout(bannerAutoTimer); bannerAutoTimer = null; }
+  bannerTransient = (text === "ホストが切断したため、あなたがホストを引き継ぎました。");
+  bannerShownAt = Date.now();
+  el.textContent = text || "";
+  el.classList.toggle("show", !!text);
+  if (bannerTransient){
+    bannerAutoTimer = setTimeout(function(){
+      bannerAutoTimer = null;
+      if (bannerTransient) showBanner("");
+    }, 30000);
+  }
+}
+function dismissTransientBanner(){
+  /* 引き継ぎ直後の broadcast() による再描画では消さない */
+  if (!bannerTransient || Date.now() - bannerShownAt < 1000) return;
+  showBanner("");
 }
 function enterGameScreen(){
   $("hero").hidden = true;
@@ -1669,13 +1917,16 @@ function resetMyRoundSecrets(){
   me.mySecret = ""; me.mySalt = ""; me.secretSent = false;
   me.myAnswer = null; me.myAnswerQ = -1; me.revealSent = false;
   ui.confirmGuess = null; ui.confirmFinal = null; ui.confirmContinue = false;
-  ui.error = ""; ui.showHints = false; ui.drafts = {}; ui.seenVerdicts = {}; ui.overlayQueue = [];
+  ui.error = ""; ui.myChildGuesses = {}; ui.showHints = false; ui.drafts = {}; ui.seenVerdicts = {}; ui.overlayQueue = [];
 }
 var lastSeenRoundPhase = "";
 /* 状態を受け取るたび（ホスト・ゲスト共通）の副作用：秘密リセットと判定演出 */
 function noteState(state){
   var key = state.round + ":" + state.phase;
   if (state.phase === "secret" && lastSeenRoundPhase !== key) resetMyRoundSecrets();
+  var miniKey = key + ":" + (state.history ? state.history.length : 0);
+  if (window.__miniKey && window.__miniKey !== miniKey && window.closeMiniGame) window.closeMiniGame();
+  window.__miniKey = miniKey;
   if (state.phase === "lobby" || state.phase === "finalResult"){
     ui.confirmGuess = null; ui.confirmFinal = null; ui.confirmContinue = false;
     if (state.phase === "lobby") ui.seenVerdicts = {};
@@ -1715,7 +1966,7 @@ function createRoom(attempt, netRetry){
   netRetry = netRetry || 0;
   if (typeof Peer === "undefined"){
     showHomeInfo("通信ライブラリを読み込んでいます…");
-    setHomeButtonsEnabled(false);
+    setHomeButtonsEnabled(false, "create");
     ensurePeerLoaded(
       function(){ createRoom(attempt, netRetry); },
       function(){
@@ -1730,9 +1981,16 @@ function createRoom(attempt, netRetry){
   showHomeInfo(netRetry > 0
     ? "接続に時間がかかっています。もう一度試しています…（" + (netRetry + 1) + "回目）"
     : "部屋を作成しています…");
-  setHomeButtonsEnabled(false);
+  setHomeButtonsEnabled(false, "create");
   me.isHost = false;
-  var peer = new Peer(PEER_PREFIX + code);
+  var peer;
+  try { peer = new Peer(PEER_PREFIX + code); }
+  catch(e){
+    setHomeButtonsEnabled(true);
+    showHomeError("部屋を作れませんでした。このブラウザではオンライン接続が使えない可能性があります。別のブラウザでお試しください。",
+      function(){ createRoom(0, 0); });
+    return;
+  }
   me.peer = peer;
   keepPeerConnected(peer);
   var opened = false;
@@ -1777,7 +2035,7 @@ function createRoom(attempt, netRetry){
     clearTimeout(timer);
     me.isHost = true; me.roomCode = code;
     G = newPublicState();
-    G.players.push({ id:me.id, name:me.name, connected:true, isHost:true });
+    G.players.push({ id:me.id, name:me.name, connected:true, isHost:true, deco:HubAvatar.myDeco() });
     G.parentId = me.id;
     G.scores[me.id] = 0;
     enterGameScreen();
@@ -1832,10 +2090,10 @@ function onGuestMessage(conn, msg){
       return;
     }
     if (!existing){
-      G.players.push({ id:pid, name:name, connected:true, isHost:false });
+      G.players.push({ id:pid, name:name, connected:true, isHost:false, deco:msg.deco||null });
       if (G.scores[pid] == null) G.scores[pid] = 0;
     } else {
-      existing.name = name; existing.connected = true;
+      existing.name = name; existing.connected = true; if (msg.deco) existing.deco = msg.deco;
     }
     host.conns[pid] = conn;
     host.connPid[conn.peer] = pid;
@@ -1850,11 +2108,11 @@ function onGuestMessage(conn, msg){
   if (senderId && host.conns[senderId] === conn) handleAction(senderId, msg);
 }
 /* 接続切れの人を追い出して進行を再開する（ホストのみ） */
-function hostKickPlayer(id){
+function hostKickPlayer(id, skipConfirm){
   if (!me.isHost || id === me.id) return;
   var p = playerById(G, id);
   if (!p) return;
-  if (!confirm(p.name + " を部屋から追い出しますか？")) return;
+  if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
   try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
   delete host.conns[id];
   var wasParent = G.parentId === id;
@@ -1896,22 +2154,17 @@ function onGuestDisconnect(conn){
   delete host.connPid[conn.peer];
   if (!pid || host.conns[pid] !== conn) return;
   delete host.conns[pid];
-  var p = playerById(G, pid);
-  if (!p || !p.connected) return;
-  p.connected = false;
-  if (G.phase === "lobby"){
-    G.players = G.players.filter(function(x){ return x.id !== pid; });
-    if (G.parentId === pid) G.parentId = me.id;
-  }
-  /* 切断した人は接続切れ表示のまま、再接続するまで行動できない */
-  broadcast();
+  /* 退出・切断した人は完全に退出扱い（消える） */
+  hostKickPlayer(pid, true);
 }
 
 /* ホストが切断したら後継者が部屋コードを引き継ぐ */
 function becomeHost(attempt){
   attempt = attempt || 0;
-  if (!me.backup){ showBanner("ホストとの接続が切れました。退出して入り直してください。"); return; }
-  var peer = new Peer(PEER_PREFIX + me.roomCode);
+  if (!me.backup){ showBanner("ホストとの接続が切れました。ゲーム置き場へ戻って入り直してください。"); return; }
+  var peer;
+  try { peer = new Peer(PEER_PREFIX + me.roomCode); }
+  catch(e){ showBanner("ホストを引き継げませんでした。ゲーム置き場へ戻って入り直してください。"); return; }
   keepPeerConnected(peer);
   var opened = false;
   peer.on("open", function(){
@@ -1924,6 +2177,7 @@ function becomeHost(attempt){
     host.commitments = me.backup.priv.commitments || {};
     host.pendingAnswers = me.backup.priv.pendingAnswers || {};
     host.reveals = me.backup.priv.reveals || {};
+    host.childGuesses = me.backup.priv.childGuesses || {};
     host.conns = {}; host.connPid = {};
     G.players.forEach(function(p){
       if (p.isHost && p.id !== me.id) p.connected = false;
@@ -1938,7 +2192,7 @@ function becomeHost(attempt){
     if (opened) return;
     try { peer.destroy(); } catch(e){}
     if (attempt < 10) setTimeout(function(){ becomeHost(attempt + 1); }, 2000);
-    else showBanner("ホストの引き継ぎに失敗しました。退出して入り直してください。");
+    else showBanner("ホストの引き継ぎに失敗しました。ゲーム置き場へ戻って入り直してください。");
   });
 }
 function connectToHost(onWelcome, onFail){
@@ -1950,7 +2204,7 @@ function connectToHost(onWelcome, onFail){
   var conn = me.peer.connect(PEER_PREFIX + me.roomCode, { reliable:true });
   me.hostConn = conn;
   var welcomed = false;
-  conn.on("open", function(){ conn.send({ type:"join", name:me.name, playerId:me.id }); });
+  conn.on("open", function(){ conn.send({ type:"join", name:me.name, playerId:me.id, deco:HubAvatar.myDeco() }); });
   conn.on("data", function(msg){
     if (!msg || !msg.type) return;
     if (msg.type === "welcome"){
@@ -1989,7 +2243,7 @@ function joinRoom(code, attempt){
   attempt = attempt || 0;
   if (typeof Peer === "undefined"){
     showHomeInfo("通信ライブラリを読み込んでいます…");
-    setHomeButtonsEnabled(false);
+    setHomeButtonsEnabled(false, "join");
     ensurePeerLoaded(
       function(){ joinRoom(code); },
       function(){
@@ -2001,8 +2255,15 @@ function joinRoom(code, attempt){
     return;
   }
   showHomeInfo("接続しています…");
-  setHomeButtonsEnabled(false);
-  var peer = new Peer();
+  setHomeButtonsEnabled(false, "join");
+  var peer;
+  try { peer = new Peer(); }
+  catch(e){
+    setHomeButtonsEnabled(true);
+    showHomeError("接続できませんでした。このブラウザではオンライン接続が使えない可能性があります。別のブラウザでお試しください。",
+      function(){ joinRoom(code); });
+    return;
+  }
   me.peer = peer; me.isHost = false; me.roomCode = code;
   keepPeerConnected(peer);
   var settled = false;
@@ -2038,10 +2299,10 @@ function joinRoom(code, attempt){
     var type = (err && err.type) || "unknown";
     if (welcomed){
       if (type === "network" || type === "socket-closed" || type === "socket-error" || type === "unavailable-id") return;
-      showBanner("通信エラーが発生しました。つながらない場合は退出して入り直してください。");
+      showBanner("通信エラーが発生しました。つながらない場合はゲーム置き場へ戻って入り直してください。");
       return;
     }
-    if ((type === "peer-unavailable" || type === "network" || type === "socket-closed" || type === "socket-error") && attempt < 15){
+    if ((type === "peer-unavailable" || type === "network" || type === "socket-closed" || type === "socket-error") && attempt < 5){
       /* ホストが再接続中で一時的に見つからないことがあるので、少し待って再試行する */
       if (settled) return;
       settled = true;
@@ -2078,16 +2339,39 @@ function joinRoom(code, attempt){
    判定演出（オーバーレイ＋効果音）
    ============================================================ */
 var audioCtx = null;
-document.addEventListener("pointerdown", function(){
+
+var soundToastTimer = null;
+function showSoundToast(on){
+  var el = document.getElementById("sound-toast");
+  if (!el){
+    el = document.createElement("div");
+    el.id = "sound-toast";
+    el.setAttribute("role", "status");
+    el.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(8px);z-index:9999;background:rgba(15,23,42,.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;letter-spacing:.04em;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;";
+    document.body.appendChild(el);
+  }
+  el.textContent = on ? "効果音 ON" : "効果音 OFF";
+  el.style.opacity = "1";
+  el.style.transform = "translateX(-50%) translateY(0)";
+  clearTimeout(soundToastTimer);
+  soundToastTimer = setTimeout(function(){
+    el.style.opacity = "0";
+    el.style.transform = "translateX(-50%) translateY(8px)";
+  }, 1400);
+}
+function unlockAudio(){
   try {
-    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)){
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext))
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   } catch(e){}
-});
+}
+document.addEventListener("pointerdown", unlockAudio, { once:true });
+document.addEventListener("pointerdown", unlockAudio);
+
 function playTone(freq, start, dur, type, gain){
   if (!audioCtx) return;
+  if (audioCtx.state === "suspended") audioCtx.resume();
   try {
     var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
     osc.type = type || "sine"; osc.frequency.value = freq;
@@ -2118,7 +2402,8 @@ $("btn-sound").addEventListener("click", function(){
   personalSound = !personalSound;
   try { localStorage.setItem(SOUND_STORAGE_KEY, personalSound ? "on" : "off"); } catch(e){}
   updateSoundButton();
-  if (personalSound) playTone(880, 0, 0.15);
+  showSoundToast(personalSound);
+  if (personalSound){ unlockAudio(); playTone(880, 0, 0.15); }
 });
 updateSoundButton();
 function confettiHtml(count){
@@ -2229,8 +2514,8 @@ function memberStatusHtml(s, p){
 function renderMembers(s){
   $("members").hidden = s.phase === "lobby" || s.phase === "parentReveal" || s.phase === "finalResult";
   $("members").innerHTML = s.players.map(function(p){
-    return '<span class="member' + (p.connected ? "" : " off") + '">' + avatarHtml(s, p.id) +
-      esc(p.name) +
+    return '<span class="member' + (p.connected ? "" : " off") + '">' + avatarHtml(s, p.id, 36) +
+      esc(p.name) + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
       (s.parentId === p.id && s.phase !== "lobby" ? '<span class="tag-parent">親</span>' : '') +
       (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
       memberStatusHtml(s, p) +
@@ -2271,7 +2556,7 @@ function decidedLinesHtml(s){
   ids.forEach(function(id){
     var d = s.decided[id];
     if (d.prevGuess){
-      html += '<div class="decided-line">' + avatarHtml(s, id) + esc(playerName(s, id)) +
+      html += '<div class="decided-line">' + avatarHtml(s, id, 40) + esc(playerName(s, id)) +
         markHtml(false) + '<span>' + esc(d.prevGuess) + '</span>' +
         '<span class="small">折り返し</span>' +
         '<span class="pts-badge child">' + esc(playerName(s, id)) + ' +1pt</span></div>';
@@ -2281,7 +2566,7 @@ function decidedLinesHtml(s){
     else if (d.correct) extra = '<span class="pts-badge">親 +' + pointsForStage(d.stage, s) + 'pt</span>';
     else extra = '<span class="pts-badge child">' + esc(playerName(s, id)) + ' +1pt</span>' +
       (d.retry ? '<span class="pts-badge">最終で再挑戦可</span>' : '');
-    html += '<div class="decided-line">' + avatarHtml(s, id) + esc(playerName(s, id)) +
+    html += '<div class="decided-line">' + avatarHtml(s, id, 40) + esc(playerName(s, id)) +
       markHtml(d.correct) + '<span>' + esc(d.guess) + '</span>' + extra + '</div>';
   });
   return html + '</div>';
@@ -2317,7 +2602,7 @@ function myPokemonCardHtml(){
     '<span class="sprite-fallback" hidden>' + esc(name) + '</span></div>' +
     '<div class="info"><div class="mp-label">あなたのポケモン</div>' +
     '<div class="mp-head"><span class="mp-name">' + esc(name) + '</span>' + typeChipsHtml(name) + '</div>' +
-    '<div class="mp-gen">' + esc(generationLabel(name)) + '</div>' +
+    '<div class="mp-gen">' + esc(generationLabel(name)) + '／' + esc(evolutionLabel(name)) + '</div>' +
     '<div class="stat-grid">' + stats + '</div>' +
     '<div class="stat-total">種族値 合計 <b>' + total + '</b></div>' +
     '</div></div>';
@@ -2328,7 +2613,7 @@ function secretPreviewHtml(value){
   return spriteImgHtml(canon, "") +
     '<div><div class="pv-name">' + esc(canon) + '</div>' +
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px;">' +
-    typeChipsHtml(canon) + '<span class="small">' + esc(generationLabel(canon)) + '</span></div></div>';
+    typeChipsHtml(canon) + '<span class="small">' + esc(generationLabel(canon)) + '／' + esc(evolutionLabel(canon)) + '</span></div></div>';
 }
 
 function rankingHtml(s, title){
@@ -2340,8 +2625,8 @@ function rankingHtml(s, title){
     var score = s.scores[p.id] || 0;
     if (score !== prevScore){ rank = i + 1; prevScore = score; }
     return '<div class="rank-row"><span class="rank-badge' + (rank <= 3 ? " r" + rank : "") + '">' + rank + '</span>' +
-      avatarHtml(s, p.id) + '<span>' + esc(p.name) + '</span>' +
-      (p.id === me.id ? '<span class="small">あなた</span>' : '') +
+      avatarHtml(s, p.id, 40) + '<span>' + esc(p.name) + '</span>' + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
+      
       (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
       '<span class="rscore">' + score + '点</span></div>';
   }).join("") + '</div>';
@@ -2350,6 +2635,7 @@ function settingsSummaryHtml(s){
   var set = settingsOf(s);
   var chips = [
     roundsLabel(s),
+    "質問" + set.questions + "回",
     "親" + parentModeLabel(s),
     set.halfwayEnabled ? "折り返しあり+" + set.halfwayPoints + "pt" : "折り返しなし"
   ];
@@ -2375,6 +2661,8 @@ function settingsHtml(s){
   return '<div class="settings"><h3>設定</h3>' +
     settingRowHtml(s, "ラウンド数", "rounds",
       [["1","1回"],["3","3回"],["5","5回"],["7","7回"],["10","10回"]], false) +
+    settingRowHtml(s, "質問回数", "questions",
+      [["10","10回"],["15","15回"],["20","20回"]], false) +
     settingRowHtml(s, "親の決め方", "parentMode",
       [["order","順番"],["random","ランダム"]], false) +
     settingRowHtml(s, "2連続で親にならない", "avoidRepeatParent",
@@ -2399,16 +2687,17 @@ function phaseHtml(s){
     var html = '<h2 class="phase-title">メンバー（' + count + '人）</h2>' +
       '<ul class="player-list">' + s.players.map(function(p){
         return '<li class="player-row" style="' + (p.connected ? "" : "opacity:.5;") + '">' +
-          avatarHtml(s, p.id) + '<span class="pname">' + esc(p.name) + '</span>' +
-          (p.id === me.id ? '<span class="small">あなた</span>' : '') +
+          avatarHtml(s, p.id) + '<span class="pname">' + esc(p.name) + '</span>' + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
+          
           (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
+          (p.gachaOpen ? '<span class="tag-off">ガチャ中</span>' : '') +
           '</li>';
       }).join("") + '</ul>';
     html += settingsHtml(s);
     if (me.isHost){
       html += '<button class="btn btn-green btn-block" style="margin-top:22px;min-height:60px;font-size:19px" data-action="start" ' +
-        (count >= MIN_PLAYERS ? "" : "disabled") + '>' +
-        (count >= MIN_PLAYERS ? "ゲーム開始（" + count + "人）" : "あと" + (MIN_PLAYERS - count) + "人必要です（2人から開始できます）") + '</button>';
+        ((count >= MIN_PLAYERS && !s.players.some(function(p){ return p.gachaOpen; })) ? "" : "disabled") + '>' +
+        (s.players.some(function(p){ return p.gachaOpen; }) ? "ガチャを開いている人がいます" : (count >= MIN_PLAYERS ? "ゲーム開始（" + count + "人）" : "あと" + (MIN_PLAYERS - count) + "人必要です（2人から開始できます）")) + '</button>';
     } else {
       html += waitingHtml("開始を待っています");
     }
@@ -2515,7 +2804,7 @@ function phaseHtml(s){
       htmlH += '<div class="stage-banner"><span class="star">★</span>' +
         '<span>今当てれば +' + setH.halfwayPoints + 'pt。' + riskText + '</span></div>' +
         '<div class="guess-rows">' + restH.map(function(cid){
-          return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid) +
+          return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid, 40) +
             '<span>' + esc(playerName(s, cid)) + '</span></div>' +
             '<div class="grow">' + pokemonInputHtml("guess-" + cid, "ポケモン名（空欄でもOK）") + '</div>' +
             '<button class="btn btn-yellow" data-action="guess" data-id="' + esc(cid) + '">回答</button></div>';
@@ -2543,7 +2832,7 @@ function phaseHtml(s){
         '<button class="btn btn-ghost" data-action="cancel-final">やめる</button></div></div>';
     } else if (iAmParent && rest.length){
       html4 += '<div class="guess-rows">' + rest.map(function(cid){
-        return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid) +
+        return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid, 40) +
           '<span>' + esc(playerName(s, cid)) + '</span></div>' +
           '<div class="grow">' + pokemonInputHtml("final-" + cid, "ポケモン名") + '</div></div>';
       }).join("") + '</div>' +
@@ -2551,6 +2840,23 @@ function phaseHtml(s){
       '<button class="btn btn-red btn-block" style="margin-top:20px;" data-action="submit-final">回答する</button>';
     } else {
       html4 += waitingHtml(rest.length ? parentName + "さんの回答待ち" : "判定中");
+      var otherRest = rest.filter(function(cid){ return cid !== me.id; });
+      if (iAmChild && otherRest.length){
+        html4 += '<div class="confirm-box" style="margin-top:18px;">' +
+          '<p class="big">他の子のポケモン予想</p>' +
+          '<p class="small">待ってる間に予想してみよう。結果発表で公開されます（点は付きません）</p>' +
+          otherRest.map(function(cid){
+            var mine = ui.myChildGuesses[cid];
+            return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid, 40) +
+              '<span>' + esc(playerName(s, cid)) + '</span></div>' +
+              '<div class="grow">' + pokemonInputHtml("childguess-" + cid, "ポケモン名") + '</div>' +
+              '<button class="btn btn-yellow" data-action="child-guess" data-id="' + esc(cid) + '">' +
+              (mine ? "変更" : "予想") + '</button></div>' +
+              (mine ? '<p class="small">予想中：' + esc(mine) + '</p>' : '');
+          }).join("") +
+          (ui.error ? '<p class="error-text">' + esc(ui.error) + '</p>' : '') +
+          '</div>';
+      }
     }
     return html4 + hostToolsHtml(s);
   }
@@ -2574,12 +2880,16 @@ function phaseHtml(s){
         if (r.disconnected) note = '<span class="result-note">切断のため正解扱い</span>';
         else if (r.corrected) note = '<span class="result-note">判定を修正しました</span>';
         else if (!r.verified) note = '<span class="result-note">最初の入力と不一致</span>';
+        (r.childGuesses || []).forEach(function(cg){
+          note += '<span class="result-note">' + esc(playerName(s, cg.guesserId)) + 'の予想：' +
+            esc(cg.guess) + (cg.correct ? " 的中！" : "") + '</span>';
+        });
         var pts = (r.parentPoints > 0
             ? '<span class="pts-badge">親 +' + r.parentPoints + 'pt</span>' : '') +
           (r.childPoints > 0
             ? '<span class="pts-badge child">' + esc(playerName(s, r.childId)) + ' +' + r.childPoints + 'pt</span>' : '');
         return '<div class="result-line">' + spriteImgHtml(spriteName, "sprite-thumb") +
-          avatarHtml(s, r.childId) +
+          avatarHtml(s, r.childId, 40) +
           '<span class="rname">' + esc(playerName(s, r.childId)) + '</span>' + markHtml(r.correct) +
           '<span class="answer-name">' + esc(r.answer || r.guess) + '</span>' +
           (r.correct ? '' : '<span class="guess-name">（親：' + esc(r.guess) + '）</span>') +
@@ -2611,7 +2921,7 @@ function phaseHtml(s){
       '<p class="winner-label">' + (winners.length > 1 ? "同率優勝" : "優勝") + '</p>' +
       '<p class="winner-name">' + winners.map(function(p){ return esc(p.name); }).join("・") + 'さん！</p>' +
       '<p class="result-sub">' + maxScore + '点</p>' +
-      rankingHtml(s, "最終順位") + '</div>';
+      rankingHtml(s, "最終順位") + (window.HubCoins ? HubCoins.html(s.coinAward) : '') + '</div>';
     if (me.isHost){
       var connectedF = s.players.filter(function(p){ return p.connected; }).length;
       htmlF += '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;">' +
@@ -2628,7 +2938,7 @@ function phaseHtml(s){
 
 function renderHistory(s){
   var panel = $("history-panel");
-  if (s.phase !== "question" && s.phase !== "halfway" && s.phase !== "final"){
+  if (s.phase !== "question" && s.phase !== "halfway" && s.phase !== "final" && s.phase !== "result" && s.phase !== "finalResult"){
     panel.hidden = true; return;
   }
   var rows = s.questions.slice();
@@ -2661,6 +2971,7 @@ function renderHistory(s){
 function render(){
   var s = me.state;
   if (!s) return;
+  dismissTransientBanner();
   // 入力中の値を・フォーカスを保持する
   var saved = {}, activeId = null, selStart = null;
   document.querySelectorAll("#phase-panel input[type='text']").forEach(function(el){
@@ -2704,10 +3015,12 @@ function maybeAutoReveal(s){
    ============================================================ */
 function readName(){
   var name = $("my-name").value.trim().slice(0, 12);
-  if (!name){ showHomeError("名前を入力してください。"); $("my-name").focus(); return null; }
+  if (!name){ showHomeError("名前を入力してください。"); $("my-name").style.boxShadow = "0 0 0 3px rgba(239,71,111,.85)"; $("my-name").focus(); return null; }
   me.name = name;
+  try { localStorage.setItem("poketen-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
   return name;
 }
+$("my-name").addEventListener("input", function(){ $("my-name").style.boxShadow = ""; });
 $("btn-create").addEventListener("click", function(){ if (readName()) createRoom(0); });
 $("btn-join").addEventListener("click", function(){
   if (!readName()) return;
@@ -2723,11 +3036,6 @@ $("btn-copy-code").addEventListener("click", function(){
   if (navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(me.roomCode).then(done).catch(function(){});
   }
-});
-$("btn-leave").addEventListener("click", function(){
-  if (!window.confirm("退出しますか？\nゲーム中の場合は、途中退出として扱われます。")) return;
-  try { if (me.peer) me.peer.destroy(); } catch(e){}
-  location.reload();
 });
 
 /* 候補サジェスト（黒文字・名前だけ・選択はクリック／タップのみ） */
@@ -2917,6 +3225,15 @@ $("phase-panel").addEventListener("click", function(e){
   } else if (action === "cancel-final"){
     ui.confirmFinal = null;
     render();
+  } else if (action === "child-guess"){
+    var targetId = btn.getAttribute("data-id");
+    var input = $("childguess-" + targetId);
+    var canon = canonicalPokemon(input ? input.value : "");
+    if (!canon){ ui.error = "ポケモン名を確認してください。"; render(); return; }
+    ui.error = "";
+    ui.myChildGuesses[targetId] = canon;
+    sendAction({ type:"childGuess", targetId:targetId, guess:canon });
+    render();
   } else if (action === "reveal"){
     me.revealSent = true;
     sendAction({ type:"reveal", name:me.mySecret, salt:me.mySalt });
@@ -2933,5 +3250,68 @@ $("phase-panel").addEventListener("click", function(e){
   }
 });
 </script>
+<style>
+#mini-btn{position:fixed;left:14px;bottom:14px;z-index:900;display:none;padding:11px 18px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#mini-btn:focus{outline:none}
+#mini-overlay{position:fixed;inset:0;z-index:950;display:none;background:#101827;padding:0}
+#mini-overlay.open{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:58px;box-sizing:border-box}
+#mini-frame{flex:1;width:100%;height:100%;border:0;background:#101827}
+#mini-close{position:absolute;left:14px;top:calc(10px + env(safe-area-inset-top,0px));z-index:951;padding:11px 26px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer}
+#mini-close:focus{outline:none}
+</style>
+<button id="mini-btn" type="button">暇つぶし</button>
+<div id="mini-overlay">
+  <iframe id="mini-frame" title="暇つぶしミニゲーム"></iframe>
+  <button id="mini-close" type="button">閉じる</button>
+</div>
+<script>
+(function(){
+  var btn=document.getElementById("mini-btn"), ov=document.getElementById("mini-overlay"),
+      frame=document.getElementById("mini-frame");
+  window.closeMiniGame=function(){
+    if(!ov.classList.contains("open")) return;
+    ov.classList.remove("open");
+    /* Pause the game inside the frame too, so it does not keep
+       falling (or keep voicing) behind the POKETEN screen. */
+    try{ frame.contentWindow.postMessage({type:"poketen-minigame-pause"},"*"); }catch(e){}
+    if(document.activeElement===frame) frame.blur();
+  };
+  btn.addEventListener("click",function(){
+    if(!frame.getAttribute("src")) frame.setAttribute("src","minigame.html");
+    ov.classList.add("open"); btn.blur();
+  });
+  document.getElementById("mini-close").addEventListener("click",function(){
+    window.closeMiniGame(); this.blur();
+  });
+  setInterval(function(){
+    var st=(typeof me!=="undefined")?me.state:null;
+    /* 全質問終了後、親の最終回答を待つ子だけ表示（親・質問途中は出さない） */
+    var canPlay=!!(st&&st.phase==="final"&&me.id&&st.parentId&&me.id!==st.parentId);
+    btn.style.display=canPlay?"block":"none";
+    if(!canPlay&&ov.classList.contains("open")) window.closeMiniGame();
+  },500);
+})();
+</script>
+<script>HubAvatar.applyLoginName("my-name");</script>
+<script>
+HubAvatar.mountBar({
+  getSelf: function(){
+    var st = (typeof G !== "undefined" && G && G.players) ? G : (me.state && me.state.players ? me.state : null);
+    var p = st ? playerById(st, me.id) : null;
+    if (p) return { name: p.name, color: playerColor(st, me.id) };
+    if (me.name) return { name: me.name };
+    var inp = document.getElementById("my-name");
+    return (inp && inp.value.trim()) ? { name: inp.value.trim() } : null;
+  },
+  confirmUnload: true,
+  isStarted: function(){ var st=(typeof G!=="undefined" && G) ? G : me.state; return !!(me.roomCode && st && st.phase && st.phase!=="lobby" && st.phase!=="finalResult"); },
+  onPresence: function(open){
+    if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; p.deco=HubAvatar.myDeco(); broadcast(); } }
+    else if (me.roomCode) sendAction({type:"gacha", open:open, deco:HubAvatar.myDeco()});
+  },
+  onLeave: function(){ try{ if(me.peer) me.peer.destroy(); }catch(e){} }
+});
+</script>
+
 </body>
 </html>

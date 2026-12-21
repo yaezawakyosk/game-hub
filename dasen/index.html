@@ -5,30 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>打線組んだ | みんなの打線、一致する？</title>
+<title>打線組んだ | この打順、みんなも同じ？</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="../shared/peerjs.min.js?v=20261219f"></script>
+<script src="../shared/room-peer.js?v=20261219j"></script>
 <style>
   *{box-sizing:border-box}
   :root{
     --navy:#0e1a33;--navy2:#16264a;--ink:#17203d;--paper:#fffdf4;
-    --yellow:#ffc928;--red:#ef3e4a;--blue:#2f7de1;--green:#1f9d63;--field:#177245;
+    --yellow:#ffc928;--red:#ef3e4a;--blue:#2f7de1;--green:#1f9d63;--field:#0c3a2b;
     --line:#e3e6f2;--muted:#5b6480;
   }
   html{-webkit-text-size-adjust:100%}
   body{margin:0;min-height:100vh;color:var(--ink);font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN",sans-serif;
     background:
-      radial-gradient(900px 480px at 85% -120px,rgba(31,157,99,.45),transparent 60%),
-      radial-gradient(760px 420px at -10% 10%,rgba(239,62,74,.28),transparent 55%),
-      linear-gradient(180deg,#0b152c 0%,var(--navy) 340px,#132344 100%);
+      radial-gradient(820px 420px at 50% -160px,rgba(255,201,40,.20),transparent 62%),
+      repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 72px,rgba(0,0,0,.05) 72px 144px),
+      linear-gradient(180deg,#082a1f 0%,var(--field) 46%,#0a3326 100%);
     padding-bottom:max(env(safe-area-inset-bottom,0px),12px)}
   button,input{font:inherit}
   button{cursor:pointer;min-height:44px;color:inherit}
   button:disabled{cursor:not-allowed;opacity:.45}
   [hidden]{display:none!important}
-  .wrap{max-width:920px;margin:0 auto;padding:12px 16px 24px}
+  /* ファウルライン（球場の白線）。コンテンツ(.wrap)の下に敷く */
+  body::before,body::after{content:"";position:fixed;bottom:-12vh;width:5px;height:62vh;
+    background:linear-gradient(180deg,rgba(255,253,244,0),rgba(255,253,244,.55));pointer-events:none}
+  body::before{left:6vw;transform:rotate(24deg);transform-origin:bottom}
+  body::after{right:6vw;transform:rotate(-24deg);transform-origin:bottom}
+  .wrap{max-width:920px;margin:0 auto;padding:12px 16px 24px;position:relative}
   .wrap:has(#screen-game:not([hidden])){max-width:1180px}
   .game-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
   .game-layout.no-side{grid-template-columns:minmax(0,1fr)}
@@ -71,16 +77,28 @@
   .form-row .btn{flex:0 0 auto;min-height:56px}
   .error-text{color:#b81f2c;font-weight:900;margin:12px 0 0;line-height:1.6}
 
-  /* トップ */
-  .hero{color:#fff;display:flex;gap:20px;align-items:center;padding:8px 4px 24px}
-  .ball{position:relative;flex:0 0 auto;width:84px;height:84px;border-radius:50%;background:#fffdf4;
-    border:4px solid #16213c;box-shadow:0 10px 24px rgba(0,0,0,.4);transform:rotate(-8deg);overflow:hidden}
-  .ball::before,.ball::after{content:"";position:absolute;top:-14px;bottom:-14px;width:44px;border:4px dashed var(--red);border-radius:50%}
-  .ball::before{left:-30px}.ball::after{right:-30px}
-  .hero h1{margin:0;font-family:"Zen Maru Gothic","M PLUS Rounded 1c",sans-serif;font-weight:900;
-    font-size:clamp(44px,9vw,72px);line-height:1.05;letter-spacing:.03em}
-  .hero h1 .hl{color:var(--yellow)}
-  .logo-sub{margin:10px 0 0 4px;font-weight:900;font-size:clamp(14px,2.6vw,17px);letter-spacing:.14em;color:#c9d6ff}
+  /* トップ（タイトルロゴ：左からバットスイング→ボールが裏面パネル5枚を1枚ずつめくる
+     →ボールは右端で止まり、バットは左側に立てかけて残り、キャッチコピーが出る）
+     素の状態＝完成形。開始状態が既存CSSに上書きされないよう、ロゴ用クラスは
+     すべて .dasen-logo 配下の .dl-* に限定して詳細度を上げてある。 */
+  .hero{text-align:center;padding:6px 0 18px}
+  .dasen-logo{max-width:760px;margin:0 auto}
+  .dasen-logo svg{display:block;width:100%;height:auto;overflow:hidden}
+  /* drop-shadowフィルタは毎フレーム再描画されてカクつくので使わない（影はSVG内の静的な図形） */
+  .dasen-logo .dl-bat-swing,.dasen-logo .dl-bat-rest-shadow,.dasen-logo .dl-ball-move,
+  .dasen-logo .dl-ball-spin,.dasen-logo .dl-ball-shadow,.dasen-logo .dl-impact,
+  .dasen-logo .dl-flip-back,.dasen-logo .dl-flip-front,.dasen-logo .dl-catch{will-change:transform,opacity}
+  .dasen-logo .dl-flip-back,.dasen-logo .dl-flip-front{transform-box:fill-box;transform-origin:center}
+  .dasen-logo .dl-flip-back{transform:scaleX(0)}   /* 素の状態＝完成形（表面） */
+  .dasen-logo .dl-flip-front{transform:scaleX(1)}
+  .dasen-logo .dl-ball-spin{transform-box:fill-box;transform-origin:center}
+  .dasen-logo .dl-bat-swing{opacity:0;transform-box:view-box;transform-origin:0 0}
+  .dasen-logo .dl-impact{opacity:0;transform-box:fill-box;transform-origin:center}
+  .dasen-logo .dl-ball-shadow{transform-box:fill-box;transform-origin:center}
+  .dasen-logo .dl-catch{margin:6px 0 0;color:#fffdf4;font-weight:900;text-align:center;
+    font-size:clamp(18px,4.6vw,27px);letter-spacing:.06em;line-height:1.4}
+  .dasen-logo .dl-catch .dl-hl{color:var(--yellow)}
+  @media(prefers-reduced-motion:reduce){.dasen-logo *{animation:none!important}}
   .entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:22px}
   .entry-panel{border:2px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;background:#fbfcff}
   .entry-panel.create{background:#eafaf1;border-color:#9fe3c0}
@@ -96,7 +114,7 @@
   .mode-box{border:2px solid var(--line);border-radius:16px;padding:16px;background:#fbfcff}
   .mode-box b{font-family:"M PLUS Rounded 1c",sans-serif;font-size:18px}
   .mode-box p{margin:8px 0 0;color:var(--muted);font-size:14px;font-weight:700;line-height:1.65}
-  @media(max-width:720px){.entry-grid,.mode-list{grid-template-columns:1fr}.ball{width:62px;height:62px}}
+  @media(max-width:720px){.entry-grid,.mode-list{grid-template-columns:1fr}}
 
   /* ゲーム共通 */
   .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;color:#fff;padding:0 4px 10px}
@@ -107,14 +125,13 @@
   .pill{background:rgba(255,255,255,.14);color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:900}
   .pill.timer{background:var(--yellow);color:var(--navy);min-width:76px;text-align:center}
   .pill.timer.low{background:var(--red);color:#fff}
-  .btn-leave{background:transparent;border:2px solid rgba(255,255,255,.45);color:#fff;border-radius:11px;padding:8px 16px;font-weight:900;min-height:40px}
   .banner{display:none;background:#ffe9eb;color:#a1121f;border-radius:16px;padding:16px 20px;font-weight:700;line-height:1.7;margin-bottom:16px}
   .banner.show{display:block}
   .members{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
   .member{display:inline-flex;align-items:center;gap:8px;background:#fff;border-radius:999px;padding:6px 14px 6px 7px;font-weight:900;font-size:15px}
   .member.off{opacity:.5}
   .member.done{outline:3px solid var(--green)}
-  .avatar{flex:0 0 auto;width:32px;height:32px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:900;font-size:15px}
+  .avatar{flex:0 0 auto;width:32px;height:32px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:900;font-size:15px;line-height:1;padding-bottom:.06em}
   .member .score{color:var(--muted);font-size:13px}
   .tag{background:var(--yellow);color:var(--navy);font-size:11px;font-weight:900;border-radius:999px;padding:3px 9px}
   .tag.green{background:#d9f6e6;color:#11663e}
@@ -256,7 +273,7 @@
   table.reveal td{height:54px;vertical-align:middle}
   table.reveal td .cell-word{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   table.reveal td .with{display:block;margin-top:3px;height:15px;line-height:15px;font-size:11px;font-weight:900;color:rgba(16,27,60,.72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  table.reveal thead th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  table.reveal thead th{white-space:nowrap;overflow:visible;text-overflow:ellipsis}
   table.reveal td.flip.matched{background:#fff;
     animation:cellFlip .45s both, matchIn .3s both, matchFinal .7s forwards;
     animation-delay:var(--flip-delay), var(--cell-match-delay), var(--match-delay)}
@@ -301,7 +318,7 @@
   .sound-toggle{position:fixed;right:16px;top:calc(16px + env(safe-area-inset-top,0px));z-index:90;
     width:48px;height:48px;min-height:48px;border-radius:50%;padding:0;border:2px solid rgba(255,255,255,.55);
     background:rgba(16,27,60,.88);color:#fff;display:grid;place-items:center;font-size:20px}
-  @media(max-width:960px){.hero,.topbar{padding-right:60px}}
+  @media(max-width:960px){.topbar{padding-right:60px}}
 
   /* ダークテーマ（目に優しく） */
   :root{--ink:#e8ecf8;--line:#2c3a5f;--muted:#9aa7c7;--paper:#16264a}
@@ -364,6 +381,12 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
+<link rel="stylesheet" href="../shared/deco.css?v=20261220a">
+<script src="../shared/deco.js?v=20261219f"></script>
+<script src="../shared/hub-avatar.js?v=20261220a"></script>
+<script src="../account.js?v=20261220a"></script>
+<script src="../shared/coin-award.js?v=20261219g"></script>
+<style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
 </head>
 <body>
 <button class="sound-toggle" id="sound-toggle" type="button" aria-label="効果音のオン・オフ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -372,14 +395,295 @@
   <!-- ホーム -->
   <section id="screen-home">
     <div class="hero">
-      <div class="ball" aria-hidden="true"></div>
-      <div>
-        <h1>打線<span class="hl">組んだ</span></h1>
-        <p class="logo-sub">みんなの打線、一致する？</p>
-      </div>
+      <div class="dasen-logo" id="dasen-logo"></div>
     </div>
+    <script>
+    /* ===== 打線組んだ タイトルロゴ（見本 dasen-title-mock.html の最終版を移植） =====
+       使い方（トップのタイルでも同じ形で再利用できる）:
+         stage.innerHTML = DasenLogo.html("title"); // 引数はSVG内idの接尾辞。複数置くときは変える
+         DasenLogo.play(stage);   // アニメーション再生（このページでは開いたときだけ）
+         DasenLogo.reset(stage);  // 完成形に戻す（タイルで触る前／離れたとき用）
+         DasenLogo.stop(stage);   // 再生を止める
+       CSSは .dasen-logo 配下の .dl-* クラス。素の状態＝完成形で、
+       play() が requestAnimationFrame で transform/opacity だけを更新する。 */
+    window.DasenLogo = (function(){
+    "use strict";
+  var LETTERS = ['打', '線', '組', 'ん', 'だ'];
+
+  function panelSVG(i, sfx){
+    var x = 99 + i * 115, cx = x + 51;
+    var hot = i >= 2;
+    var face = hot ? 'url(#hot-' + sfx + ')' : 'url(#face-' + sfx + ')';
+    return '<g class="dl-panel">' +
+      /* 裏面 */
+      '<g class="dl-flip-back">' +
+        '<rect x="' + x + '" y="48" width="102" height="124" rx="14" fill="url(#back-' + sfx + ')"/>' +
+        '<rect x="' + (x + 8) + '" y="56" width="86" height="108" rx="10" fill="none" stroke="rgba(255,253,244,.4)" stroke-width="2"/>' +
+        '<path d="M' + cx + ' 82 L' + (cx + 26) + ' 110 L' + cx + ' 138 L' + (cx - 26) + ' 110 Z" fill="none" stroke="#ffc928" stroke-width="3" stroke-linejoin="round"/>' +
+        '<circle cx="' + cx + '" cy="110" r="5" fill="#ffc928"/>' +
+      '</g>' +
+      /* 表面 */
+      '<g class="dl-flip-front">' +
+        '<rect x="' + x + '" y="48" width="102" height="124" rx="14" fill="' + face + '"/>' +
+        '<rect x="' + (x + 5) + '" y="53" width="92" height="114" rx="10" fill="none" stroke="rgba(23,32,61,.08)" stroke-width="2"/>' +
+        '<text x="' + cx + '" y="133" text-anchor="middle" ' +
+          'font-family="\'Zen Maru Gothic\',\'M PLUS Rounded 1c\',sans-serif" font-weight="900" ' +
+          'font-size="60" fill="#17203d">' + LETTERS[i] + '</text>' +
+      '</g>' +
+    '</g>';
+  }
+
+  function logoHTML(sfx){
+    var panels = '';
+    for (var i = 0; i < 5; i++) panels += panelSVG(i, sfx);
+    /* バットの輪郭。塗り・木目・グリップ巻きはこの形でクリップするので、
+       ボールと同じくはみ出さない。配置は translate/rotate で行う。 */
+    /* バットは軸を横にしたローカル座標で描く（ノブ x=2 〜 先端 x=180）。
+       グリップは細く（半幅6.5）、中ほどからなだらかに太くなって
+       バレル（半幅16.5）になり、先端は丸く閉じる。 */
+    var batPath = 'M6 -6.5 L55 -6.5 C72 -7 88 -9 104 -11.5 C122 -14.5 142 -16.3 158 -16.5 ' +
+      'C171 -16.6 180 -10 180 0 C180 10 171 16.6 158 16.5 ' +
+      'C142 16.3 122 14.5 104 11.5 C88 9 72 7 55 6.5 L6 6.5 Q1 0 6 -6.5 Z';
+    return '<svg viewBox="-24 0 808 214" role="img" aria-label="打線組んだ">' +
+      '<defs>' +
+        '<linearGradient id="face-' + sfx + '" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#fffef8"/><stop offset="1" stop-color="#f6efdb"/></linearGradient>' +
+        '<linearGradient id="hot-' + sfx + '" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#ffc928"/></linearGradient>' +
+        '<linearGradient id="back-' + sfx + '" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#14532d"/><stop offset="1" stop-color="#0b3d27"/></linearGradient>' +
+        '<linearGradient id="ballg-' + sfx + '" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#fffdf4"/><stop offset="1" stop-color="#ece4cd"/></linearGradient>' +
+        '<clipPath id="ballclip-' + sfx + '"><circle cx="691" cy="179" r="20"/></clipPath>' +
+        '<linearGradient id="batg-' + sfx + '" gradientUnits="userSpaceOnUse" x1="0" y1="-17" x2="0" y2="17">' +
+          '<stop offset="0" stop-color="#f6cd8d"/><stop offset=".55" stop-color="#eeb877"/><stop offset="1" stop-color="#dda15e"/></linearGradient>' +
+        '<linearGradient id="gripg-' + sfx + '" gradientUnits="userSpaceOnUse" x1="0" y1="-7" x2="0" y2="7">' +
+          '<stop offset="0" stop-color="#96613d"/><stop offset="1" stop-color="#7c4c2e"/></linearGradient>' +
+        '<clipPath id="batclip-' + sfx + '"><path d="' + batPath + '"/></clipPath>' +
+      '</defs>' +
+
+      /* パネルの影（静的図形。フィルタ不使用）＋地面の白線 */
+      '<rect x="107" y="170" width="546" height="14" rx="7" fill="rgba(0,0,0,.22)"/>' +
+      '<rect x="49" y="199" width="662" height="4" rx="2" fill="rgba(255,253,244,.8)"/>' +
+
+      '<g class="dl-panels">' + panels + '</g>' +
+
+      /* バット本体はdefsに1つだけ定義し、残像2つと本体で使い回す。
+         ローカル座標：グリップ原点、軸は+x、長さ約115（180×0.64）、
+         太さは潰れないようyだけ0.9倍。芯（x=150→96）がボールの下半分に当たる。 */
+      '<defs><g id="batshape-' + sfx + '"><g transform="scale(.64 .9)">' +
+        '<path d="' + batPath + '" fill="url(#batg-' + sfx + ')"/>' +
+        '<g clip-path="url(#batclip-' + sfx + ')">' +
+          '<rect x="6" y="-7" width="52" height="14" fill="url(#gripg-' + sfx + ')"/>' +
+          '<rect x="54" y="-7" width="5" height="14" fill="#6f4527"/>' +
+          '<g fill="none" stroke="rgba(0,0,0,.22)" stroke-width="2.5" stroke-linecap="round">' +
+            '<path d="M13 -7 L20 7"/><path d="M22 -7 L29 7"/><path d="M31 -7 L38 7"/>' +
+            '<path d="M40 -7 L47 7"/><path d="M49 -7 L56 7"/>' +
+          '</g>' +
+          '<path d="M64 -4.5 C96 -8 130 -12.5 156 -13.5" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="4" stroke-linecap="round"/>' +
+          '<g fill="none" stroke="rgba(160,100,45,.32)" stroke-width="1.8" stroke-linecap="round">' +
+            '<path d="M72 3 C106 -2 140 -6 166 -7"/><path d="M82 7.5 C112 3.5 142 1 164 .5"/>' +
+          '</g>' +
+        '</g>' +
+        '<ellipse cx="4" cy="0" rx="5.5" ry="11" fill="#d99e58" stroke="rgba(23,32,61,.22)" stroke-width="1.5"/>' +
+        '<path d="' + batPath + '" fill="none" stroke="rgba(23,32,61,.22)" stroke-width="1.5" stroke-linejoin="round"/>' +
+      '</g></g></defs>' +
+      '<ellipse class="dl-bat-rest-shadow" cx="59" cy="202" rx="17" ry="4" fill="rgba(0,0,0,.3)" opacity="0"/>' +
+      '<g class="dl-bat-swing dl-bat-ghost2"><use href="#batshape-' + sfx + '"/></g>' +
+      '<g class="dl-bat-swing dl-bat-ghost1"><use href="#batshape-' + sfx + '"/></g>' +
+      '<g class="dl-bat-swing dl-bat-main"><use href="#batshape-' + sfx + '"/></g>' +
+      /* ボール（影は回さず、ボールだけ回す） */
+      '<ellipse class="dl-ball-shadow" cx="691" cy="202" rx="19" ry="4" fill="rgba(0,0,0,.3)"/>' +
+      '<g class="dl-ball-move">' +
+        '<g class="dl-ball-spin">' +
+          '<circle cx="691" cy="179" r="20" fill="url(#ballg-' + sfx + ')" stroke="rgba(23,32,61,.16)" stroke-width="1.5"/>' +
+          '<g clip-path="url(#ballclip-' + sfx + ')" fill="none" stroke="#ef3e4a" stroke-width="2.6" ' +
+            'stroke-dasharray="3.6 2.8" stroke-linecap="round">' +
+            '<path d="M679 161 Q688 179 679 197"/>' +
+            '<path d="M703 161 Q694 179 703 197"/>' +
+          '</g>' +
+        '</g>' +
+      '</g>' +
+      '<g class="dl-impact"><path d="M106 166 L111 179 L124 173 L114 184 L124 195 L111 189 L106 202 L101 189 L88 195 L98 184 L88 173 L101 179 Z" fill="#ffc928" stroke="#ef3e4a" stroke-width="2" stroke-linejoin="round"/></g>' +
+    '</svg>' +
+    '<p class="dl-catch">この打順、<span class="dl-hl">みんなも同じ？</span></p>';
+  }
+
+  /* ===== アニメーション（rAFで毎フレーム補間） =====
+     スイングは実際の打撃の軌道を模す：
+       構え（バレルを後ろ上へ立てて小さくワッグル）
+       → タメ（少し引く）→ バレルが遅れて落ちる（ラグ）
+       → 手が先行してバレルがムチのように加速し、芯でボール（120,179）に当たる
+       → フォロースルーのあと左側へ下ろし、白線にノブを着けてパネルに立てかけて残る
+     手（グリップ）の位置とバットの角度・見かけの長さ（奥行きの短縮）を
+     キーフレームで持ち、Catmull-Rom補間で速度が途切れないようにする。
+     残像2つは少し前の時刻の姿勢を薄く描いて速さを出す。 */
+  var CONTACT = 0.58;                 // バットがボールに当たる時刻（秒）。構えを短くしてスイング開始を早めた
+  var BALL_DUR = 1.35;                // ボールが右端で止まるまで
+  var TOTAL = 2.45;
+  // [時刻, 手x, 手y, 角度deg, 長さ倍率, 不透明度]
+  var BAT_KEYS = [
+    [0.00, 56, 128, -116, 1.00, 0],
+    [0.06, 55, 127, -113, 1.00, 1],   // 構え（ワッグルは短く）
+    [0.16, 54, 126, -120, 1.00, 1],
+    [0.26, 50, 123, -128, 0.98, 1],   // タメ
+    [0.36, 43, 140,  -90, 0.80, 1],   // バレルが遅れて落ちる
+    [0.45, 34, 154,  -36, 0.88, 1],   // 手が先行、バレルが追う
+    [0.53, 27, 162,   -4, 0.97, 1],
+    [0.58, 25, 166,   10, 1.00, 1],   // インパクト（芯96px先＝120,183＝ボール中心の少し下）
+    [0.66, 40, 158,   -6, 0.95, 1],   // フォロースルー（手が前に出てバレルが上がる）
+    [0.78, 60, 144,  -44, 0.91, 1],
+    [0.92, 72, 133,  -82, 0.88, 1],
+    [1.10, 63, 158,  -78, 0.94, 1],   // フォロースルーから下ろしていく
+    [1.28, 58, 190,  -71, 1.00, 1],   // ノブが白線に着く
+    [1.38, 58, 193,  -70, 1.00, 1],   // 軽く沈んで立てかかる
+    [1.50, 58, 192,  -72, 1.00, 1]    // 左側に立てかけた完成形（バレル先端はパネル左端近く）
+  ];
+  function sampleKeys(keys, t){
+    if (t <= keys[0][0]) return keys[0].slice(1);
+    var last = keys[keys.length - 1];
+    if (t >= last[0]) return last.slice(1);
+    var i = 0;
+    while (keys[i + 1][0] < t) i++;
+    var k1 = keys[i], k2 = keys[i + 1];
+    var k0 = keys[Math.max(0, i - 1)], k3 = keys[Math.min(keys.length - 1, i + 2)];
+    var u = (t - k1[0]) / (k2[0] - k1[0]), u2 = u * u, u3 = u2 * u;
+    var out = [];
+    for (var j = 1; j < k1.length; j++){
+      // Catmull-Rom（前後の傾きを使うので区間の境目で速度が止まらない）
+      var m1 = (k2[j] - k0[j]) / (k2[0] - k0[0]) * (k2[0] - k1[0]);
+      var m2 = (k3[j] - k1[j]) / (k3[0] - k1[0]) * (k2[0] - k1[0]);
+      out.push((2*u3 - 3*u2 + 1) * k1[j] + (u3 - 2*u2 + u) * m1 +
+               (-2*u3 + 3*u2) * k2[j] + (u3 - u2) * m2);
+    }
+    return out;
+  }
+  function clamp01(v){ return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function easeOutCubic(u){ return 1 - Math.pow(1 - u, 3); }
+  // ボール：打たれた直後が速く、右へ行くほど緩む（等速とeaseOutの混合）
+  function ballEase(u){ return 0.35 * u + 0.65 * easeOutCubic(u); }
+  function ballXAt(t){
+    var u = clamp01((t - CONTACT) / BALL_DUR);
+    return 120 + (691 - 120) * ballEase(u);
+  }
+  // パネルがめくれ始める時刻＝ボールがパネル中心の少し手前に来た時刻
+  var FLIP_AT = [150, 265, 380, 495, 610].map(function(cx){
+    var lo = CONTACT, hi = CONTACT + BALL_DUR;
+    for (var n = 0; n < 40; n++){
+      var mid = (lo + hi) / 2;
+      if (ballXAt(mid) < cx - 14) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  });
+
+  var rafIds = new WeakMap();
+  function reset(stage){
+    var q = function(sel){ return stage.querySelector(sel); };
+    ['.dl-bat-ghost1', '.dl-bat-ghost2', '.dl-impact'].forEach(function(sel){
+      q(sel).style.opacity = '0';
+    });
+    var bat = q('.dl-bat-main');
+    bat.style.transform = 'translate(58px,192px) rotate(-72deg) scale(1,1)';
+    bat.style.opacity = '1';
+    q('.dl-bat-rest-shadow').style.opacity = '1';
+    q('.dl-ball-move').style.transform = '';
+    q('.dl-ball-spin').style.transform = '';
+    q('.dl-ball-shadow').style.transform = '';
+    q('.dl-ball-shadow').style.opacity = '1';
+    stage.querySelectorAll('.dl-flip-back').forEach(function(el){ el.style.transform = 'scaleX(0)'; });
+    stage.querySelectorAll('.dl-flip-front').forEach(function(el){ el.style.transform = 'scaleX(1)'; });
+    var c = q('.dl-catch');
+    c.style.opacity = '1'; c.style.transform = '';
+  }
+  function stop(stage){
+    if (rafIds.has(stage)) cancelAnimationFrame(rafIds.get(stage));
+    rafIds.delete(stage);
+  }
+  function play(stage){
+    stop(stage);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches){ reset(stage); return; }
+    var q = function(sel){ return stage.querySelector(sel); };
+    var batMain = q('.dl-bat-main'), ghost1 = q('.dl-bat-ghost1'), ghost2 = q('.dl-bat-ghost2');
+    var ballMove = q('.dl-ball-move'), ballSpin = q('.dl-ball-spin'), shadow = q('.dl-ball-shadow');
+    var impactEl = q('.dl-impact'), catchEl = q('.dl-catch'), batShadow = q('.dl-bat-rest-shadow');
+    var backs = stage.querySelectorAll('.dl-flip-back');
+    var fronts = stage.querySelectorAll('.dl-flip-front');
+
+    function setBat(el, t, opacityScale){
+      var v = sampleKeys(BAT_KEYS, t);
+      el.style.transform = 'translate(' + v[0].toFixed(2) + 'px,' + v[1].toFixed(2) + 'px)' +
+        ' rotate(' + v[2].toFixed(2) + 'deg) scale(' + v[3].toFixed(3) + ',1)';
+      el.style.opacity = String(clamp01(v[4]) * opacityScale);
+    }
+    var start = performance.now();
+    function frame(now){
+      var t = (now - start) / 1000;
+      if (t >= TOTAL){ reset(stage); rafIds.delete(stage); return; }
+
+      setBat(batMain, t, 1);
+      batShadow.style.opacity = String(clamp01((t - 1.08) / 0.3));
+      // 残像はスイング中だけ、少し前の姿勢を薄く
+      var ghostOn = t > 0.3 && t < 0.98;
+      setBat(ghost1, t - 0.035, ghostOn ? 0.16 : 0);
+      setBat(ghost2, t - 0.07, ghostOn ? 0.08 : 0);
+
+      // インパクトの火花
+      var iu = clamp01((t - CONTACT) / 0.3);
+      if (t >= CONTACT && iu < 1){
+        impactEl.style.opacity = String(Math.sin(iu * Math.PI));
+        impactEl.style.transform = 'scale(' + (0.45 + 1.05 * easeOutCubic(iu)).toFixed(3) + ')' +
+          ' rotate(' + (30 * iu).toFixed(1) + 'deg)';
+      } else impactEl.style.opacity = '0';
+
+      // ボール（白線の上で待ち→打たれて弧を描いて右端へ）
+      var bx = ballXAt(t);
+      var bu = clamp01((t - CONTACT) / BALL_DUR);
+      var lift = t < CONTACT ? 0 : -48 * Math.sin(Math.PI * Math.pow(bu, 0.9));
+      ballMove.style.transform = 'translate(' + (bx - 691).toFixed(2) + 'px,' + lift.toFixed(2) + 'px)';
+      ballSpin.style.transform = 'rotate(' + ((bx - 120) / 20 * 57.3 * 0.55).toFixed(1) + 'deg)';
+      shadow.style.transform = 'translate(' + (bx - 691).toFixed(2) + 'px,0) scale(' +
+        (1 + lift / 160).toFixed(3) + ',1)';
+      shadow.style.opacity = String(1 + lift / 110);
+
+      // パネルめくり（ボールの位置に同期）
+      for (var i = 0; i < 5; i++){
+        var fu = (t - FLIP_AT[i]) / 0.26;
+        if (fu <= 0){ backs[i].style.transform = 'scaleX(1)'; fronts[i].style.transform = 'scaleX(0)'; }
+        else if (fu >= 1){ backs[i].style.transform = 'scaleX(0)'; fronts[i].style.transform = 'scaleX(1)'; }
+        else if (fu < 0.42){
+          backs[i].style.transform = 'scaleX(' + (1 - fu / 0.42).toFixed(3) + ')';
+          fronts[i].style.transform = 'scaleX(0)';
+        } else {
+          var v = (fu - 0.42) / 0.58;
+          backs[i].style.transform = 'scaleX(0)';
+          fronts[i].style.transform = 'scaleX(' + (v < 0.7 ? 1.05 * v / 0.7 : 1.05 - 0.05 * (v - 0.7) / 0.3).toFixed(3) + ')';
+        }
+      }
+
+      // キャッチコピー（ボールが止まる頃）
+      var cu = clamp01((t - 1.88) / 0.5);
+      if (cu <= 0){ catchEl.style.opacity = '0'; }
+      else {
+        var e = 1 + 2.2 * Math.pow(cu - 1, 3) + 1.2 * Math.pow(cu - 1, 2); // easeOutBack弱め
+        catchEl.style.opacity = String(clamp01(cu * 1.6));
+        catchEl.style.transform = 'translateY(' + (12 * (1 - e)).toFixed(2) + 'px)' +
+          ' scale(' + (0.92 + 0.08 * e).toFixed(3) + ')';
+      }
+      rafIds.set(stage, requestAnimationFrame(frame));
+    }
+    frame(start); // 開始状態を同期描画（完成形が一瞬見えるのを防ぐ）
+  }
+  return { html: logoHTML, play: play, reset: reset, stop: stop };
+    })();
+    (function(){
+      var stage = document.getElementById("dasen-logo");
+      if (!stage) return;
+      stage.innerHTML = window.DasenLogo.html("title");
+      window.DasenLogo.play(stage); // ページを開いたときだけ再生。ロゴに触っても再生し直さない
+    })();
+    </script>
     <div class="card">
-      <label class="field-label" for="name-input">なまえ</label>
+      <label class="field-label" for="name-input">名前</label>
       <input type="text" id="name-input" maxlength="12" placeholder="例：王貞治" autocomplete="off">
       <div class="entry-grid">
         <div class="entry-panel create">
@@ -425,7 +729,6 @@
       <div class="meta">
         <span class="pill" id="meta-mode"></span>
         <span class="pill" id="meta-round"></span>
-        <button class="btn-leave" id="btn-leave">退出</button>
       </div>
     </div>
     <div class="banner" id="banner"></div>
@@ -537,10 +840,10 @@ var GENRES = [
 
 var MODES = [
   { id:"point",    name:"ポイントマッチ", desc:"全員で打線を組み、他の人と一致した分だけポイント。誰かと完全に一致したら得点2倍。" },
-  { id:"guess",    name:"打順予想",       desc:"監督役の1人が打線を組み、他の全員でその打順を予想する。一致した数だけポイント、パーフェクトは2倍。" },
-  { id:"allmatch", name:"全員一致",       desc:"全員の打線が完全に揃ったらクリア。ポイントなしの協力モード。一発勝負。" }
+  { id:"guess",    name:"打順予想",       desc:"監督役の1人が打線を組み、他の全員でその打順を予想する。監督と一致した打順ごとに2ポイント、パーフェクトは2倍。" },
+  { id:"allmatch", name:"全員一致",       desc:"全員の打線が完全に揃ったらクリア。ポイントなしの協力モード。" }
 ];
-var PLAYER_COLORS = ["#ef3e4a","#2f7de1","#1f9d63","#f07d18","#8b5cf6","#e75480"];
+var PLAYER_COLORS = ["#4361ee"]; /* ゲストアイコン色は青で統一 */
 var PEER_PREFIX = "dasen-kunda-v1-";
 var MAX_PLAYERS = 6;
 </script>
@@ -587,9 +890,9 @@ function playerColor(state,id){
   if (state) for (var i=0;i<state.players.length;i++) if (state.players[i].id===id) idx=i;
   return PLAYER_COLORS[idx % PLAYER_COLORS.length];
 }
-function avatarHtml(state,id){
-  var name=playerName(state,id);
-  return '<span class="avatar" style="background:'+playerColor(state,id)+'">'+esc(name?name.charAt(0):"?")+'</span>';
+function avatarHtml(state, id, size){
+  var p = playerById(state, id);
+  return HubAvatar.html(p, size || 56, playerColor(state, id));
 }
 function connectedIds(state){
   return state.players.filter(function(p){ return p.connected; }).map(function(p){ return p.id; });
@@ -599,10 +902,39 @@ function connectedIds(state){
 var soundOn = true;
 try { soundOn = localStorage.getItem("dasen-sound") !== "off"; } catch(e){}
 var audioCtx = null;
+
+var soundToastTimer = null;
+function showSoundToast(on){
+  var el = document.getElementById("sound-toast");
+  if (!el){
+    el = document.createElement("div");
+    el.id = "sound-toast";
+    el.setAttribute("role", "status");
+    el.style.cssText = "position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(8px);z-index:9999;background:rgba(15,23,42,.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;letter-spacing:.04em;box-shadow:0 8px 24px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;";
+    document.body.appendChild(el);
+  }
+  el.textContent = on ? "効果音 ON" : "効果音 OFF";
+  el.style.opacity = "1";
+  el.style.transform = "translateX(-50%) translateY(0)";
+  clearTimeout(soundToastTimer);
+  soundToastTimer = setTimeout(function(){
+    el.style.opacity = "0";
+    el.style.transform = "translateX(-50%) translateY(8px)";
+  }, 1400);
+}
+function unlockAudio(){
+  try {
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext))
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  } catch(e){}
+}
+document.addEventListener("pointerdown", unlockAudio, { once:true });
 function beep(freq, dur, delay){
   if (!soundOn) return;
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
     var t = audioCtx.currentTime + (delay||0);
     var o = audioCtx.createOscillator(), g = audioCtx.createGain();
     o.type="sine"; o.frequency.value=freq;
@@ -641,14 +973,14 @@ function scheduleRevealSounds(playerCount, elapsed){
 /* ================= ホスト：状態生成と配信 ================= */
 function newPublicState(){
   return {
-    phase:"lobby", mode:"point", roundsSetting:5, cyclesSetting:1, posSetting:"none", positions:[], hostId:null,
+    phase:"lobby", mode:"point", roundsSetting:3, cyclesSetting:1, posSetting:"none", positions:[], hostId:null,
     players:[], scores:{},
     round:0, totalRounds:0,
     genreCandidates:[], votedIds:[],
     genreId:null, genreName:"", topicName:"", words:[],
     repId:null, submittedIds:[],
     reveal:null, bestMatchRows:0, cleared:false,
-    voteCounts:null, roulette:null
+    voteCounts:null, roulette:null, coinAward:null
   };
 }
 function successorId(state){
@@ -661,6 +993,7 @@ function successorId(state){
 }
 function broadcast(){
   if (!me.isHost || !G) return;
+  if (window.HubCoins) HubCoins.ensureAward(G, "dasen", G.phase === "final");
   me.state = G;
   Object.keys(host.conns).forEach(function(pid){
     try { host.conns[pid].send({ type:"state", state:G }); } catch(e){}
@@ -677,11 +1010,11 @@ function broadcast(){
   render();
 }
 /* 接続切れの人を追い出して進行を再開する（ホストのみ） */
-function hostKickPlayer(id){
+function hostKickPlayer(id, skipConfirm){
   if (!me.isHost || id === me.id) return;
   var p = playerById(G, id);
   if (!p) return;
-  if (!confirm(p.name + " を部屋から追い出しますか？")) return;
+  if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
   try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
   delete host.conns[id];
   if (host.cpuTimers[id]){ clearTimeout(host.cpuTimers[id]); delete host.cpuTimers[id]; }
@@ -743,6 +1076,7 @@ function setHostTimer(ms, fn){ clearHostTimer(); host.timer=setTimeout(fn, ms); 
 
 function hostStartGame(){
   if (!me.isHost || G.phase!=="lobby") return;
+  if (G.players.some(function(p){ return p.gachaOpen; })) return;
   var ids = connectedIds(G);
   if (ids.length < 1) return;
   G.scores = {};
@@ -889,12 +1223,12 @@ function hostReveal(){
       var m = 0;
       for (var r=0;r<9;r++) if (orders[id][r]===repOrder[r]) m++;
       matchCounts.push(m);
-      if (m===9){ roundScores[id]=18; perfectIds.push(id); }
-      else roundScores[id]=m;
+      if (m===9){ roundScores[id]=36; perfectIds.push(id); }
+      else roundScores[id]=m*2;
     });
     if (matchCounts.length){
       var avg = matchCounts.reduce(function(a,b){return a+b;},0) / matchCounts.length;
-      roundScores[G.repId] = Math.round(avg);
+      roundScores[G.repId] = Math.round(avg*2);
     }
   } else { /* allmatch */
     for (var r2=0;r2<9;r2++){
@@ -933,6 +1267,7 @@ function hostBackToLobby(){
   broadcast();
 }
 function hostHandleAction(pid, msg){
+  if (msg.type === "gacha"){ var gp = playerById(G, pid); if (gp){ gp.gachaOpen = !!msg.open; if (msg.deco) gp.deco = (window.Deco && Deco.sanitizeEquip) ? Deco.sanitizeEquip(msg.deco) : msg.deco; broadcast(); } return; }
   if (!me.isHost || !msg) return;
   if (msg.type==="vote" && G.phase==="vote" && G.genreCandidates.indexOf(msg.genreId)>=0){
     if (host.votes[pid]) return;
@@ -978,20 +1313,54 @@ function showHomeError(text){
   var el = $("home-error");
   el.textContent = text || "";
   el.hidden = !text;
+  if (text) try { el.scrollIntoView({block:"nearest", behavior:"smooth"}); } catch(e){}
 }
+/* ホスト引き継ぎの完了通知だけは一時表示にする。
+   30秒経つか、引き継ぎ直後の再描画を過ぎてから画面が更新されたら消す。
+   エラー等のバナーは従来通り残す */
+var bannerAutoTimer = null;
+var bannerTransient = false;
+var bannerShownAt = 0;
 function showBanner(text){
   var el = $("banner");
+  if (bannerAutoTimer){ clearTimeout(bannerAutoTimer); bannerAutoTimer = null; }
+  bannerTransient = (text === "ホストが切断したため、あなたがホストを引き継ぎました。");
+  bannerShownAt = Date.now();
   el.textContent = text || "";
   el.className = "banner" + (text ? " show" : "");
+  if (bannerTransient){
+    bannerAutoTimer = setTimeout(function(){
+      bannerAutoTimer = null;
+      if (bannerTransient) showBanner("");
+    }, 30000);
+  }
+}
+function dismissTransientBanner(){
+  /* 引き継ぎ直後の broadcast() による再描画では消さない */
+  if (!bannerTransient || Date.now() - bannerShownAt < 1000) return;
+  showBanner("");
 }
 function ensurePeerLoaded(onReady, onFail){
   if (typeof Peer !== "undefined"){ onReady(); return; }
   var script = document.createElement("script");
   var done = false;
-  script.onload = function(){ if (!done){ done=true; (typeof Peer!=="undefined" ? onReady : onFail)(); } };
-  script.onerror = function(){ if (!done){ done=true; onFail(); } };
+  var timer = setTimeout(function(){ if (!done){ done=true; onFail(); } }, 8000);
+  script.onload = function(){ if (!done){ done=true; clearTimeout(timer); (typeof Peer!=="undefined" ? onReady : onFail)(); } };
+  script.onerror = function(){ if (!done){ done=true; clearTimeout(timer); onFail(); } };
   script.src = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
   document.head.appendChild(script);
+}
+function setHomeButtonsEnabled(enabled, busy){
+  var c = $("btn-create"), j = $("btn-join");
+  if (c && !c.dataset.label) c.dataset.label = c.textContent;
+  if (j && !j.dataset.label) j.dataset.label = j.textContent;
+  if (c){ c.disabled = !enabled; c.textContent = (!enabled && busy === "create") ? "作成中…" : c.dataset.label; }
+  if (j){ j.disabled = !enabled; j.textContent = (!enabled && busy === "join") ? "接続中…" : j.dataset.label; }
+}
+function flagNameInput(){
+  var input = $("name-input");
+  input.style.boxShadow = "0 0 0 3px rgba(239,71,111,.85)";
+  input.focus();
 }
 function enterGame(){
   $("screen-home").hidden = true;
@@ -1019,8 +1388,8 @@ function setupHostPeer(peer){
         }
         host.conns[pid] = conn;
         host.connPid[conn.peer] = pid;
-        if (existing){ existing.name = name2; existing.connected = true; }
-        else { G.players.push({ id:pid, name:name2, connected:true }); G.scores[pid] = G.scores[pid] || 0; }
+        if (existing){ existing.name = name2; existing.connected = true; if (msg.deco) existing.deco = msg.deco; }
+        else { G.players.push({ id:pid, name:name2, connected:true, deco:msg.deco||null }); G.scores[pid] = G.scores[pid] || 0; }
         if (host.cpuTimers[pid]){ clearTimeout(host.cpuTimers[pid]); delete host.cpuTimers[pid]; }
         conn.send({ type:"welcome", yourId:pid, roomCode:me.roomCode });
         broadcast();
@@ -1033,13 +1402,11 @@ function setupHostPeer(peer){
       var pid = host.connPid[conn.peer];
       delete host.connPid[conn.peer];
       if (!pid) return;
-      if (host.conns[pid] === conn) delete host.conns[pid];
-      var p = playerById(G, pid);
-      if (p) p.connected = false;
-      if (G.phase==="lobby"){
-        G.players = G.players.filter(function(x){ return x.id!==pid; });
-      }
-      broadcast();
+      /* 再接続済みの新しい接続がある場合、古い接続のcloseで消さない */
+      if (host.conns[pid] && host.conns[pid] !== conn) return;
+      delete host.conns[pid];
+      /* 退出・切断した人は完全に退出扱い（消える） */
+      hostKickPlayer(pid, true);
       /* 切断した人はCPUが代行する */
       scheduleCpuSubstitutes();
     });
@@ -1068,17 +1435,28 @@ function keepPeerConnected(peer){
 }
 function createRoom(){
   var name = $("name-input").value.trim();
-  if (!name){ showHomeError("なまえを入力してください。"); return; }
+  if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
   me.name = name;
-  showHomeError("部屋を作成しています…");
+  try { localStorage.setItem("dasen-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
+  showHomeError(createRetries > 0
+    ? "接続に時間がかかっています。もう一度試しています…（" + (createRetries + 1) + "回目）"
+    : "部屋を作成しています…");
+  setHomeButtonsEnabled(false, "create");
   ensurePeerLoaded(function(){
     var code = randomCode();
-    var peer = new Peer(PEER_PREFIX + code);
+    var peer;
+    try { peer = new Peer(PEER_PREFIX + code); }
+    catch(e){
+      setHomeButtonsEnabled(true);
+      showHomeError("部屋を作れませんでした。このブラウザではオンライン接続が使えない可能性があります。別のブラウザでお試しください。");
+      return;
+    }
     me.peer = peer;
     keepPeerConnected(peer);
     var settled = false;
     var timeout = setTimeout(function(){
       if (settled) return; settled = true;
+      setHomeButtonsEnabled(true);
       showHomeError("部屋の作成に失敗しました。ネットワークを確認して、もう一度お試しください。");
       try { peer.destroy(); } catch(e){}
     }, 12000);
@@ -1087,7 +1465,7 @@ function createRoom(){
       me.isHost = true; me.roomCode = code;
       G = newPublicState();
       G.hostId = me.id;
-      G.players = [{ id:me.id, name:me.name, connected:true }];
+      G.players = [{ id:me.id, name:me.name, connected:true, deco:HubAvatar.myDeco() }];
       G.scores[me.id] = 0;
       me.state = G;
       createRetries = 0;
@@ -1100,23 +1478,28 @@ function createRoom(){
       if (!settled){
         settled = true; clearTimeout(timeout);
         if (type === "unavailable-id" || type === "network" || type === "socket-closed" || type === "socket-error" || type === "server-error") createRoomRetry();
-        else showHomeError("部屋の作成に失敗しました。もう一度お試しください。");
+        else { setHomeButtonsEnabled(true); showHomeError("部屋の作成に失敗しました。もう一度お試しください。"); }
       } else if (type !== "network" && type !== "socket-closed" && type !== "socket-error" && type !== "unavailable-id") {
         showBanner("通信エラーが発生しました。参加者がつながらない場合は部屋を作り直してください。");
       }
     });
-  }, function(){ showHomeError("通信ライブラリを読み込めませんでした。ネットワークを確認してください。"); });
+  }, function(){ setHomeButtonsEnabled(true); showHomeError("通信ライブラリを読み込めませんでした。ネットワークを確認してください。"); });
 }
 var createRetries = 0;
 function createRoomRetry(){
-  if (++createRetries > 5){ showHomeError("部屋の作成に失敗しました。もう一度お試しください。"); createRetries=0; return; }
+  if (++createRetries > 3){ setHomeButtonsEnabled(true); showHomeError("部屋の作成に失敗しました。ネットワークを確認して、もう一度お試しください。"); createRetries=0; return; }
+  /* 失敗したPeerを残すと古い部屋コードの登録が生き続けるので破棄する */
+  try { if (me.peer) me.peer.destroy(); } catch(e){}
+  me.peer = null;
   createRoom();
 }
 /* ホストが切断したら後継者が部屋コードを引き継ぐ */
 function becomeHost(attempt){
   attempt = attempt || 0;
   if (!me.backup){ showBanner("ホストとの接続が切れました。部屋を作り直してください。"); return; }
-  var peer = new Peer(PEER_PREFIX + me.roomCode);
+  var peer;
+  try { peer = new Peer(PEER_PREFIX + me.roomCode); }
+  catch(e){ showBanner("ホストを引き継げませんでした。部屋を作り直してください。"); return; }
   keepPeerConnected(peer);
   var opened = false;
   peer.on("open", function(){
@@ -1159,7 +1542,7 @@ function connectToHost(onWelcome, onFail){
   var conn = me.peer.connect(PEER_PREFIX + me.roomCode, { reliable:true });
   me.hostConn = conn;
   var welcomed = false;
-  conn.on("open", function(){ conn.send({ type:"hello", name:me.name, playerId:me.id }); });
+  conn.on("open", function(){ conn.send({ type:"hello", name:me.name, playerId:me.id, deco:HubAvatar.myDeco() }); });
   conn.on("data", function(msg){
     if (!msg) return;
     if (msg.type === "welcome"){
@@ -1200,18 +1583,27 @@ function joinRoom(attempt){
   attempt = attempt || 0;
   var name = $("name-input").value.trim();
   var code = $("join-code").value.trim().toUpperCase();
-  if (!name){ showHomeError("なまえを入力してください。"); return; }
+  if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
   if (code.length !== 6){ showHomeError("部屋コードは6文字です。"); return; }
   me.name = name;
+  try { localStorage.setItem("dasen-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
   showHomeError("接続しています…");
+  setHomeButtonsEnabled(false, "join");
   ensurePeerLoaded(function(){
-    var peer = new Peer();
+    var peer;
+    try { peer = new Peer(); }
+    catch(e){
+      setHomeButtonsEnabled(true);
+      showHomeError("接続できませんでした。このブラウザではオンライン接続が使えない可能性があります。別のブラウザでお試しください。");
+      return;
+    }
     me.peer = peer; me.isHost = false; me.roomCode = code;
     keepPeerConnected(peer);
     var settled = false;
     var connectStarted = false;
     function fail(text){
       if (settled) return; settled = true;
+      setHomeButtonsEnabled(true);
       showHomeError(text);
       try { peer.destroy(); } catch(e){}
     }
@@ -1233,7 +1625,7 @@ function joinRoom(attempt){
     peer.on("error", function(err){
       if (!settled){
         clearTimeout(timeout);
-        if (err && (err.type === "peer-unavailable" || err.type === "network" || err.type === "socket-closed" || err.type === "socket-error") && attempt < 15){
+        if (err && (err.type === "peer-unavailable" || err.type === "network" || err.type === "socket-closed" || err.type === "socket-error") && attempt < 5){
           /* ホストが再接続中で一時的に見つからないことがあるので、少し待って再試行する */
           settled = true;
           try { peer.destroy(); } catch(e){}
@@ -1244,7 +1636,7 @@ function joinRoom(attempt){
         else fail("接続できませんでした。もう一度お試しください。");
       }
     });
-  }, function(){ showHomeError("通信ライブラリを読み込めませんでした。ネットワークを確認してください。"); });
+  }, function(){ setHomeButtonsEnabled(true); showHomeError("通信ライブラリを読み込めませんでした。ネットワークを確認してください。"); });
 }
 </script>
 <script>
@@ -1273,6 +1665,7 @@ function ensureMyOrder(state){
 function render(){
   var state = me.state;
   if (!state || $("screen-game").hidden) return;
+  dismissTransientBanner();
   $("meta-mode").textContent = modeDef(state.mode).name;
   $("meta-round").textContent =
     state.phase==="lobby" ? "ロビー" :
@@ -1352,21 +1745,22 @@ function renderMembers(state){
     var kick = (me.isHost && !p.connected && p.id!==me.id)
       ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
     return '<span class="member'+(p.connected?"":" off")+(done?" done":"")+'">'
-      + avatarHtml(state,p.id) + esc(p.name) + (p.id===me.id?"（自分）":"") + tag + score + kick + '</span>';
+      + avatarHtml(state,p.id,36) + esc(p.name) + tag + score + kick + '</span>';
   }).join("");
 }
 function lobbyHtml(state){
-  var html = '<h2 class="phase-title">メンバー（'+state.players.length+'人）</h2>'
+  var html = '<h2 class="phase-title">メンバー（'+state.players.filter(function(p){return p.connected;}).length+'人）</h2>'
     + '<div class="member-list">'
     + state.players.map(function(p){
         var tag = "";
         if (p.id===state.hostId) tag += '<span class="tag">ホスト</span>';
         if (!p.connected) tag += '<span class="tag">接続切れ</span>';
+        if (p.gachaOpen) tag += '<span class="tag">ガチャ中</span>';
         var kick = (me.isHost && !p.connected && p.id!==me.id)
           ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
         return '<div class="member-row'+(p.connected?"":" off")+'">'
           + avatarHtml(state,p.id) + '<b>'+esc(p.name)+'</b>'
-          + (p.id===me.id ? '<span class="you">あなた</span>' : '') + tag + kick + '</div>';
+          + tag + kick + '</div>';
       }).join("")
     + '</div>';
   html += '<label class="field-label">モード</label><div class="mode-cards">';
@@ -1398,7 +1792,7 @@ function lobbyHtml(state){
   if (me.isHost){
     var n = connectedIds(state).length;
     html += '<button class="btn btn-green btn-block" id="btn-start" style="min-height:60px;font-size:19px"'
-      + (n<2 ? ' disabled>あと1人必要です（2人から開始できます）' : '>ゲーム開始（'+n+'人）') + '</button>';
+      + (state.players.some(function(p){ return p.gachaOpen; }) ? ' disabled>ガチャを開いている人がいます' : (n<2 ? ' disabled>あと1人必要です（2人から開始できます）' : '>ゲーム開始（'+n+'人）')) + '</button>';
   } else {
     html += '<div class="waiting"><div class="big">待機中…</div><p class="muted">ホストが開始すると始まります。</p></div>';
   }
@@ -1443,7 +1837,7 @@ function sidePanelHtml(state){
       + '<span class="pdot2" style="background:'+playerColor(state,p.id)+'"></span>'
       + '<span class="who"><span class="nm">'
       + (state.phase==="final" && state.mode!=="allmatch" ? (i+1)+"位 " : "")
-      + esc(p.name)+(p.id===me.id?"（自分）":"")
+      + esc(p.name)
       + (state.mode==="guess" && p.id===state.repId && state.phase!=="lobby" ? " 監督" : "")
       + '</span>'
       + (st ? '<br><span class="st">'+st.text+'</span>' : '')
@@ -1761,8 +2155,8 @@ function scoreListHtml(state, reveal){
     var gain = reveal ? reveal.roundScores[id] : null;
     var perfect = reveal && reveal.perfectIds.indexOf(id)>=0;
     html += '<div class="score-row"><span class="rank">'+(i+1)+'位</span>'
-      + avatarHtml(state,id)
-      + '<span class="name">'+esc(playerName(state,id))+(id===me.id?"（自分）":"")
+      + avatarHtml(state,id,40)
+      + '<span class="name">'+esc(playerName(state,id))
       + (perfect?' <span class="perfect">パーフェクト×2</span>':"")+'</span>'
       + (gain!==null ? '<span class="gain">+'+gain+'</span>' : '')
       + '<span class="total">'+(state.scores[id]||0)+'点</span></div>';
@@ -1791,6 +2185,7 @@ function finalHtml(state){
       + '<p class="muted">'+top+'点でフィニッシュです。</p></div>'
       + scoreListHtml(state, null);
   }
+  if (window.HubCoins) html += HubCoins.html(state.coinAward);
   if (me.isHost){
     html += '<div class="submit-row"><button class="btn btn-green" id="btn-lobby">ロビーに戻ってもう一度</button></div>';
   } else {
@@ -1945,33 +2340,49 @@ function endDrag(){
 $("btn-create").addEventListener("click", createRoom);
 $("btn-join").addEventListener("click", joinRoom);
 $("join-code").addEventListener("keydown", function(ev){ if (ev.key==="Enter") joinRoom(); });
+$("name-input").addEventListener("input", function(){ $("name-input").style.boxShadow = ""; });
 $("name-input").addEventListener("keydown", function(ev){ if (ev.key==="Enter") createRoom(); });
 try {
   var savedName = localStorage.getItem("dasen-name");
   if (savedName) $("name-input").value = savedName;
 } catch(e){}
 $("name-input").addEventListener("change", function(){
-  try { localStorage.setItem("dasen-name", $("name-input").value.trim()); } catch(e){}
+  try { localStorage.setItem("dasen-name", $("name-input").value.trim()); try { HubAvatar.setName($("name-input").value); } catch(e){} } catch(e){}
 });
 $("btn-copy").addEventListener("click", function(){
   var done = function(){ $("btn-copy").textContent = "コピー済み"; setTimeout(function(){ $("btn-copy").textContent="コピー"; },1500); };
   if (navigator.clipboard && navigator.clipboard.writeText)
     navigator.clipboard.writeText(me.roomCode).then(done).catch(function(){});
 });
-$("btn-leave").addEventListener("click", function(){
-  if (confirm("部屋から退出しますか？")){
-    try { if (me.peer) me.peer.destroy(); } catch(e){}
-    location.reload();
-  }
-});
 function updateSoundIcon(){ $("sound-toggle").classList.toggle("off", !soundOn); }
 $("sound-toggle").addEventListener("click", function(){
   soundOn = !soundOn;
   try { localStorage.setItem("dasen-sound", soundOn ? "on" : "off"); } catch(e){}
   updateSoundIcon();
-  if (soundOn) beep(660,.1,0);
+  showSoundToast(soundOn);
+  if (soundOn){ unlockAudio(); beep(660,.1,0); }
 });
 updateSoundIcon();
+</script>
+<script>HubAvatar.applyLoginName("name-input");</script>
+<script>
+HubAvatar.mountBar({
+  getSelf: function(){
+    var st = (typeof G !== "undefined" && G && G.players) ? G : (me.state && me.state.players ? me.state : null);
+    var p = st ? playerById(st, me.id) : null;
+    if (p) return { name: p.name, color: playerColor(st, me.id) };
+    if (me.name) return { name: me.name };
+    var inp = document.getElementById("name-input");
+    return (inp && inp.value.trim()) ? { name: inp.value.trim() } : null;
+  },
+  confirmUnload: true,
+  isStarted: function(){ var st=(typeof G!=="undefined" && G) ? G : me.state; return !!(me.roomCode && st && st.phase && st.phase!=="lobby" && st.phase!=="final" && st.phase!=="finalResult"); },
+  onPresence: function(open){
+    if (me.isHost){ var p=playerById(G,me.id); if(p){ p.gachaOpen=open; p.deco=HubAvatar.myDeco(); broadcast(); } }
+    else if (me.roomCode) sendAction({type:"gacha", open:open, deco:HubAvatar.myDeco()});
+  },
+  onLeave: function(){ try{ if(me.peer) me.peer.destroy(); }catch(e){} }
+});
 </script>
 </body>
 </html>
