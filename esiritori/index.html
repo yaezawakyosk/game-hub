@@ -934,7 +934,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
         <li>描き終わったら、その絵の言葉を決めて送信（発表まで秘密）</li>
         <li>言葉はひらがな・カタカナで2文字以上。「ん」で終わる言葉は不可</li>
         <li>全員終わったら、絵と言葉を順番に発表。最後までつながっていたら成功</li>
-        <li>描いていない人は、待ち時間に落書き帳で自由に描ける（自分だけに見える）</li>
+        <li>描いていない人は、待ち時間に落書き帳で自由に描ける（自分だけに見える）。カラータイルでも遊べる</li>
       </ol>
     </section>
   </section>
@@ -2922,6 +2922,47 @@ HubAvatar.mountBar({
   },
   onLeave: function(){ try{ notifyLeaving(); }catch(e){} }
 });
+</script>
+<style>
+#colortile-btn{position:fixed;left:14px;bottom:14px;z-index:900;display:none;padding:11px 18px;border:0;border-radius:999px;background:#7dd3fc;color:#082f49;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#colortile-btn:focus{outline:none}
+#colortile-overlay{position:fixed;inset:0;z-index:950;display:none;background:#dff3ec;padding:0}
+#colortile-overlay.open{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:58px;box-sizing:border-box}
+#colortile-frame{flex:1;width:100%;height:100%;border:0;background:#dff3ec}
+#colortile-close{position:absolute;left:14px;top:calc(10px + env(safe-area-inset-top,0px));z-index:951;padding:11px 26px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer}
+#colortile-close:focus{outline:none}
+</style>
+<button id="colortile-btn" type="button">カラータイル</button>
+<div id="colortile-overlay">
+  <iframe id="colortile-frame" title="カラータイル"></iframe>
+  <button id="colortile-close" type="button">閉じる</button>
+</div>
+<script>
+(function(){
+  var btn=document.getElementById("colortile-btn"), ov=document.getElementById("colortile-overlay"),
+      frame=document.getElementById("colortile-frame");
+  function closeColorTile(){
+    if(!ov.classList.contains("open")) return;
+    ov.classList.remove("open");
+    try{ frame.contentWindow.postMessage({type:"colortile-pause"},"*"); }catch(e){}
+    if(document.activeElement===frame) frame.blur();
+  }
+  btn.addEventListener("click",function(){
+    if(!frame.getAttribute("src")) frame.setAttribute("src","../shared/colortile.html?v=20261222e");
+    else { try{ frame.contentWindow.postMessage({type:"colortile-resume"},"*"); }catch(e){} }
+    ov.classList.add("open"); btn.blur();
+  });
+  document.getElementById("colortile-close").addEventListener("click",function(){
+    closeColorTile(); this.blur();
+  });
+  setInterval(function(){
+    /* 描いていない人の待ち時間だけ表示（自分の番・発表では出さず、開いていたら閉じる） */
+    var wait=document.getElementById("waitPanel");
+    var canPlay=!!(wait && !wait.classList.contains("hidden"));
+    btn.style.display=canPlay?"block":"none";
+    if(!canPlay) closeColorTile();
+  },500);
+})();
 </script>
 </body>
 </html>

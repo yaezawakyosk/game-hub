@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>カラータイル</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    color: #1e3a44;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,.55) 0 1px, transparent 1px 28px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 1px, transparent 1px 28px),
+      linear-gradient(135deg, #c9f2df 0%, #bfe9f7 55%, #d6f0e4 100%);
+    overflow: hidden;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button { font-family: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #0ea5e9; outline-offset: 2px; }
+
+  .wrap {
+    height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px;
+  }
+  .card {
+    --cols: 23; --rows: 15;
+    --bw: min(1080px, calc(100vw - 36px), calc((100dvh - 238px) * var(--cols) / var(--rows)));
+    /* 盤面幅を列数(23)の倍数に丸め、1マスを整数pxにしてぼやけを防ぐ */
+    --bw: round(down, min(1080px, calc(100vw - 36px), calc((100dvh - 238px) * var(--cols) / var(--rows))), 23px);
+    background: rgba(255,255,255,.94);
+    border-radius: 20px;
+    box-shadow: 0 14px 40px rgba(20,80,100,.22), inset 0 0 0 2px rgba(255,255,255,.8);
+    padding: 12px 16px 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    max-height: calc(100dvh - 16px);
+  }
+
+  /* ---------- header ---------- */
+  header {
+    width: var(--bw); max-width: 100%;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  }
+  .title { display: flex; align-items: center; gap: 3px; user-select: none; }
+  .title span {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: 9px;
+    color: #fff; font-weight: 800; font-size: 20px; line-height: 1;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.18), 0 2px 4px rgba(0,0,0,.16);
+    text-shadow: 0 1px 2px rgba(0,0,0,.25);
+  }
+  .title span:nth-child(odd) { transform: rotate(-3deg) translateY(1px); }
+  .title span:nth-child(even) { transform: rotate(2.5deg); }
+  .caption { font-size: 12px; color: #5b7d88; margin-left: 8px; font-weight: 700; white-space: nowrap; }
+
+  /* ---------- volume ---------- */
+  .vol-wrap { position: relative; flex: none; }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 50%; border: 0;
+    background: #e3f2f6; color: #33606e;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { background: #d2eaf2; }
+  .icon-btn svg { width: 20px; height: 20px; fill: currentColor; }
+  .icon-btn .off-line { display: none; }
+  .icon-btn.muted .waves { display: none; }
+  .icon-btn.muted .off-line { display: block; }
+  .vol-pop {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 30;
+    background: #fff; border: 2px solid #dceef4; border-radius: 14px;
+    box-shadow: 0 10px 26px rgba(20,80,100,.25);
+    padding: 12px 8px 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    opacity: 0; visibility: hidden; transform: translateY(-4px);
+    transition: opacity .15s, transform .15s, visibility .15s;
+  }
+  /* bridge the gap so hover survives moving from the speaker to the bar */
+  .vol-pop::before {
+    content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px;
+  }
+  .vol-wrap:hover .vol-pop,
+  .vol-wrap:focus-within .vol-pop,
+  .vol-wrap.open .vol-pop {
+    opacity: 1; visibility: visible; transform: translateY(0);
+  }
+  .vol-pop input[type="range"] {
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 28px; height: 118px;
+    margin: 0; cursor: pointer;
+    accent-color: #0ea5e9;
+  }
+  .vol-pop .vol-val {
+    font-size: 12px; font-weight: 800; color: #4a6b76;
+    font-variant-numeric: tabular-nums; min-width: 34px; text-align: center;
+  }
+
+  /* ---------- stats ---------- */
+  .stats {
+    width: var(--bw); max-width: 100%;
+    display: flex; align-items: stretch; gap: 8px;
+  }
+  .stat {
+    flex: 1; background: #f2fafc; border: 2px solid #dceef4; border-radius: 12px;
+    padding: 3px 10px 5px; text-align: center; min-width: 0;
+  }
+  .stat .lab { font-size: 11px; font-weight: 800; color: #6d93a0; letter-spacing: .08em; }
+  .stat .val { font-size: 22px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .stat.time .val.warn { color: #e11d48; animation: pulse .5s ease-in-out infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.12); } }
+  .timebar {
+    width: var(--bw); max-width: 100%; height: 8px; border-radius: 99px;
+    background: #e0eef3; overflow: hidden;
+  }
+  .timebar i {
+    display: block; height: 100%; width: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #34d399, #38bdf8);
+    transition: width .12s linear;
+  }
+  .timebar i.warn { background: linear-gradient(90deg, #f43f5e, #fb923c); }
+
+  /* ---------- board ---------- */
+  .board-box {
+    position: relative; width: var(--bw); max-width: 100%;
+    /* 盤面の下地は薄い単色。タイルは不透明なので、アシスト帯は
+       空きマスとタイルの隙間でだけ見えてタイルの色には一切乗らない。 */
+    background: #eef7f4;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 2px #dcefe8;
+  }
+  .board {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), 1fr);
+    gap: 0;
+    background: transparent;
+    border-radius: 12px;
+    padding: 0;
+    z-index: 1;
+    user-select: none; touch-action: manipulation;
+  }
+  .cell {
+    aspect-ratio: 1; border: 0; padding: 0; margin: 0; min-height: 0;
+    border-radius: 24%;
+    position: relative;
+  }
+  .cell.empty { background: transparent; cursor: pointer; }
+  .cell.empty:hover { box-shadow: inset 0 0 0 2px #38bdf8; }
+  /* 行・列アシストは盤面の下に敷いた2枚の帯を transform で動かすだけ。
+     セルごとにクラスを付け外ししないので再描画が軽く、滑らかに追従する。 */
+  .hl-band {
+    /* 盤面(z-index:1)より下。空きマスは透明なので帯が見え、
+       不透明なタイルの下では隠れる＝タイルの色は変わらない。 */
+    position: absolute; left: 0; top: 0; z-index: 0;
+    background: rgba(56,189,248,.28);
+    pointer-events: none;
+    opacity: 0;
+  }
+  .hl-band.on { opacity: 1; }
+  .cell.tile {
+    cursor: default;
+    /* 初版のタイル：色だけのシンプルな丸み四角。
+       配色グラデーションそのままで、光沢や縁取りは重ねない。 */
+    border-radius: 24%;
+    /* transform: scale() は再サンプリングでぼやけるため使わない。
+       マス内の88%サイズで中央配置し、最初から最終サイズで描く。 */
+    width: 88%; height: 88%;
+    justify-self: center; align-self: center;
+    background: var(--tile);
+    box-shadow:
+      inset 0 -3px 0 rgba(0,0,0,.18),
+      inset 0 2px 0 rgba(255,255,255,.28),
+      0 1px 2px rgba(20,80,100,.18);
+  }
+  .cell.clearing { animation: pop .3s ease-in forwards; z-index: 2; }
+  @keyframes pop {
+    0% { transform: scale(1); opacity: 1; }
+    45% { transform: scale(1.28) rotate(4deg); opacity: 1; }
+    100% { transform: scale(.2) rotate(-8deg); opacity: 0; }
+  }
+  .cell.miss-flash { background: #fecdd3 !important; box-shadow: inset 0 0 0 2px #f43f5e; }
+  .float-label {
+    position: absolute; transform: translate(-50%, -50%);
+    font-weight: 900; pointer-events: none; z-index: 5; white-space: nowrap;
+    text-shadow: 0 2px 0 #fff, 0 -1px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff;
+    animation: floatUp .9s ease-out forwards;
+    color: #e11d48; font-size: clamp(16px, 3vw, 26px);
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; margin-top: 6px; }
+    18% { opacity: 1; }
+    100% { opacity: 0; margin-top: -44px; }
+  }
+
+  /* ---------- footer ---------- */
+  footer {
+    width: var(--bw); max-width: 100%;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .howto { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .diagram {
+    display: grid; grid-template-columns: repeat(3, 15px); gap: 2px; flex: none;
+    background: #eef7f4;
+    padding: 3px; border-radius: 8px;
+    box-shadow: inset 0 0 0 1px #dcefe8;
+  }
+  .diagram i {
+    width: 15px; height: 15px; border-radius: 24%; display: block; position: relative;
+    background: var(--tile, transparent);
+    box-shadow: inset 0 -2px 0 rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.28);
+  }
+  .diagram .e { background: rgba(255,255,255,.55); box-shadow: inset 0 0 0 2px #38bdf8; }
+  .diagram .r { --tile: linear-gradient(180deg, #f87171, #dc2626); }
+  .diagram .b { --tile: linear-gradient(180deg, #60a5fa, #2563eb); }
+  .diagram .g { --tile: linear-gradient(180deg, #4ade80, #16a34a); }
+  .diagram .n { background: transparent; box-shadow: none; }
+  .howto p { margin: 0; font-size: 13px; line-height: 1.55; color: #41636f; font-weight: 600; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ctl {
+    border: 0; border-radius: 999px; min-height: 40px; padding: 8px 16px;
+    font-size: 14px; font-weight: 800; color: #fff;
+    display: inline-flex; align-items: center; gap: 6px;
+    box-shadow: 0 3px 0 rgba(0,0,0,.18);
+    transition: transform .08s, filter .15s;
+  }
+  .ctl:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
+  .ctl svg { width: 16px; height: 16px; fill: currentColor; }
+  .ctl.restart { background: #64748b; }
+  .ctl.assist { background: #94a3b8; }
+  .ctl.assist[aria-pressed="true"] { background: #0ea5e9; }
+
+  /* ---------- overlays ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    background: rgba(18,52,66,.45);
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .overlay.show { display: flex; }
+  .panel {
+    background: #fff; border-radius: 20px; padding: 26px 30px;
+    max-width: 440px; width: 100%; text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,.3);
+    max-height: calc(100dvh - 40px); overflow-y: auto;
+  }
+  .panel h2 { margin: 0 0 10px; font-size: 26px; font-weight: 900; }
+  .panel p { margin: 0 0 12px; font-size: 14.5px; line-height: 1.7; color: #41636f; }
+  .panel .spec {
+    background: #f2fafc; border: 2px solid #dceef4; border-radius: 12px;
+    padding: 10px 14px; margin: 0 0 16px; font-size: 14px; font-weight: 700; line-height: 1.8;
+  }
+  .big-btn {
+    border: 0; border-radius: 999px; min-height: 52px; padding: 12px 40px;
+    font-size: 18px; font-weight: 900; color: #fff; background: #22c55e;
+    box-shadow: 0 4px 0 #15803d; transition: transform .08s;
+  }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #15803d; }
+  .result-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 18px;
+  }
+  .result-grid .r {
+    background: #f2fafc; border: 2px solid #dceef4; border-radius: 12px; padding: 8px 6px;
+  }
+  .result-grid .lab { font-size: 11px; font-weight: 800; color: #6d93a0; letter-spacing: .08em; }
+  .result-grid .val { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 6px; }
+    .card {
+      --bw: min(calc(100vw - 24px), calc((100dvh - 292px) * var(--cols) / var(--rows)));
+      --bw: round(down, min(calc(100vw - 24px), calc((100dvh - 292px) * var(--cols) / var(--rows))), 23px);
+      padding: 10px 10px 10px; gap: 7px; border-radius: 16px;
+    }
+    .title span { width: 27px; height: 27px; font-size: 16px; border-radius: 7px; }
+    .caption { display: none; }
+    .stat .val { font-size: 18px; }
+    .stat { padding: 2px 4px 4px; }
+    .howto p { font-size: 12px; }
+    .diagram { grid-template-columns: repeat(3, 12px); }
+    .diagram i { width: 12px; height: 12px; }
+    .ctl { padding: 7px 12px; font-size: 13px; min-height: 38px; }
+    footer { justify-content: center; }
+    .controls { justify-content: center; }
+  }
+  @media (max-height: 560px) {
+    .howto { display: none; }
+    .card { --bw: min(1080px, calc(100vw - 36px), calc((100dvh - 196px) * var(--cols) / var(--rows)));
+            --bw: round(down, min(1080px, calc(100vw - 36px), calc((100dvh - 196px) * var(--cols) / var(--rows))), 23px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cell.clearing, .stat.time .val.warn, .float-label { animation-duration: .01s; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card" id="card">
+    <header>
+      <div style="display:flex;align-items:center;">
+        <div class="title" aria-label="カラータイル">
+          <span style="background:#ef4444">カ</span><span style="background:#f97316">ラ</span><span style="background:#eab308">ー</span><span style="background:#22c55e">タ</span><span style="background:#0ea5e9">イ</span><span style="background:#8b5cf6">ル</span>
+        </div>
+        <div class="caption">待ち時間の暇つぶしに</div>
+      </div>
+      <div class="vol-wrap" id="volWrap">
+        <button type="button" class="icon-btn" id="soundBtn" aria-label="音量">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 9v6h4l5 5V4L7 9H3z"/>
+            <path class="waves" d="M16 8.8a4.5 4.5 0 0 1 0 6.4l-1.2-1.2a2.8 2.8 0 0 0 0-4L16 8.8zm2-2.8a8 8 0 0 1 0 12l-1.2-1.2a6.3 6.3 0 0 0 0-9.6L18 6z"/>
+            <path class="off-line" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+          </svg>
+        </button>
+        <div class="vol-pop" id="volPop">
+          <input type="range" id="volRange" min="0" max="100" step="1" value="80" aria-label="音量調整" />
+          <div class="vol-val" id="volVal">80</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><div class="lab">のこりタイル</div><div class="val" id="stLeft">200</div></div>
+      <div class="stat time"><div class="lab">のこり時間</div><div class="val" id="stTime">2:00</div></div>
+    </div>
+    <div class="timebar"><i id="timeFill"></i></div>
+
+    <div class="board-box" id="boardBox">
+      <div class="board" id="board" aria-label="カラータイルの盤面"></div>
+      <div class="hl-band" id="hlRow" aria-hidden="true"></div>
+      <div class="hl-band" id="hlCol" aria-hidden="true"></div>
+    </div>
+
+    <footer>
+      <div class="howto">
+        <div class="diagram" aria-hidden="true">
+          <i class="n"></i><i class="r"></i><i class="n"></i>
+          <i class="b"></i><i class="e"></i><i class="g"></i>
+          <i class="n"></i><i class="r"></i><i class="n"></i>
+        </div>
+        <p>空きマスをクリック。上下左右で最初に当たるタイルのうち、<br>同じ色が2つ以上あれば消えます（図では赤2つが消える）。</p>
+      </div>
+      <div class="controls">
+        <button type="button" class="ctl assist" id="assistBtn" aria-pressed="false">アシスト OFF</button>
+        <button type="button" class="ctl restart" id="restartBtn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V1L6 7l6 6V9a5 5 0 1 1-5 5H5a7 7 0 1 0 7-9z"/></svg>
+          やりなおし
+        </button>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- start -->
+<div class="overlay" id="startOverlay">
+  <div class="panel">
+    <h2>カラータイル</h2>
+    <p>空きマスをクリックすると、上下左右の直線上で最初に当たるタイル（最大4個）のうち、同じ色が2個以上あるタイルが消えます。全部消せるかな？</p>
+    <div class="spec">23×15・10色・タイル200個<br>120秒／ミスで-10秒</div>
+    <button type="button" class="big-btn" id="startBtn">スタート</button>
+  </div>
+</div>
+
+<!-- result -->
+<div class="overlay" id="resultOverlay">
+  <div class="panel">
+    <h2 id="resultTitle">結果</h2>
+    <div class="result-grid">
+      <div class="r"><div class="lab">消した割合</div><div class="val" id="rRate">0%</div></div>
+      <div class="r"><div class="lab">かかった時間</div><div class="val" id="rTime">0:00</div></div>
+    </div>
+    <button type="button" class="big-btn" id="againBtn">もう一回</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // 初版の配色（色覚配慮で直す前の色・雰囲気）。
+  // 各タイルは上（明）→下（濃）のグラデーションそのまま。
+  var PALETTE = [
+    'linear-gradient(180deg, #f87171, #dc2626)', // 赤
+    'linear-gradient(180deg, #fb923c, #ea580c)', // 橙
+    'linear-gradient(180deg, #fde047, #ca8a04)', // 黄
+    'linear-gradient(180deg, #4ade80, #16a34a)', // 緑
+    'linear-gradient(180deg, #2dd4bf, #0d9488)', // 青緑
+    'linear-gradient(180deg, #38bdf8, #0284c7)', // 水色
+    'linear-gradient(180deg, #60a5fa, #2563eb)', // 青
+    'linear-gradient(180deg, #c084fc, #9333ea)', // 紫
+    'linear-gradient(180deg, #f472b6, #db2777)', // 桃
+    'linear-gradient(180deg, #b45309, #78350f)'  // 茶
+  ];
+
+  // ふつう固定
+  var CFG = { cols: 23, rows: 15, tiles: 200, time: 120, miss: 10 };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var boardEl = $('board'), boardBox = $('boardBox');
+
+  var grid = [];            // -1 = empty, otherwise palette index
+  var state = 'ready';      // ready | playing | finished
+  var animating = false;
+  var cleared = 0;
+  var timeLeftMs = 0, elapsedMs = 0, lastTick = 0, timerId = null;
+  var assistOn = false;     // 行・列アシスト（初期OFF）
+  var audioCtx = null;
+  var volume = 0.8;
+  try {
+    var savedVol = localStorage.getItem('karatairu-volume');
+    if (savedVol !== null) volume = Math.min(1, Math.max(0, parseFloat(savedVol)));
+  } catch (e) {}
+
+  /* ---------- helpers ---------- */
+  function idx(r, c) { return r * CFG.cols + c; }
+  function shuffleArr(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function fmtTime(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  /* ---------- core rule ---------- */
+  // Tiles that would clear when clicking empty cell (r,c). Empty array = miss.
+  function removableAt(g, r, c) {
+    var dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+    var found = [];
+    for (var d = 0; d < 4; d++) {
+      var rr = r + dirs[d][0], cc = c + dirs[d][1];
+      while (rr >= 0 && rr < CFG.rows && cc >= 0 && cc < CFG.cols) {
+        var v = g[idx(rr, cc)];
+        if (v !== -1) { found.push({ r: rr, c: cc, color: v }); break; }
+        rr += dirs[d][0]; cc += dirs[d][1];
+      }
+    }
+    var counts = {};
+    found.forEach(function (f) { counts[f.color] = (counts[f.color] || 0) + 1; });
+    return found.filter(function (f) { return counts[f.color] >= 2; });
+  }
+  function hasMove(g) {
+    for (var r = 0; r < CFG.rows; r++) {
+      for (var c = 0; c < CFG.cols; c++) {
+        if (g[idx(r, c)] === -1 && removableAt(g, r, c).length >= 2) return true;
+      }
+    }
+    return false;
+  }
+
+  function generate() {
+    var total = CFG.cols * CFG.rows;
+    var perColor = CFG.tiles / PALETTE.length;
+    var g;
+    for (var attempt = 0; attempt < 200; attempt++) {
+      var positions = shuffleArr(Array.from({ length: total }, function (_, i) { return i; })).slice(0, CFG.tiles);
+      var bag = [];
+      PALETTE.forEach(function (_, col) {
+        for (var i = 0; i < perColor; i++) bag.push(col);
+      });
+      shuffleArr(bag);
+      g = new Array(total).fill(-1);
+      positions.forEach(function (p, i) { g[p] = bag[i]; });
+      if (hasMove(g)) return g;
+    }
+    return g;
+  }
+
+  /* ---------- sound ---------- */
+  function ensureAudio() {
+    if (volume <= 0) return null;
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+  function tone(freq, dur, type, vol, slideTo, delay) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t0 = ctx.currentTime + (delay || 0);
+    var osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    gain.gain.setValueAtTime((vol || 0.18) * volume, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+  function sndPop(n) {
+    tone(520, 0.14, 'sine', 0.22, 520 * 1.6);
+    if (n >= 3) tone(780, 0.16, 'sine', 0.16, 1040, 0.05);
+    if (n >= 4) tone(1040, 0.2, 'triangle', 0.16, 1352, 0.1);
+  }
+  function sndMiss() { tone(180, 0.22, 'sawtooth', 0.1, 90); }
+  function sndFinish(win) {
+    var notes = win ? [523, 659, 784, 1047] : [392, 330, 262];
+    notes.forEach(function (f, i) { tone(f, 0.28, 'triangle', 0.18, null, i * 0.13); });
+  }
+
+  /* ---------- volume UI ---------- */
+  function syncVolumeUI() {
+    var pct = Math.round(volume * 100);
+    $('volRange').value = pct;
+    $('volVal').textContent = pct;
+    $('soundBtn').classList.toggle('muted', volume <= 0);
+  }
+  $('volRange').addEventListener('input', function () {
+    volume = parseInt(this.value, 10) / 100;
+    try { localStorage.setItem('karatairu-volume', String(volume)); } catch (e) {}
+    syncVolumeUI();
+  });
+  $('volRange').addEventListener('change', function () {
+    if (volume > 0) { ensureAudio(); tone(660, 0.1, 'sine', 0.14); }
+  });
+  // Touch devices have no hover: tapping the speaker toggles the bar.
+  $('soundBtn').addEventListener('click', function () {
+    $('volWrap').classList.toggle('open');
+  });
+  document.addEventListener('click', function (e) {
+    if (!$('volWrap').contains(e.target)) $('volWrap').classList.remove('open');
+  });
+  syncVolumeUI();
+
+  /* ---------- rendering ---------- */
+  function render() {
+    boardEl.innerHTML = '';
+    var frag = document.createDocumentFragment();
+    for (var r = 0; r < CFG.rows; r++) {
+      for (var c = 0; c < CFG.cols; c++) {
+        var v = grid[idx(r, c)];
+        var cell = document.createElement('div');
+        cell.dataset.r = r; cell.dataset.c = c;
+        if (v === -1) {
+          cell.className = 'cell empty';
+        } else {
+          var p = PALETTE[v];
+          cell.className = 'cell tile';
+          cell.style.setProperty('--tile', p);
+        }
+        frag.appendChild(cell);
+      }
+    }
+    boardEl.appendChild(frag);
+    if (typeof hlGeom !== 'undefined') hlGeom = null;
+  }
+  function cellEl(r, c) {
+    return boardEl.children[idx(r, c)];
+  }
+  function updateStats() {
+    $('stLeft').textContent = CFG.tiles - cleared;
+    updateTime();
+  }
+  function updateTime() {
+    var fill = $('timeFill'), val = $('stTime');
+    var sec = timeLeftMs / 1000;
+    val.textContent = fmtTime(sec);
+    fill.style.width = Math.max(0, Math.min(100, sec / CFG.time * 100)) + '%';
+    var warn = sec <= 10 && state === 'playing';
+    val.classList.toggle('warn', warn);
+    fill.classList.toggle('warn', warn);
+  }
+  function floatLabel(r, c, text) {
+    var el = document.createElement('div');
+    el.className = 'float-label';
+    el.textContent = text;
+    el.style.left = ((c + 0.5) / CFG.cols * 100) + '%';
+    el.style.top = ((r + 0.5) / CFG.rows * 100) + '%';
+    boardBox.appendChild(el);
+    setTimeout(function () { el.remove(); }, 950);
+  }
+
+  /* ---------- timer ---------- */
+  function startTimer() {
+    stopTimer();
+    lastTick = performance.now();
+    timerId = setInterval(function () {
+      var now = performance.now();
+      var delta = now - lastTick;
+      lastTick = now;
+      elapsedMs += delta;
+      timeLeftMs -= delta;
+      if (timeLeftMs <= 0) {
+        timeLeftMs = 0;
+        updateTime();
+        finish('timeup');
+        return;
+      }
+      updateTime();
+    }, 50);
+  }
+  function stopTimer() {
+    if (timerId !== null) { clearInterval(timerId); timerId = null; }
+  }
+
+  /* ---------- game flow ---------- */
+  function newGame(showStart) {
+    grid = generate();
+    cleared = 0;
+    timeLeftMs = CFG.time * 1000; elapsedMs = 0;
+    animating = false;
+    stopTimer();
+    hideAllOverlays();
+    render();
+    if (showStart) {
+      state = 'ready';
+      $('startOverlay').classList.add('show');
+    } else {
+      state = 'playing';
+      startTimer();
+    }
+    updateStats();
+  }
+  function hideAllOverlays() {
+    ['startOverlay', 'resultOverlay'].forEach(function (id) {
+      $(id).classList.remove('show');
+    });
+  }
+  function startPlay() {
+    ensureAudio();
+    hideAllOverlays();
+    state = 'playing';
+    startTimer();
+    updateStats();
+  }
+  function finish(reason) {
+    if (state === 'finished') return;
+    state = 'finished';
+    stopTimer();
+    hideAllOverlays();
+    var titles = {
+      clear: '全消し！',
+      timeup: '時間切れ',
+      deadlock: '消せる場所がなくなりました'
+    };
+    $('resultTitle').textContent = titles[reason] || '結果';
+    $('rRate').textContent = Math.round(cleared / CFG.tiles * 100) + '%';
+    $('rTime').textContent = fmtTime(elapsedMs / 1000);
+    $('resultOverlay').classList.add('show');
+    sndFinish(reason === 'clear');
+    updateStats();
+  }
+
+  /* ---------- actions ---------- */
+  function onCellClick(r, c) {
+    if (state !== 'playing' || animating) return;
+    if (grid[idx(r, c)] !== -1) return; // tile click: no penalty
+    ensureAudio();
+    var rem = removableAt(grid, r, c);
+    if (rem.length < 2) {
+      // miss
+      sndMiss();
+      var cell = cellEl(r, c);
+      cell.classList.add('miss-flash');
+      setTimeout(function () { cell.classList.remove('miss-flash'); }, 450);
+      timeLeftMs -= CFG.miss * 1000;
+      floatLabel(Math.max(0, r - 1), c, '-' + CFG.miss + '秒');
+      if (timeLeftMs <= 0) {
+        timeLeftMs = 0;
+        animating = true;
+        updateStats();
+        setTimeout(function () { animating = false; finish('timeup'); }, 500);
+      } else {
+        updateStats();
+      }
+      return;
+    }
+    // success
+    animating = true;
+    cleared += rem.length;
+    sndPop(rem.length);
+    rem.forEach(function (f) { cellEl(f.r, f.c).classList.add('clearing'); });
+    updateStats();
+    setTimeout(function () {
+      rem.forEach(function (f) { grid[idx(f.r, f.c)] = -1; });
+      animating = false;
+      render();
+      updateStats();
+      if (state !== 'playing') return;
+      if (cleared >= CFG.tiles) finish('clear');
+      else if (!hasMove(grid)) finish('deadlock');
+    }, 300);
+  }
+
+  /* ---------- events ---------- */
+  boardEl.addEventListener('click', function (e) {
+    var cell = e.target.closest('.cell');
+    if (!cell) return;
+    onCellClick(parseInt(cell.dataset.r, 10), parseInt(cell.dataset.c, 10));
+  });
+  /* 行・列ハイライト：2枚の帯を transform: translate3d で動かすだけ。
+     pointermove は requestAnimationFrame で1フレームに1回へまとめ、
+     行・列が変わったときだけ更新する。盤面の寸法はキャッシュし、
+     リサイズ時だけ測り直す。 */
+  var hlRow = $('hlRow'), hlCol = $('hlCol');
+  var hlGeom = null, hlR = -1, hlC = -1, hlQueued = false, hlLastEvent = null;
+  function measureBoard() {
+    /* タイルはマス内88%で中央配置されるため、セル要素の offsetWidth/Left は
+       タイルか空きかで変わってしまう。盤面全体の寸法から1マスを割り出す。 */
+    var bw = boardEl.clientWidth, bh = boardEl.clientHeight;
+    if (!bw || !bh) { hlGeom = null; return; }
+    var cw = bw / CFG.cols, ch = bh / CFG.rows;
+    hlGeom = {
+      x0: 0, y0: 0, cw: cw, ch: ch, stepX: cw, stepY: ch,
+      boardW: bw, boardH: bh
+    };
+    hlRow.style.width = bw + 'px';
+    hlRow.style.height = ch + 'px';
+    hlCol.style.width = cw + 'px';
+    hlCol.style.height = bh + 'px';
+  }
+  /* 盤面の左上をデバイスピクセルの格子に合わせる。中央寄せで 0.5px ずれた
+     位置に置かれると、タイルの輪郭がにじんで見える。 */
+  function snapBoard() {
+    boardBox.style.left = '0px';
+    boardBox.style.top = '0px';
+    var rect = boardBox.getBoundingClientRect();
+    var step = 1 / (window.devicePixelRatio || 1);
+    var dx = Math.round(rect.left / step) * step - rect.left;
+    var dy = Math.round(rect.top / step) * step - rect.top;
+    boardBox.style.left = dx + 'px';
+    boardBox.style.top = dy + 'px';
+  }
+  function hideHl() {
+    hlR = -1; hlC = -1;
+    hlRow.classList.remove('on');
+    hlCol.classList.remove('on');
+  }
+  function applyHl() {
+    hlQueued = false;
+    var e = hlLastEvent;
+    if (!e || !assistOn || state !== 'playing') { hideHl(); return; }
+    if (!hlGeom) measureBoard();
+    if (!hlGeom) return;
+    var rect = boardEl.getBoundingClientRect();
+    var x = e.clientX - rect.left - hlGeom.x0;
+    var y = e.clientY - rect.top - hlGeom.y0;
+    var c = Math.floor(x / hlGeom.stepX);
+    var r = Math.floor(y / hlGeom.stepY);
+    if (r < 0 || r >= CFG.rows || c < 0 || c >= CFG.cols) { hideHl(); return; }
+    if (r === hlR && c === hlC) return; // 同じマス内では何もしない
+    hlR = r; hlC = c;
+    hlRow.style.transform = 'translate3d(' + hlGeom.x0 + 'px,' + (hlGeom.y0 + r * hlGeom.stepY) + 'px,0)';
+    hlCol.style.transform = 'translate3d(' + (hlGeom.x0 + c * hlGeom.stepX) + 'px,' + hlGeom.y0 + 'px,0)';
+    hlRow.classList.add('on');
+    hlCol.classList.add('on');
+  }
+  boardEl.addEventListener('pointermove', function (e) {
+    if (!assistOn) return;
+    hlLastEvent = e;
+    if (!hlQueued) { hlQueued = true; requestAnimationFrame(applyHl); }
+  }, { passive: true });
+  boardEl.addEventListener('pointerleave', function () {
+    hlLastEvent = null;
+    hideHl();
+  });
+  window.addEventListener('resize', function () {
+    hlGeom = null; hlR = -1; hlC = -1;
+    snapBoard();
+  });
+
+  $('assistBtn').addEventListener('click', function () {
+    assistOn = !assistOn;
+    this.setAttribute('aria-pressed', String(assistOn));
+    this.textContent = assistOn ? 'アシスト ON' : 'アシスト OFF';
+    if (!assistOn) { hlLastEvent = null; hideHl(); }
+  });
+  $('startBtn').addEventListener('click', startPlay);
+  $('restartBtn').addEventListener('click', function () {
+    newGame(state === 'ready');
+    if (state === 'playing') ensureAudio();
+  });
+  $('againBtn').addEventListener('click', function () { newGame(false); ensureAudio(); });
+
+  /* 親画面で閉じられたら／タブが隠れたらタイマーを止め、戻ったら続きから再開する */
+  var pauseReasons={};
+  function syncPause(){
+    var paused=Object.keys(pauseReasons).length>0;
+    if(paused) stopTimer();
+    else if(state==='playing') startTimer();
+  }
+  window.addEventListener('message',function(e){
+    if(!e.data) return;
+    if(e.data.type==='colortile-pause'){ pauseReasons.parent=1; syncPause(); }
+    else if(e.data.type==='colortile-resume'){ delete pauseReasons.parent; syncPause(); }
+  });
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden) pauseReasons.hidden=1; else delete pauseReasons.hidden;
+    syncPause();
+  });
+
+  newGame(true);
+  snapBoard();
+})();
+</script>
+</body>
+</html>

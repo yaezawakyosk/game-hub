@@ -3251,8 +3251,9 @@ $("phase-panel").addEventListener("click", function(e){
 });
 </script>
 <style>
-#mini-btn{position:fixed;left:14px;bottom:14px;z-index:900;display:none;padding:11px 18px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
-#mini-btn:focus{outline:none}
+#mini-btn,#colortile-btn{position:fixed;left:14px;bottom:14px;z-index:900;display:none;padding:11px 18px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#mini-btn:focus,#colortile-btn:focus{outline:none}
+#colortile-btn{left:132px;background:#7dd3fc;color:#082f49}
 #mini-overlay{position:fixed;inset:0;z-index:950;display:none;background:#101827;padding:0}
 #mini-overlay.open{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:58px;box-sizing:border-box}
 #mini-frame{flex:1;width:100%;height:100%;border:0;background:#101827}
@@ -3260,26 +3261,35 @@ $("phase-panel").addEventListener("click", function(e){
 #mini-close:focus{outline:none}
 </style>
 <button id="mini-btn" type="button">暇つぶし</button>
+<button id="colortile-btn" type="button">カラータイル</button>
 <div id="mini-overlay">
   <iframe id="mini-frame" title="暇つぶしミニゲーム"></iframe>
   <button id="mini-close" type="button">閉じる</button>
 </div>
 <script>
 (function(){
-  var btn=document.getElementById("mini-btn"), ov=document.getElementById("mini-overlay"),
+  var btn=document.getElementById("mini-btn"), ctBtn=document.getElementById("colortile-btn"),
+      ov=document.getElementById("mini-overlay"),
       frame=document.getElementById("mini-frame");
-  window.closeMiniGame=function(){
-    if(!ov.classList.contains("open")) return;
-    ov.classList.remove("open");
+  function pauseFrame(){
     /* Pause the game inside the frame too, so it does not keep
        falling (or keep voicing) behind the POKETEN screen. */
     try{ frame.contentWindow.postMessage({type:"poketen-minigame-pause"},"*"); }catch(e){}
+    try{ frame.contentWindow.postMessage({type:"colortile-pause"},"*"); }catch(e){}
+  }
+  window.closeMiniGame=function(){
+    if(!ov.classList.contains("open")) return;
+    ov.classList.remove("open");
+    pauseFrame();
     if(document.activeElement===frame) frame.blur();
   };
-  btn.addEventListener("click",function(){
-    if(!frame.getAttribute("src")) frame.setAttribute("src","minigame.html");
-    ov.classList.add("open"); btn.blur();
-  });
+  function openMini(src,btnEl){
+    if(frame.getAttribute("src")!==src){ pauseFrame(); frame.setAttribute("src",src); }
+    else { try{ frame.contentWindow.postMessage({type:"colortile-resume"},"*"); }catch(e){} }
+    ov.classList.add("open"); btnEl.blur();
+  }
+  btn.addEventListener("click",function(){ openMini("minigame.html?v=20261222e",btn); });
+  ctBtn.addEventListener("click",function(){ openMini("../shared/colortile.html?v=20261222e",ctBtn); });
   document.getElementById("mini-close").addEventListener("click",function(){
     window.closeMiniGame(); this.blur();
   });
@@ -3288,6 +3298,7 @@ $("phase-panel").addEventListener("click", function(e){
     /* 全質問終了後、親の最終回答を待つ子だけ表示（親・質問途中は出さない） */
     var canPlay=!!(st&&st.phase==="final"&&me.id&&st.parentId&&me.id!==st.parentId);
     btn.style.display=canPlay?"block":"none";
+    ctBtn.style.display=canPlay?"block":"none";
     if(!canPlay&&ov.classList.contains("open")) window.closeMiniGame();
   },500);
 })();
