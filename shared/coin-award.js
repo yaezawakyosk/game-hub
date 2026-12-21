@@ -35,8 +35,10 @@ window.HubCoins = (function () {
     } catch (e) { /* 加算に失敗してもゲーム進行は止めない */ }
     return true;
   }
+  /* コインのマークはガチャページ（#gems::before）と同じ金色の丸に統一 */
+  var COIN_MARK = '<span aria-hidden="true" style="display:inline-block;width:.85em;height:.85em;border-radius:50%;margin-right:.4em;vertical-align:-.1em;background:radial-gradient(circle at 35% 30%,#fff7c4,#ffc83d 55%,#b87510);box-shadow:0 0 0 1px #7a4a00"></span>';
   function markReceived(el, award) {
-    el.textContent = "🪙 コイン +" + award.amount;
+    el.innerHTML = COIN_MARK + "コイン +" + award.amount;
     el.removeAttribute("data-hub-coin-login");
     el.removeAttribute("title");
     el.style.cursor = "default";
@@ -67,11 +69,11 @@ window.HubCoins = (function () {
     var style = 'margin:16px auto 4px;width:fit-content;max-width:100%;padding:10px 22px;border-radius:999px;' +
       'background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);color:#2b1d00;font-weight:900;font-size:17px;' +
       'box-shadow:0 6px 18px rgba(0,0,0,.35);text-align:center';
-    if (loggedIn()) return '<div style="' + style + '">🪙 コイン +' + award.amount + "</div>";
+    if (loggedIn()) return '<div style="' + style + '">' + COIN_MARK + "コイン +" + award.amount + "</div>";
     /* 未ログイン: クリックでログイン／アカウント作成モーダルを開くボタンにする */
     return '<button type="button" data-hub-coin-login="' + award.id + '" data-hub-coin-amount="' + award.amount + '"' +
       ' title="ログイン／アカウント作成" style="display:block;border:0;font-family:inherit;cursor:pointer;' + style + '">' +
-      "🪙 ログインするとコイン +" + award.amount + " もらえます</button>";
+      COIN_MARK + "ログインするとコイン +" + award.amount + " もらえます</button>";
   }
   return { makeAward: makeAward, ensureAward: ensureAward, claim: claim, html: html };
 })();

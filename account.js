@@ -1034,7 +1034,7 @@
         '<div class="gh-me">' + avatarHTML(p, 56) +
           '<div><div class="gh-myname">' + escapeHtml(p.name) + '</div>' +
           '<div class="gh-note">所持アイコン ' + ownedCount + ' / ' + ICONS.length + '</div></div>' +
-          '<div class="gh-coins">🪙 ' + (p.coins || 0) + '</div></div>' +
+          '<div class="gh-coins"><span aria-hidden="true" style="display:inline-block;width:.85em;height:.85em;border-radius:50%;margin-right:.4em;vertical-align:-.1em;background:radial-gradient(circle at 35% 30%,#fff7c4,#ffc83d 55%,#b87510);box-shadow:0 0 0 1px #7a4a00"></span>' + (p.coins || 0) + '</div></div>' +
         '<div class="gh-actions">' +
           '<button type="button" class="gh-btn sub" id="gh-daily"' + (state.busy ? ' disabled' : '') + '>デイリー +' + DAILY_COINS + 'コイン</button>' +
           '<button type="button" class="gh-btn ghost" id="gh-logout"' + (state.busy ? ' disabled' : '') + '>ログアウト</button>' +

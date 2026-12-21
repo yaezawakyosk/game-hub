@@ -452,24 +452,32 @@ window.HubAvatar = (function(){
     var style = document.createElement("style");
     style.textContent =
       "#hubBar{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:72px;z-index:80;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 88px);background:rgba(11,18,34,.78);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:4px 5px 4px 8px;backdrop-filter:blur(6px);color:#f5f7ff;font-family:inherit}" +
-      "#hubBar .self{display:flex;align-items:center;gap:5px;font-weight:800;font-size:12.5px;min-width:0}" +
+      "#hubBar .self{display:flex;align-items:center;gap:5px;font-weight:800;font-size:12.5px;line-height:1;min-width:0}" +
       "#hubBar .self .nm{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
-      "#hubBar .gbtn{padding:7px 11px;border-radius:999px;font-weight:800;font-size:12.5px;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);border:0;cursor:pointer;white-space:nowrap}" +
+      "#hubBar .gbtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:32px;min-height:32px;margin:0;padding:0 14px;border:0;border-radius:999px;font-family:inherit;font-weight:800;font-size:13px;line-height:1;letter-spacing:0;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);box-shadow:none;cursor:pointer;white-space:nowrap;text-decoration:none}" +
       "#hubBar .gbtn:disabled{opacity:.55;cursor:not-allowed;color:#8b93a7;background:linear-gradient(180deg,#3a4152,#252b38);filter:grayscale(1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}" +
-      "#hubBar .coins{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;z-index:81;display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;font-weight:900;font-size:12.5px;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);white-space:nowrap;font-variant-numeric:tabular-nums}" +
-      "#hubBar .coins[hidden]{display:none}" +
-      "#hubBar .bbtn{padding:7px 10px;border-radius:999px;font-weight:800;font-size:12.5px;color:#eaf0ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);cursor:pointer;white-space:nowrap}" +
+      "#hubBarCoins{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;z-index:81;display:inline-flex;align-items:center;box-sizing:border-box;height:32px;min-height:32px;gap:6px;padding:0 12px;border-radius:999px;border:1px solid rgba(201,162,74,.55);font-weight:900;font-size:13px;line-height:1;color:#ffe08a;background:linear-gradient(#2c1650,#1a0c34);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 6px 18px rgba(0,0,0,.35);white-space:nowrap;font-variant-numeric:tabular-nums}" +
+      "#hubBarCoins::before{content:\"\";flex:none;width:.85em;height:.85em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c4,#ffc83d 55%,#b87510);box-shadow:0 0 0 1px #7a4a00}" +
+      "#hubBarCoins[hidden]{display:none}" +
+      "#hubBar .bbtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:32px;min-height:32px;margin:0;padding:0 12px;border-radius:999px;font-family:inherit;font-weight:800;font-size:13px;line-height:1;letter-spacing:0;color:#eaf0ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);box-shadow:none;cursor:pointer;white-space:nowrap}" +
       /* ゲーム中は名前だけ畳んで小さくし、ガチャボタンは見えたまま暗く無効化する */
       "#hubBar.started .self .nm{display:none}" +
-      "@media(max-width:640px){#hubBar{right:68px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn,#hubBar .bbtn{padding:6px 9px;font-size:12px}}";
+      "@media(max-width:640px){#hubBarCoins{left:10px;height:30px;min-height:30px;padding:0 10px;font-size:12.5px}#hubBar{right:68px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn{height:30px;min-height:30px;padding:0 10px;font-size:12px}#hubBar .bbtn{height:30px;min-height:30px;padding:0 9px;font-size:12px}}";
     document.head.appendChild(style);
     var bar = document.createElement("div");
     bar.id = "hubBar";
     bar.innerHTML = '<span class="self" id="hubBarSelf"></span>' +
-      '<span class="coins" id="hubBarCoins" hidden title="所持コイン"></span>' +
       '<button class="gbtn" id="hubBarGacha" type="button">ガチャ</button>' +
       '<button class="bbtn" id="hubBarBack" type="button">ゲーム置き場へ</button>';
     document.body.appendChild(bar);
+    /* コインは左上に固定する。#hubBar の backdrop-filter が position:fixed の
+       基準になってしまうため、バーの中に入れると左上ではなくバーの左端
+       （アイコン・名前の上）に重なってしまう。必ずバーの外（body直下）に置く。 */
+    var coinsEl = document.createElement("span");
+    coinsEl.id = "hubBarCoins";
+    coinsEl.hidden = true;
+    coinsEl.title = "所持コイン";
+    document.body.appendChild(coinsEl);
     /* ゲーム中の離脱確認（オンラインゲーム用）。
        動作ごとにメッセージを分ける:
        - 「ゲーム置き場へ」ボタン: 自前ポップアップ
@@ -615,12 +623,12 @@ window.HubAvatar = (function(){
       if (open !== lastOpen){ lastOpen = open; try { if (opts.onPresence) opts.onPresence(open); } catch(e){} }
     }
     function updateCoins(){
-      var el = bar.querySelector("#hubBarCoins");
+      var el = document.getElementById("hubBarCoins");
       if (!el) return;
       var coins = coinBalance();
       if (coins == null) { el.hidden = true; el.textContent = ""; return; }
       el.hidden = false;
-      el.textContent = "🪙 " + Number(coins).toLocaleString("ja-JP");
+      el.textContent = Number(coins).toLocaleString("ja-JP"); /* マークはCSSの金色の丸（ガチャページと共通） */
       el.setAttribute("aria-label", "所持コイン " + coins);
     }
     window.addEventListener("hub-coins-changed", updateCoins);
