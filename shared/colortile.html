@@ -405,6 +405,7 @@
   var animating = false;
   var cleared = 0;
   var timeLeftMs = 0, elapsedMs = 0, lastTick = 0, timerId = null;
+  var pendingFinish = null; // 一時停止中に確定した終了（再開時に結果を出す）
   var assistOn = false;     // 行・列アシスト（初期OFF）
   var audioCtx = null;
   var volume = 0.8;
@@ -580,8 +581,33 @@
   }
 
   /* ---------- timer ---------- */
+  /* 親画面で閉じられたら／タブが隠れたら一時停止する。
+     盤面と残り時間はそのまま残り、開き直すと続きから再開する。
+     理由を分けて持つので、閉じたままタブを切り替えて戻っても
+     勝手に再開しない */
+  var pauseReasons = {};
+  function isPaused() { return Object.keys(pauseReasons).length > 0; }
+  function syncPause() {
+    if (isPaused()) { stopTimer(); return; }
+    if (pendingFinish) {
+      var reason = pendingFinish; pendingFinish = null;
+      finish(reason);
+      return;
+    }
+    if (state === 'playing') startTimer();
+  }
+  window.addEventListener('message', function (e) {
+    if (!e.data) return;
+    if (e.data.type === 'colortile-pause') { pauseReasons.parent = 1; syncPause(); }
+    else if (e.data.type === 'colortile-resume') { delete pauseReasons.parent; syncPause(); }
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) pauseReasons.hidden = 1; else delete pauseReasons.hidden;
+    syncPause();
+  });
   function startTimer() {
     stopTimer();
+    if (isPaused() || pendingFinish) return; // 一時停止中はタイマーを進めない
     lastTick = performance.now();
     timerId = setInterval(function () {
       var now = performance.now();
@@ -608,6 +634,7 @@
     cleared = 0;
     timeLeftMs = CFG.time * 1000; elapsedMs = 0;
     animating = false;
+    pendingFinish = null;
     stopTimer();
     hideAllOverlays();
     render();
@@ -634,6 +661,10 @@
   }
   function finish(reason) {
     if (state === 'finished') return;
+    /* 消去アニメーション中などに親画面で閉じられたら、結果表示と音は
+       出さずに保留し、開き直したときにそのまま結果を出す */
+    if (isPaused()) { pendingFinish = reason; stopTimer(); return; }
+    pendingFinish = null;
     state = 'finished';
     stopTimer();
     hideAllOverlays();
@@ -652,7 +683,7 @@
 
   /* ---------- actions ---------- */
   function onCellClick(r, c) {
-    if (state !== 'playing' || animating) return;
+    if (state !== 'playing' || animating || isPaused() || pendingFinish) return;
     if (grid[idx(r, c)] !== -1) return; // tile click: no penalty
     ensureAudio();
     var rem = removableAt(grid, r, c);
@@ -780,23 +811,6 @@
     if (state === 'playing') ensureAudio();
   });
   $('againBtn').addEventListener('click', function () { newGame(false); ensureAudio(); });
-
-  /* 親画面で閉じられたら／タブが隠れたらタイマーを止め、戻ったら続きから再開する */
-  var pauseReasons={};
-  function syncPause(){
-    var paused=Object.keys(pauseReasons).length>0;
-    if(paused) stopTimer();
-    else if(state==='playing') startTimer();
-  }
-  window.addEventListener('message',function(e){
-    if(!e.data) return;
-    if(e.data.type==='colortile-pause'){ pauseReasons.parent=1; syncPause(); }
-    else if(e.data.type==='colortile-resume'){ delete pauseReasons.parent; syncPause(); }
-  });
-  document.addEventListener('visibilitychange',function(){
-    if(document.hidden) pauseReasons.hidden=1; else delete pauseReasons.hidden;
-    syncPause();
-  });
 
   newGame(true);
   snapBoard();

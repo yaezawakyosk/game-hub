@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261222g"></script>
-<script src="../shared/room-peer.js?v=20261222g"></script>
+<script src="../shared/peerjs.min.js?v=20261222h"></script>
+<script src="../shared/room-peer.js?v=20261222h"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -516,11 +516,11 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261222g">
-<script src="../shared/deco.js?v=20261222g"></script>
-<script src="../shared/hub-avatar.js?v=20261222g"></script>
-<script src="../account.js?v=20261222g"></script>
-<script src="../shared/coin-award.js?v=20261222g"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261222h">
+<script src="../shared/deco.js?v=20261222h"></script>
+<script src="../shared/hub-avatar.js?v=20261222h"></script>
+<script src="../account.js?v=20261222h"></script>
+<script src="../shared/coin-award.js?v=20261222h"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
 .members[hidden]{display:none!important}
@@ -1704,6 +1704,16 @@ function isResolved(state, childId){
 function undecidedIds(state){
   return state.childIds.filter(function(id){ return !isResolved(state, id); });
 }
+/* 親の最終回答が完了したか。最終回答が入っても全員の○/×判定が
+   そろうまでは phase は "final" のままなので、phase だけでは
+   「回答待ちが終わった」ことが分からない。final に入る時点では
+   未確定の子が必ず残っているため、final で未確定が0人になったら
+   親の最終回答が入った（＝子の待ち時間は終了）とみなせる。
+   未確定の子が切断・キックでいなくなった場合も同じく待ち時間終了。 */
+function finalAnswerDone(state){
+  return !!(state && state.phase === "final" && state.childIds &&
+    state.childIds.length && undecidedIds(state).length === 0);
+}
 /* 折り返し回答の対象（まだ一度も回答されていない子） */
 function halfwayTargetIds(state){
   return state.childIds.filter(function(id){ return !isDecided(state, id); });
@@ -2286,7 +2296,12 @@ var lastSeenRoundPhase = "";
 function noteState(state){
   var key = state.round + ":" + state.phase;
   if (state.phase === "secret" && lastSeenRoundPhase !== key) resetMyRoundSecrets();
-  var miniKey = key + ":" + (state.history ? state.history.length : 0);
+  /* 待ち時間サブゲームは、フェーズが変わったときだけでなく、親の
+     最終回答が入った瞬間（判定待ちで phase はまだ final）にも閉じる。
+     判定演出・答え合わせがサブゲームの裏で進んで見逃すのを防ぐ。
+     親が替わった場合も閉じる。 */
+  var miniKey = key + ":" + (state.parentId || "") + ":" +
+    (finalAnswerDone(state) ? "answered" : "waiting");
   if (window.__miniKey && window.__miniKey !== miniKey && window.closeMiniGame) window.closeMiniGame();
   window.__miniKey = miniKey;
   if (state.phase === "lobby" || state.phase === "finalResult"){
@@ -3668,18 +3683,34 @@ $("phase-panel").addEventListener("click", function(e){
   }
   window.closeMiniGame=function(){
     testOpen=false; /* TEST-ONLY */
-    if(!ov.classList.contains("open")) return;
     ov.classList.remove("open");
+    /* 開いていなかった場合も必ず一時停止を送る（閉じた裏でタイマーや
+       音が進み続けないように。何度送っても害はない） */
     pauseFrame();
     if(document.activeElement===frame) frame.blur();
   };
   function openMini(src,btnEl){
     if(frame.getAttribute("src")!==src){ pauseFrame(); frame.setAttribute("src",src); }
-    else { try{ frame.contentWindow.postMessage({type:"colortile-resume"},"*"); }catch(e){} }
+    else {
+      /* 同じサブゲームを開き直すときは一時停止を解除する。
+         カラータイルはタイマーが続きから再開し、暇つぶしは
+         一時停止画面の「つづける」を押せるようになる */
+      try{ frame.contentWindow.postMessage({type:"colortile-resume"},"*"); }catch(e){}
+      try{ frame.contentWindow.postMessage({type:"poketen-minigame-resume"},"*"); }catch(e){}
+    }
     ov.classList.add("open"); btnEl.blur();
   }
-  btn.addEventListener("click",function(){ openMini("minigame.html?v=20261222g",btn); });
-  ctBtn.addEventListener("click",function(){ openMini("../shared/colortile.html?v=20261222g",ctBtn); });
+  /* 全質問終了後、親の最終回答を待っている子だけが遊べる。
+     親の回答が入った後は判定中でも遊べない（ボタンも出さない） */
+  function isWaitingChild(){
+    var st=(typeof me!=="undefined")?me.state:null;
+    if(!(st&&st.phase==="final"&&me.id&&st.parentId&&me.id!==st.parentId)) return false;
+    if(!st.childIds||st.childIds.indexOf(me.id)<0) return false;
+    if(typeof finalAnswerDone==="function"&&finalAnswerDone(st)) return false;
+    return true;
+  }
+  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261222h",btn); });
+  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261222h",ctBtn); });
   /* TEST-ONLY START: 入室画面のテスト入口（本番公開前に削除する）。
      本編と同じオーバーレイ・同じURLで開くので、子の待ち時間と
      同じ画面・同じ再開／一時停止の動きを確認できる。 */
@@ -3687,8 +3718,8 @@ $("phase-panel").addEventListener("click", function(e){
     el.addEventListener("click",function(){
       testOpen=true;
       openMini(el.getAttribute("data-test-mini")==="colortile"
-        ? "../shared/colortile.html?v=20261222g"
-        : "minigame.html?v=20261222g", el);
+        ? "../shared/colortile.html?v=20261222h"
+        : "minigame.html?v=20261222h", el);
     });
   });
   /* TEST-ONLY END */
@@ -3696,13 +3727,19 @@ $("phase-panel").addEventListener("click", function(e){
     window.closeMiniGame(); this.blur();
   });
   setInterval(function(){
-    /* TEST-ONLY: テスト入口から開いている間は自動で閉じない */
-    if(testOpen){ btn.style.display="none"; ctBtn.style.display="none"; return; }
-    var st=(typeof me!=="undefined")?me.state:null;
-    /* 全質問終了後、親の最終回答を待つ子だけ表示（親・質問途中は出さない） */
-    var canPlay=!!(st&&st.phase==="final"&&me.id&&st.parentId&&me.id!==st.parentId);
+    /* TEST-ONLY: 入室前のテスト入口から開いている間は自動で閉じない。
+       ただし部屋に入った（入室・1人プレイ開始）後はテスト扱いをやめ、
+       本編と同じ自動クローズを効かせる。閉じれば元の画面に戻る */
+    if(testOpen&&!(typeof me!=="undefined"&&me.roomCode)){
+      btn.style.display="none"; ctBtn.style.display="none"; return;
+    }
+    testOpen=false; /* TEST-ONLY */
+    var canPlay=isWaitingChild();
     btn.style.display=canPlay?"block":"none";
     ctBtn.style.display=canPlay?"block":"none";
+    /* 待ち時間でなくなったら（親の最終回答完了・答え合わせ・結果発表
+       など）開いているサブゲームを閉じてPOKETEN側へ戻す。
+       状態受信時の noteState でも即座に閉じるので、これは保険 */
     if(!canPlay&&ov.classList.contains("open")) window.closeMiniGame();
   },500);
 })();

@@ -462,15 +462,39 @@ window.HubAvatar = (function(){
       "#hubBar .self .nm{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
       "#hubBar .gbtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:32px;min-height:32px;margin:0;padding:0 14px;border:0;border-radius:999px;font-family:inherit;font-weight:800;font-size:13px;line-height:1;letter-spacing:0;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);box-shadow:none;cursor:pointer;white-space:nowrap;text-decoration:none}" +
       "#hubBar .gbtn:disabled{opacity:.55;cursor:not-allowed;color:#8b93a7;background:linear-gradient(180deg,#3a4152,#252b38);filter:grayscale(1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}" +
-      "#hubTopLeft{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;z-index:81;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px)}" +
-      "#hubGameLogo{display:inline-flex;align-items:center;box-sizing:border-box;height:32px;padding:0 12px;border-radius:999px;background:rgba(11,18,34,.78);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px);font-weight:900;font-size:14px;line-height:1;letter-spacing:.02em;color:#f5f7ff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.45)}" +
+      "#hubTopLeft{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;z-index:81;display:flex;align-items:center;gap:8px;height:40px;max-width:calc(100vw - 24px)}" +
+      /* 左上ロゴ: 各ゲームのタイトルロゴそのものを複製して縮小した完成形の静止表示。
+         ただのタイトル文字ピルにはしない。枠・背景は付けず、ロゴの絵柄だけを出す。
+         高さは右上バー（32pxボタン＋上下パディング＝40px）と揃え、コインはその右。 */
+      "#hubGameLogo{position:relative;flex:none;display:flex;align-items:center;height:40px;pointer-events:none}" +
+      "#hubGameLogo.hub-logo-hidden{visibility:hidden}" + /* 隠しても枠は残し、コインの位置を動かさない */
+      "#hubGameLogo .hub-logo-scale{position:relative;flex:none}" +
+      "#hubGameLogo .hub-logo-clone{position:absolute;left:0;top:0;margin:0!important;transform-origin:0 0;width:max-content!important;max-width:none!important}" +
+      "#hubGameLogo *{animation:none!important;transition:none!important}" +
+      /* 複製側は画面幅に連動させず本来の大きさで測ってから縮小する。
+         アニメーションの途中・開始状態ではなく完成形になるよう各ゲーム分を固定する */
+      "#hubGameLogo[data-game=poketap] .pt-logo-wrap{width:620px!important}" +
+      "#hubGameLogo[data-game=poketen] .pten-logo{--pten-size:124px;--pten-mag:172px}" +
+      "#hubGameLogo[data-game=poketen] .pten-ghost{display:none!important}" + /* 薄い「？」は背景の飾りでロゴではない */
+      "#hubGameLogo[data-game=poketen] .pten-word .pten-l{transform:none!important;opacity:1!important}" +
+      "#hubGameLogo[data-game=poketen] .pten-zoom-num{transform:scale(1)!important;opacity:1!important}" +
+      "#hubGameLogo[data-game=dasen] .dasen-logo{width:760px!important;max-width:none!important}" +
+      "#hubGameLogo[data-game=dasen] .dl-catch{display:none!important}" + /* タイルと同じくキャッチコピーは出さない */
+      "#hubGameLogo[data-game=hitokotoba] .hero{padding:0!important}" +
+      "#hubGameLogo[data-game=hitokotoba] .hero h1{gap:10px!important}" +
+      "#hubGameLogo[data-game=hitokotoba] .hero h1 .ch{width:86px!important;height:76px!important;font-size:54px!important;border-radius:30px!important;transform:rotate(var(--r)) translateY(var(--y))!important}" +
+      "#hubGameLogo[data-game=esiritori] .esiri-logo{width:470px!important}" +
+      "#hubGameLogo[data-game=esiritori] .esi-chain{stroke-dashoffset:0!important}" +
+      "#hubGameLogo[data-game=esiritori] .esi-pencil{opacity:1!important;transform:translate(312px,60px)!important}" +
+      "#hubGameLogo[data-game=fivebomber] .game-title{width:800px!important}" +
+      "#hubGameLogo[data-game=hilo] .logo{font-size:48px!important;margin:0!important}" +
       "#hubBarCoins{display:inline-flex;align-items:center;box-sizing:border-box;height:32px;min-height:32px;gap:6px;padding:0 12px;border-radius:999px;border:1px solid rgba(201,162,74,.55);font-weight:900;font-size:13px;line-height:1;color:#ffe08a;background:linear-gradient(#2c1650,#1a0c34);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 6px 18px rgba(0,0,0,.35);white-space:nowrap;font-variant-numeric:tabular-nums}" +
       "#hubBarCoins::before{content:\"\";flex:none;width:.85em;height:.85em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c4,#ffc83d 55%,#b87510);box-shadow:0 0 0 1px #7a4a00}" +
       "#hubBarCoins[hidden]{display:none}" +
       "#hubBar .bbtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:32px;min-height:32px;margin:0;padding:0 12px;border-radius:999px;font-family:inherit;font-weight:800;font-size:13px;line-height:1;letter-spacing:0;color:#eaf0ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);box-shadow:none;cursor:pointer;white-space:nowrap}" +
       /* ゲーム中は名前だけ畳んで小さくし、ガチャボタンは見えたまま暗く無効化する */
       "#hubBar.started .self .nm{display:none}" +
-      "@media(max-width:640px){#hubTopLeft{left:10px;gap:6px}#hubGameLogo{height:30px;padding:0 9px;font-size:12px}#hubBarCoins{height:30px;min-height:30px;padding:0 10px;font-size:12.5px}#hubBar{right:68px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn{height:30px;min-height:30px;padding:0 10px;font-size:12px}#hubBar .bbtn{height:30px;min-height:30px;padding:0 9px;font-size:12px}}";
+      "@media(max-width:640px){#hubTopLeft{left:10px;gap:6px;height:38px}#hubGameLogo{height:38px}#hubBarCoins{height:30px;min-height:30px;padding:0 10px;font-size:12.5px}#hubBar{right:68px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn{height:30px;min-height:30px;padding:0 10px;font-size:12px}#hubBar .bbtn{height:30px;min-height:30px;padding:0 9px;font-size:12px}}";
     document.head.appendChild(style);
     var bar = document.createElement("div");
     bar.id = "hubBar";
@@ -481,25 +505,141 @@ window.HubAvatar = (function(){
     /* コインは左上に固定する。#hubBar の backdrop-filter が position:fixed の
        基準になってしまうため、バーの中に入れると左上ではなくバーの左端
        （アイコン・名前の上）に重なってしまう。必ずバーの外（body直下）に置く。 */
-    /* 左上: 現在のゲームのロゴ、その右に所持コイン（被らないよう横並び） */
+    /* 左上: 現在のゲームのロゴ、その右に所持コイン（被らないよう横並び）。
+       ロゴはタイトル画面／トップタイルと同じ実物（各ページのタイトルロゴ要素）を
+       複製して完成形のまま縮小表示する。文字だけのピルにはしない。
+       本来のロゴと重なる配置になったときだけ左上ロゴを隠す（枠は残すので
+       コインの位置は動かない）。タイトル画面の中央ロゴは左上より下にあるため
+       通常は重ならず、狭い・低い画面で近づいた場合だけ自動で退く。 */
     var topLeft = document.createElement("div");
     topLeft.id = "hubTopLeft";
-    var LOGOS = {
-      poketap: '<span style="color:#ffd83d">Poke</span><span style="color:#ff5a5a">Tap</span><span style="color:#5ab0ff">!</span>',
-      poketen: '<span style="color:#ffffff">POKE</span><span style="color:#ffd83d">TEN</span>',
-      dasen: '打線組んだ',
-      hitokotoba: 'ヒトコトバ',
-      esiritori: '<span style="color:#ffd83d">絵</span>しりとり',
-      fivebomber: 'ファイブボンバー',
-      hilo: '<span style="color:#ffd83d">Poke</span>Hi-Lo'
+    var LOGO_DEFS = {
+      poketap:    { name: "PokeTap!",       sel: ".pt-logo-wrap" },
+      poketen:    { name: "POKETEN",        sel: ".pten-logo" },
+      dasen:      { name: "打線組んだ",     sel: ".dasen-logo",
+                    prepare: function(clone){
+                      /* 完成形は本体JSがインラインスタイルで作るため、複製側にも同じ値を入れる
+                         （素のCSSだけだとバットが消えた状態になる） */
+                      function q(s){ return clone.querySelector(s); }
+                      function qa(s){ return clone.querySelectorAll(s); }
+                      var bat = q(".dl-bat-main");
+                      if (bat){ bat.style.transform = "translate(58px,192px) rotate(-72deg) scale(1,1)"; bat.style.opacity = "1"; }
+                      [".dl-bat-ghost1", ".dl-bat-ghost2", ".dl-impact"].forEach(function(s){
+                        var el = q(s); if (el) el.style.opacity = "0";
+                      });
+                      var shadow = q(".dl-bat-rest-shadow"); if (shadow) shadow.style.opacity = "1";
+                      [".dl-ball-move", ".dl-ball-spin", ".dl-ball-shadow"].forEach(function(s){
+                        var el = q(s); if (el){ el.style.transform = ""; el.style.opacity = "1"; }
+                      });
+                      qa(".dl-flip-back").forEach(function(el){ el.style.transform = "scaleX(0)"; });
+                      qa(".dl-flip-front").forEach(function(el){ el.style.transform = "scaleX(1)"; });
+                    } },
+      hitokotoba: { name: "ヒトコトバ",     sel: ".hero h1", wrapClass: "hero" },
+      esiritori:  { name: "絵しりとり",     sel: ".esiri-logo" },
+      fivebomber: { name: "ファイブボンバー", sel: ".game-title" },
+      hilo:       { name: "PokeHi-Lo",      sel: ".logo" }
     };
     var seg = (location.pathname || "").split("/").filter(Boolean);
     var gameKey = opts.game || seg[seg.length - 1] || "";
-    if (!LOGOS[gameKey] && seg.length > 1) gameKey = seg[seg.length - 2];
-    if (LOGOS[gameKey]){
-      var logoEl = document.createElement("span");
+    if (!LOGO_DEFS[gameKey] && seg.length > 1) gameKey = seg[seg.length - 2];
+    var logoDef = LOGO_DEFS[gameKey] || null;
+    var logoEl = null, logoScaleEl = null, logoCloneEl = null, logoOriginalEl = null;
+    var logoFitKey = "", logoScale = 1;
+    function buildMiniLogo(){
+      if (!logoDef || logoCloneEl) return;
+      var original = document.querySelector(logoDef.sel);
+      if (!original || topLeft.contains(original)) return; /* まだ無ければ tick で再試行 */
+      logoOriginalEl = original;
+      var clone = original.cloneNode(true);
+      /* 複製内のidは元と重複させず、url(#…)/href="#…" の参照も複製側へ付け替える */
+      var idMap = {};
+      [clone].concat(Array.prototype.slice.call(clone.querySelectorAll("[id]"))).forEach(function(el){
+        if (el.id){ idMap[el.id] = el.id + "-hubmini"; el.id = idMap[el.id]; }
+      });
+      [clone].concat(Array.prototype.slice.call(clone.querySelectorAll("*"))).forEach(function(el){
+        if (!el.attributes) return;
+        for (var i = 0; i < el.attributes.length; i++){
+          var attr = el.attributes[i];
+          var v = attr.value;
+          Object.keys(idMap).forEach(function(oldId){
+            v = v.split("url(#" + oldId + ")").join("url(#" + idMap[oldId] + ")");
+            if (v === "#" + oldId) v = "#" + idMap[oldId];
+          });
+          if (v !== attr.value) el.setAttribute(attr.name, v);
+        }
+      });
+      /* 入場アニメーションは再生しない（完成形の静止表示） */
+      clone.classList.remove("play", "esi-play");
+      if (gameKey === "fivebomber") clone.classList.add("logo-done");
+      if (logoDef.prepare) logoDef.prepare(clone);
+      clone.classList.add("hub-logo-clone");
+      clone.setAttribute("aria-hidden", "true");
+      var inner = clone;
+      if (logoDef.wrapClass){
+        /* 元のCSSが祖先クラス前提（.hero h1 等）のゲームは同じ祖先で包む */
+        inner = document.createElement("div");
+        inner.className = logoDef.wrapClass + " hub-logo-clone";
+        inner.setAttribute("aria-hidden", "true");
+        clone.classList.remove("hub-logo-clone");
+        inner.appendChild(clone);
+      }
+      logoCloneEl = inner;
+      logoScaleEl.appendChild(inner);
+      logoFitKey = ""; logoScale = 1;
+      fitMiniLogo();
+    }
+    function fitMiniLogo(){
+      if (!logoCloneEl || !logoScaleEl) return;
+      /* SVG要素には offsetWidth が無いため、現在の縮小率で割り戻して本来の大きさを測る */
+      var r = logoCloneEl.getBoundingClientRect();
+      var w = r.width / logoScale, h = r.height / logoScale;
+      if (!w || !h) return;
+      var narrow = window.innerWidth <= 640;
+      var maxH = narrow ? 30 : 40;   /* 右上バーと揃えた高さ */
+      var maxW = narrow ? 80 : 176;  /* 狭い画面では従来のピルと同程度の幅に抑え、コインを右上バーへ寄せすぎない */
+      var key = Math.round(w) + "x" + Math.round(h) + "/" + maxW + "x" + maxH;
+      if (key === logoFitKey) return;
+      logoFitKey = key;
+      var scale = Math.min(maxH / h, maxW / w);
+      logoScale = scale;
+      logoScaleEl.style.width = (w * scale) + "px";
+      logoScaleEl.style.height = (h * scale) + "px";
+      logoCloneEl.style.transform = "scale(" + scale + ")";
+    }
+    function updateMiniLogo(){
+      if (!logoEl) return;
+      buildMiniLogo();
+      fitMiniLogo();
+      if (!logoCloneEl){ logoEl.classList.add("hub-logo-hidden"); return; }
+      /* 本来のロゴ（と絵しりとりの部屋ヘッダーの小ロゴ）が左上ロゴの枠と
+         重なる配置なら、元のロゴを隠さないよう左上側を退かせる。
+         スクロールで中央ロゴが下を通るたびに出たり消えたりしないよう、
+         判定はドキュメント上の位置（スクロール量を足した座標）で行う。 */
+      var slot = logoEl.getBoundingClientRect();
+      var overlap = false;
+      var guards = [];
+      if (logoOriginalEl) guards.push(logoOriginalEl);
+      document.querySelectorAll(".room-head .mini-logo").forEach(function(el){
+        if (!topLeft.contains(el)) guards.push(el);
+      });
+      guards.forEach(function(el){
+        var r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return; /* 非表示の画面では重ならない */
+        var docTop = r.top + window.scrollY, docLeft = r.left + window.scrollX;
+        if (docLeft < slot.right + 4 && docLeft + r.width > slot.left - 4 &&
+            docTop < slot.bottom + 4 && docTop + r.height > slot.top - 4) overlap = true;
+      });
+      logoEl.classList.toggle("hub-logo-hidden", overlap);
+    }
+    if (logoDef){
+      logoEl = document.createElement("span");
       logoEl.id = "hubGameLogo";
-      logoEl.innerHTML = LOGOS[gameKey];
+      logoEl.dataset.game = gameKey;
+      logoEl.setAttribute("role", "img");
+      logoEl.setAttribute("aria-label", logoDef.name);
+      logoScaleEl = document.createElement("span");
+      logoScaleEl.className = "hub-logo-scale";
+      logoEl.appendChild(logoScaleEl);
       topLeft.appendChild(logoEl);
     }
     var coinsEl = document.createElement("span");
@@ -626,7 +766,10 @@ window.HubAvatar = (function(){
       );
     });
     var lastOpen = false;
+    window.addEventListener("resize", updateMiniLogo);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateMiniLogo).catch(function(){});
     function tick(){
+      updateMiniLogo();
       var loggedIn = !!accountName();
       var started = false;
       try { started = !!(opts.isStarted && opts.isStarted()); } catch(e){}

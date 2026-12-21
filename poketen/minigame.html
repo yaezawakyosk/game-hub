@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
-<script src="../shared/hub-avatar.js?v=20261222g"></script><!-- 共通音量（スピーカーホバー） -->
+<script src="../shared/hub-avatar.js?v=20261222h"></script><!-- 共通音量（スピーカーホバー） -->
 <title>ブロック落ち物パズル試作</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -655,6 +655,11 @@
     particles: [],
     sound: true
   };
+  /* 親画面（POKETEN）に閉じられている間は true。閉じた裏で
+     再開・開始・ボイス再生が起きないようにするための門番で、
+     開き直したときに親から resume が来て解除される
+     （解除されても自動では再開せず、一時停止画面から続ける） */
+  var parentPaused = false;
 
   /* Held-input state. Directions form a stack keyed by source
      ("keyLeft", "btnRight", ...) so keyboard and touch can overlap;
@@ -1017,6 +1022,7 @@
 
   /* ================= game flow ================= */
   function startGame(mode) {
+    if (parentPaused) return;
     stopVoice();
     S.mode = mode;
     S.cols = MODE_INFO[mode].cols;
@@ -1059,7 +1065,7 @@
     $("pauseOverlay").hidden = false;
   }
   function resumeGame() {
-    if (S.phase !== "paused") return;
+    if (parentPaused || S.phase !== "paused") return;
     S.phase = "playing";
     $("pauseOverlay").hidden = true;
   }
@@ -1079,7 +1085,8 @@
     SE.over();
     /* In puyo mode, wait for any queued chain spells to finish first. */
     setTimeout(function () {
-      if (S.phase === "over") {
+      /* ゲームオーバー直後に親画面へ戻されたら、裏でボイスを鳴らさない */
+      if (S.phase === "over" && !parentPaused) {
         enqueueVoice("gameover", 1, S.mode === "puyo" ? "chain" : "main");
       }
     }, 320);
@@ -1949,9 +1956,14 @@
      phase arrives; pause (and silence voices) instead of running on
      behind it. Reopening shows the pause overlay's つづける. */
   window.addEventListener("message", function (e) {
-    if (e.data && e.data.type === "poketen-minigame-pause") {
+    if (!e.data) return;
+    if (e.data.type === "poketen-minigame-pause") {
+      parentPaused = true;
       stopVoice();
       pauseGame();
+    } else if (e.data.type === "poketen-minigame-resume") {
+      /* 開き直された。自動再開はせず、一時停止画面の「つづける」で戻る */
+      parentPaused = false;
     }
   });
   window.addEventListener("resize", resizeCanvas);

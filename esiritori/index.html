@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261222g"></script>
-<script src="../shared/room-peer.js?v=20261222g"></script>
+<script src="../shared/peerjs.min.js?v=20261222h"></script>
+<script src="../shared/room-peer.js?v=20261222h"></script>
 <style>
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -423,11 +423,11 @@
     .room-code .code{font-size:26px}
   }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261222g">
-<script src="../shared/deco.js?v=20261222g"></script>
-<script src="../shared/hub-avatar.js?v=20261222g"></script>
-<script src="../account.js?v=20261222g"></script>
-<script src="../shared/coin-award.js?v=20261222g"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261222h">
+<script src="../shared/deco.js?v=20261222h"></script>
+<script src="../shared/hub-avatar.js?v=20261222h"></script>
+<script src="../account.js?v=20261222h"></script>
+<script src="../shared/coin-award.js?v=20261222h"></script>
 <style>
   /* 右上共通バー（アイコン・ガチャ・ゲーム置き場へ）とスピーカーに重ならないよう上部に余白を確保 */
   body{padding-top:78px}
@@ -3106,41 +3106,105 @@ HubAvatar.mountBar({
 #colortile-btn{position:fixed;left:14px;bottom:14px;z-index:900;display:none;padding:11px 18px;border:0;border-radius:999px;background:#7dd3fc;color:#082f49;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 #colortile-btn:focus{outline:none}
 #colortile-overlay{position:fixed;inset:0;z-index:950;display:none;background:#dff3ec;padding:0}
-#colortile-overlay.open{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:58px;box-sizing:border-box}
+#colortile-overlay.open{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:calc(58px + env(safe-area-inset-top,0px));box-sizing:border-box}
 #colortile-frame{flex:1;width:100%;height:100%;border:0;background:#dff3ec}
 #colortile-close{position:absolute;left:14px;top:calc(10px + env(safe-area-inset-top,0px));z-index:951;padding:11px 26px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer}
 #colortile-close:focus{outline:none}
+/* 絵しりとりの進行状況（誰が描いているか／何枚目か／残り時間）。
+   盤面（iframe）の上の帯に置くので、盤面には被らない。
+   名前が長いときは名前側だけ省略し、枚数と残り時間は必ず出す */
+#colortile-status{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 280px);top:calc(10px + env(safe-area-inset-top,0px));z-index:951;height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0 16px;border:2px solid #9fd8ce;border-radius:999px;background:rgba(255,255,255,.94);color:#213f4a;font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden}
+#colortile-status .ct-drawer{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#colortile-status .ct-meta{flex:none}
+#colortile-status.urgent{background:#ff5d7e;border-color:#ff8fab;color:#fff}
+@media (max-width:640px){
+  #colortile-close{padding:9px 18px}
+  /* 狭い画面では2行にして、名前も枚数・残り時間も切らない */
+  #colortile-status{left:98px;right:10px;transform:none;width:auto;max-width:none;height:40px;padding:0 10px;font-size:12px;flex-direction:column;line-height:1.25;border-radius:16px}
+  #colortile-status .ct-drawer{max-width:100%}
+}
 </style>
 <button id="colortile-btn" type="button">カラータイル</button>
 <div id="colortile-overlay">
   <iframe id="colortile-frame" title="カラータイル"></iframe>
   <button id="colortile-close" type="button">閉じる</button>
+  <div id="colortile-status"><span class="ct-drawer"></span><span class="ct-meta"></span></div>
 </div>
 <script>
 (function(){
   var btn=document.getElementById("colortile-btn"), ov=document.getElementById("colortile-overlay"),
-      frame=document.getElementById("colortile-frame");
+      frame=document.getElementById("colortile-frame"),
+      statusEl=document.getElementById("colortile-status"),
+      drawerEl=statusEl.querySelector(".ct-drawer"),
+      metaEl=statusEl.querySelector(".ct-meta"),
+      lastStatus="", lastNarrow=null;
   function closeColorTile(){
     if(!ov.classList.contains("open")) return;
     ov.classList.remove("open");
+    /* 一時停止を伝える（タイマーを止め、盤面はそのまま残すので
+       次の待ち時間に開き直すと続きから再開できる） */
     try{ frame.contentWindow.postMessage({type:"colortile-pause"},"*"); }catch(e){}
     if(document.activeElement===frame) frame.blur();
   }
+  function canPlayColorTile(){
+    /* waiting-mode は「描画フェーズで自分の番でない」ときだけ付く。
+       自分の番・発表・ロビー・退室では外れるので、waitPanel の
+       表示だけで判定するより確実（退室時は waitPanel が残ることがある） */
+    var wait=document.getElementById("waitPanel");
+    return document.body.classList.contains("waiting-mode")
+      && !!(wait && !wait.classList.contains("hidden"));
+  }
+  function syncStatus(){
+    /* 既存の進行表示（待ち画面の見出し・枚数・残り時間）をそのまま写す。
+       名前は他プレイヤーの入力なので textContent で入れる */
+    var title=document.querySelector("#waitAuthor .wait-title");
+    var progress=document.getElementById("progressLabel");
+    var timer=document.getElementById("timerChip");
+    var sub=document.getElementById("waitSub");
+    var drawer=title?title.textContent.trim():"";
+    if(drawer && sub && sub.textContent.indexOf("接続が切れています")>=0) drawer+="（接続切れ）";
+    var meta=progress?progress.textContent.trim():"";
+    var timerShown=!!(timer && !timer.classList.contains("hidden") && timer.textContent.trim());
+    if(timerShown) meta+=(meta?"｜":"")+timer.textContent.trim();
+    var full=drawer+(drawer&&meta?"｜":"")+meta;
+    /* 狭い画面では2行表示になるので、行頭の区切りは付けない */
+    var narrow=!!(window.matchMedia && window.matchMedia("(max-width:640px)").matches);
+    if(full!==lastStatus || narrow!==lastNarrow){
+      lastStatus=full; lastNarrow=narrow;
+      drawerEl.textContent=drawer;
+      metaEl.textContent=meta?(narrow?meta:"｜"+meta):"";
+      statusEl.title=full;
+    }
+    statusEl.classList.toggle("urgent",!!(timerShown && timer.classList.contains("urgent")));
+  }
+  function syncColorTile(){
+    var canPlay=canPlayColorTile();
+    btn.style.display=canPlay?"block":"none";
+    if(!canPlay) closeColorTile();
+    else if(ov.classList.contains("open")) syncStatus();
+  }
   btn.addEventListener("click",function(){
-    if(!frame.getAttribute("src")) frame.setAttribute("src","../shared/colortile.html?v=20261222g");
+    /* 自分の番が来た直後のクリックで開いてしまわないよう、開く前に判定する */
+    if(!canPlayColorTile()){ syncColorTile(); return; }
+    syncStatus();
+    if(!frame.getAttribute("src")) frame.setAttribute("src","../shared/colortile.html?v=20261222h");
     else { try{ frame.contentWindow.postMessage({type:"colortile-resume"},"*"); }catch(e){} }
     ov.classList.add("open"); btn.blur();
   });
   document.getElementById("colortile-close").addEventListener("click",function(){
     closeColorTile(); this.blur();
   });
-  setInterval(function(){
-    /* 描いていない人の待ち時間だけ表示（自分の番・発表では出さず、開いていたら閉じる） */
-    var wait=document.getElementById("waitPanel");
-    var canPlay=!!(wait && !wait.classList.contains("hidden"));
-    btn.style.display=canPlay?"block":"none";
-    if(!canPlay) closeColorTile();
-  },500);
+  /* 自分の番・発表・退室へ移ったら、ポーリングを待たずその場で閉じて
+     一時停止し、絵しりとり側へ戻る */
+  if(window.MutationObserver){
+    var mo=new MutationObserver(syncColorTile);
+    mo.observe(document.body,{attributes:true,attributeFilter:["class"]});
+    var waitPanel=document.getElementById("waitPanel");
+    if(waitPanel) mo.observe(waitPanel,{attributes:true,attributeFilter:["class"]});
+  }
+  /* 残り時間の表示更新と、念のための自動クローズ確認（タイマー表示と同じ250ms） */
+  setInterval(syncColorTile,250);
+  syncColorTile();
 })();
 </script>
 </body>
