@@ -924,11 +924,12 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
         </div>
       </div>
     </div>
+    <button id="soloBtn" class="big-btn yellow" type="button" style="margin-top:16px;min-height:56px;width:100%">1人で試す（CPUと）</button>
     <p id="entryError" class="err-msg"></p>
     <section class="rules" aria-label="遊び方">
       <h2>遊び方</h2>
       <ol>
-        <li>3〜6人で遊ぶ（2人では開始できない）</li>
+        <li>3〜6人で遊ぶ（2人では開始できない）。「1人で試す」ではCPUが2人入る</li>
         <li>最初の人が絵を描く（お題／自由は部屋設定で選択）</li>
         <li>次の人は直前の絵を見て、しりとりの続きを描く</li>
         <li>描き終わったら、その絵の言葉を決めて送信（発表まで秘密）</li>
@@ -943,7 +944,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
   <section id="roomScreen" class="hidden">
     <div class="topbar">
       <div class="room-code" id="codeChip">
-        <span class="label">部屋コード</span>
+        <span class="label" id="roomCodeLabel">部屋コード</span>
         <span class="code" id="roomCodeText"></span>
         <button id="copyBtn" class="copy-btn" type="button">コピー</button>
       </div>
@@ -1176,6 +1177,9 @@ var busy = false;
 var reconnecting = false;
 var reconnectTimer = null;
 var reconnectTries = 0;
+var soloMode = false;   /* 1人で試す（CPU補充・コイン対象外） */
+var cpuTimer = null;
+var cpuTurnKey = "";
 var seOn = true;
 var audioCtx = null;
 var confirmLeave = false;
@@ -1304,7 +1308,7 @@ function setTurnDeadline(){
 function successorOf(st){
   for(var i=0;i<st.players.length;i++){
     var p=st.players[i];
-    if(p.online && p.id!==st.hostId) return p.id;
+    if(p.online && !p.isCpu && p.id!==st.hostId) return p.id;
   }
   return null;
 }
@@ -1382,7 +1386,7 @@ function computeVerdict(st){
 function broadcast(){
   if(!isHost || !state) return;
   state.hostNow = Date.now(); /* ゲストが時計の差を推定するためのホスト基準時刻 */
-  if(window.HubCoins) HubCoins.ensureAward(state,"esiritori",state.phase==="finished");
+  if(!soloMode && window.HubCoins) HubCoins.ensureAward(state,"esiritori",state.phase==="finished");
   state.successorId = successorOf(state);
   viewState = sanitizeFor(state,myId);
   render();
@@ -1395,6 +1399,7 @@ function broadcast(){
       }
     }
   });
+  scheduleCpuTurn();
 }
 
 /* ============ ホスト: ゲーム進行 ============ */
@@ -1515,6 +1520,123 @@ function returnLobby(){
   broadcast();
 }
 
+
+/* ============ 1人で試す（CPU代行） ============ */
+function startSolo(){
+  if(busy || !validateName()) return;
+  cleanupPeer();
+  soloMode=true;
+  isHost=true;
+  roomCode="1人プレイ";
+  state=newLobbyState(roomCode,makePlayer(myId,myName,myDeco()));
+  [["cpu-aka","CPUあか"],["cpu-ao","CPUあお"]].forEach(function(pair){
+    var cpu=makePlayer(pair[0],pair[1],null);
+    cpu.isCpu=true;
+    state.players.push(cpu);
+  });
+  setBusy(false);
+  enterRoomScreen();
+  broadcast();
+  toast("1人で試すモードだよ。CPU2人と遊べるよ");
+}
+/* CPUの言葉: 直前の言葉につながる語を選ぶ（お題の番はお題そのもの）。
+   成功パターンはそのまま確認でき、失敗は2周目で自分があえて
+   つながらない言葉を選べば確認できる。 */
+var CPU_FALLBACK_WORDS={
+  "あ":"あめ","い":"いぬ","う":"うさぎ","え":"えび","お":"おにぎり",
+  "か":"かめ","き":"きつね","く":"くま","け":"けしごむ","こ":"こあら",
+  "さ":"さる","し":"しか","す":"すずめ","せ":"せみ","そ":"そば",
+  "た":"たこ","ち":"ちーず","つ":"つき","て":"てんし","と":"とり",
+  "な":"なし","に":"にわとり","ぬ":"ぬいぐるみ","ね":"ねこ","の":"のり",
+  "は":"はな","ひ":"ひつじ","ふ":"ふえ","へ":"へび","ほ":"ほし",
+  "ま":"まつり","み":"みかん","む":"むし","め":"めがね","も":"もも",
+  "や":"やぎ","ゆ":"ゆき","よ":"よっと",
+  "ら":"らくだ","り":"りす","る":"るーれっと","れ":"れもん","ろ":"ろぼっと",
+  "わ":"わに","が":"がっこう","ぎ":"ぎゅうにゅう","ぐ":"ぐみ","げ":"げーむ","ご":"ごりら",
+  "ざ":"ざる","じ":"じてんしゃ","ず":"ずぼん","ぜ":"ぜりー","ぞ":"ぞう",
+  "だ":"だんご","で":"でんしゃ","ど":"どーなつ",
+  "ば":"ばなな","び":"びーる","ぶ":"ぶどう","べ":"べっど","ぼ":"ぼーる",
+  "ぱ":"ぱんだ","ぴ":"ぴざ","ぷ":"ぷりん","ぺ":"ぺがさす","ぽ":"ぽてと"
+};
+function cpuWordFor(index){
+  var prev=prevWordFor(state,index);
+  if(!prev){
+    if(state.prompt) return state.prompt;
+    return PROMPT_WORDS[randInt(PROMPT_WORDS.length)];
+  }
+  var stripped=String(prev).replace(/ー+$/,"");
+  var need=kanaKey(stripped.charAt(stripped.length-1));
+  var used={};
+  state.entries.forEach(function(e){ if(e.word) used[e.word]=true; });
+  var cands=PROMPT_WORDS.filter(function(w){
+    return isValidWord(w) && kanaKey(w.charAt(0))===need && !used[w];
+  });
+  if(cands.length) return cands[randInt(cands.length)];
+  if(CPU_FALLBACK_WORDS[need]) return CPU_FALLBACK_WORDS[need];
+  return PROMPT_WORDS[randInt(PROMPT_WORDS.length)];
+}
+/* CPUの絵: 簡単な図形だけ（言葉は描かないので発表まで秘密のまま） */
+function cpuImage(word,index){
+  try{
+    var c=document.createElement("canvas");
+    c.width=640; c.height=640;
+    var x=c.getContext("2d");
+    var hash=0, str=String(word||"")+"-"+index;
+    for(var i=0;i<str.length;i++) hash=(hash*31+str.charCodeAt(i))>>>0;
+    var palettes=[
+      ["#dff3ff","#ffd23f","#ff7a59","#2f9e6e","#3d9be9"],
+      ["#ffeef5","#ffb3c7","#ff5d8f","#7ed3a6","#8b7cf6"],
+      ["#e8fbe8","#ffe98a","#f2994a","#27ae60","#56ccf2"],
+      ["#fff4d6","#ffd23f","#e5484d","#f2994a","#2f80ed"]
+    ];
+    var pal=palettes[hash%palettes.length];
+    x.fillStyle=pal[0]; x.fillRect(0,0,640,640);
+    /* 太陽 */
+    x.fillStyle=pal[1];
+    x.beginPath(); x.arc(120+(hash%80),120,64,0,Math.PI*2); x.fill();
+    /* 山 */
+    x.fillStyle=pal[3];
+    x.beginPath();
+    x.moveTo(40,560); x.lineTo(300,240+(hash%60)); x.lineTo(560,560); x.closePath(); x.fill();
+    /* 家っぽい四角＋屋根 */
+    x.fillStyle="#ffffff"; x.fillRect(380,380,170,150);
+    x.fillStyle=pal[2];
+    x.beginPath();
+    x.moveTo(360,385); x.lineTo(465,295); x.lineTo(570,385); x.closePath(); x.fill();
+    x.fillStyle=pal[4]; x.fillRect(440,450,52,80);
+    /* 波線 */
+    x.strokeStyle=pal[4]; x.lineWidth=14; x.lineCap="round";
+    x.beginPath();
+    for(var px=40;px<=600;px+=20){
+      var py=592+Math.sin((px+hash%40)/46)*14;
+      if(px===40) x.moveTo(px,py); else x.lineTo(px,py);
+    }
+    x.stroke();
+    var url=c.toDataURL("image/jpeg",0.85);
+    if(/^data:image\/jpeg;base64,/.test(url)) return url;
+  }catch(e){}
+  return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+}
+function scheduleCpuTurn(){
+  if(!soloMode || !isHost || !state || state.phase!=="drawing") return;
+  var entry=currentEntry(state);
+  if(!entry) return;
+  var drawer=playerById(state,entry.playerId);
+  if(!drawer || !drawer.isCpu) return;
+  var key=entry.uid||(state.currentIndex+"-"+entry.playerId);
+  if(cpuTurnKey===key) return;
+  cpuTurnKey=key;
+  clearTimeout(cpuTimer);
+  cpuTimer=setTimeout(function(){
+    cpuTurnKey="";
+    if(!soloMode || !isHost || !state || state.phase!=="drawing") return;
+    var e=currentEntry(state);
+    if(!e || (e.uid||"")!==key) return;
+    var word=cpuWordFor(state.currentIndex);
+    applySubmit(e.playerId,{kind:"submit",image:cpuImage(word,state.currentIndex),word:word});
+  },1100);
+}
+
 /* ============ アクション送信 ============ */
 function sendAction(action){
   if(isHost){
@@ -1548,8 +1670,8 @@ function validateName(){
 }
 function setBusy(on,createLabel,joinLabel){
   busy=on;
-  var c=$("createBtn"),j=$("joinBtn");
-  c.disabled=on; j.disabled=on;
+  var c=$("createBtn"),j=$("joinBtn"),sb=$("soloBtn");
+  c.disabled=on; j.disabled=on; if(sb) sb.disabled=on;
   c.textContent=on?(createLabel||"処理中…"):"部屋を作る";
   j.textContent=on?(joinLabel||"処理中…"):"入る";
 }
@@ -1569,11 +1691,15 @@ function enterRoomScreen(){
   $("entryScreen").classList.add("hidden"); $("entryHero").classList.add("hidden");
   $("roomScreen").classList.remove("hidden");
   $("roomCodeText").textContent=roomCode;
+  $("roomCodeLabel").textContent=soloMode?"モード":"部屋コード";
+  $("copyBtn").style.display=soloMode?"none":"";
 }
 function backToEntry(msg){
   cleanupPeer();
   state=null; viewState=null; backupState=null;
   isHost=false; reconnecting=false;
+  soloMode=false; clearTimeout(cpuTimer); cpuTurnKey="";
+  $("copyBtn").style.display="";
   resetClockOffset();
   clearTimeout(reconnectTimer);
   confirmLeave=false; confirmSubmit=false;
@@ -1607,6 +1733,7 @@ function peerErrorText(err){
 /* 部屋を作る */
 function createRoom(){
   if(busy || !validateName() || !peerAvailable()) return;
+  soloMode=false;
   setBusy(true,"部屋を作成中…");
   var attempts=0;
   function tryCreate(){
@@ -1641,6 +1768,7 @@ function createRoom(){
 /* 部屋に入る */
 function joinRoom(){
   if(busy || !validateName() || !peerAvailable()) return;
+  soloMode=false;
   var code=$("codeInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
   if(code.length!==6){
     $("entryError").textContent="部屋コードは6文字だよ。確認してね。";
@@ -1817,7 +1945,7 @@ function handlePlayerGone(p,disconnected){
 function kickPlayer(pid){
   if(!isHost || !state) return;
   var p=playerById(state,pid);
-  if(!p || p.online || pid===myId) return;
+  if(!p || p.online || p.isCpu || pid===myId) return;
   state.players=state.players.filter(function(x){return x.id!==pid;});
   if(conns[pid]){
     try{conns[pid].send({type:"kicked"});}catch(e){}
@@ -2560,12 +2688,14 @@ function memberHtml(p,st,lobby){
   if(isTurn) tags+='<span class="tag turn-tag">描き手</span>';
   if(!p.online) tags+='<span class="tag off">切断中</span>';
   if(p.gachaOpen) tags+='<span class="tag gacha">ガチャ中</span>';
+  if(p.isCpu) tags+='<span class="tag">CPU</span>';
   var kick=(isHost && !p.online && p.id!==myId)
     ? '<button class="kick-btn" type="button" data-act="kick" data-pid="'+esc(p.id)+'">キック</button>' : "";
   if(lobby){
     return '<div class="member-row'+(!p.online?" offline":"")+'">'
       +avatarHtml(p,56)+'<span class="m-name">'+esc(p.name)+'</span>'+(p.id===st.hostId?'<span class="host-tag">ホスト</span>':"")
       +(!p.online?'<span class="tag-off">接続切れ</span>':"")
+      +(p.isCpu?'<span class="tag-off">CPU</span>':"")
       +(p.gachaOpen?'<span class="tag-off">ガチャ中</span>':"")+kick+'</div>';
   }
   return '<div class="member'+(isTurn?" turn":"")+(!p.online?" offline":"")+'">'
@@ -2832,6 +2962,7 @@ function render(){
 /* ============ イベント ============ */
 $("createBtn").addEventListener("click",createRoom);
 $("joinBtn").addEventListener("click",joinRoom);
+$("soloBtn").addEventListener("click",startSolo);
 $("nameInput").addEventListener("keydown",function(e){ if(e.key==="Enter") createRoom(); });
 $("codeInput").addEventListener("keydown",function(e){ if(e.key==="Enter") joinRoom(); });
 $("codeInput").addEventListener("input",function(e){ e.target.value=e.target.value.toUpperCase(); });

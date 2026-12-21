@@ -953,7 +953,14 @@
   .name-field input:disabled{ opacity:.55; }
   .entry-error{ min-height:22px; margin:10px 2px 0; font-size:13.5px; font-weight:800; color:#ff8fa3; text-align:center; }
   .create-room-btn:disabled,.join-btn:disabled,.start-btn:disabled,
-  .next-btn:disabled,.ghost-btn:disabled,.test-play-btn:disabled{ opacity:.5; cursor:not-allowed; animation:none; }
+  .next-btn:disabled,.ghost-btn:disabled,.test-play-btn:disabled,.solo-btn:disabled{ opacity:.5; cursor:not-allowed; animation:none; }
+  .solo-btn{ margin-top:16px; border:2px solid #ffe98a; border-radius:12px; min-height:58px; width:100%;
+    font-size:19px; font-weight:900; letter-spacing:.14em; text-indent:.14em; color:#4a1c00;
+    background:linear-gradient(180deg,#ffe98a,#ffb020);
+    box-shadow:0 5px 0 #9a4a00, 0 12px 26px rgba(255,170,0,.4), inset 0 1px 0 rgba(255,255,255,.7);
+    transition:transform .1s, box-shadow .1s, filter .15s; }
+  .solo-btn:hover{ filter:brightness(1.07); transform:translateY(-1px); }
+  .solo-btn:active{ transform:translateY(4px); box-shadow:0 1px 0 #9a4a00, 0 6px 14px rgba(255,170,0,.35); }
   #toast{ position:fixed; left:50%; top:calc(66px + env(safe-area-inset-top,0px)); transform:translate(-50%,-8px);
     z-index:120; background:rgba(10,16,52,.96); color:#ffe9a8; border:1.5px solid rgba(255,210,63,.7);
     border-radius:999px; padding:9px 20px; font-weight:900; font-size:14.5px; opacity:0; pointer-events:none;
@@ -1471,12 +1478,13 @@
           <p class="join-error" id="join-error" aria-live="polite"></p>
         </div>
       </div>
+      <button class="solo-btn" id="solo-btn" type="button">1人で試す</button>
       <p class="entry-error" id="entry-error" aria-live="polite"></p>
       <hr class="room-divider" />
       <h2 class="howto-title">遊び方</h2>
       <ol class="howto-list">
         <li>制限時間内に、条件に合う答えを<b>5つ</b>答えよう</li>
-        <li>5つの席を順番に答えていく。人数が5人未満のときは、同じ人が複数の席を担当する</li>
+        <li>5つの席を順番に答えていく。人数が5人未満のときは、同じ人が複数の席を担当する（「1人で試す」では5席すべてを担当）</li>
         <li>爆弾が爆発する前にクリアしよう。時間切れは<b>GAME OVER</b>！</li>
       </ol>
     </div>
@@ -5278,6 +5286,7 @@ var busy = false;
 var reconnecting = false;
 var reconnectTimer = null;
 var reconnectTries = 0;
+var soloMode = false;   /* 1人で試す（5席を1人で循環担当・コイン対象外） */
 var hostTimeoutTimer = null;
 var lastEventSeen = -1;
 /* ===== ホスト時刻同期 =====
@@ -5378,7 +5387,7 @@ function sanitizeFor(st,pid){
 }
 function broadcast(){
   if(!isHost || !state) return;
-  if(window.HubCoins) HubCoins.ensureAward(state, "fivebomber",
+  if(!soloMode && window.HubCoins) HubCoins.ensureAward(state, "fivebomber",
     (state.phase === "final" || state.phase === "boom"),
     state.phase === "boom" ? 10 : null); /* 失敗時は10コイン、成功時は50〜250 */
   state.hostSentAt = Date.now();
@@ -5474,7 +5483,7 @@ function memberListHtml(st){
       + '<span class="m-name">' + esc(p.name) + (p.id === st.hostId ? "（ホスト）" : "") + '</span>'
       + status + kick + '</li>';
   }).join("");
-  for(var i = st.players.length; i < MAX_PLAYERS; i++){
+  for(var i = st.players.length; !soloMode && i < MAX_PLAYERS; i++){
     html += '<li class="member empty"><span class="m-icon"><span class="hub-icon-wrap">'
       + '<span class="hub-icon">?</span></span></span>'
       + '<span class="m-name">空席</span><span class="m-status wait">待機中</span></li>';
@@ -5483,6 +5492,8 @@ function memberListHtml(st){
 }
 function renderLobby(st){
   $("host-code").textContent = roomCode;
+  $("host-code").style.letterSpacing = soloMode ? ".05em" : "";
+  $("copy-code-btn").style.display = soloMode ? "none" : "";
   $("guest-code").textContent = roomCode;
   $("host-count").textContent = st.players.length;
   $("guest-count").textContent = st.players.length;
@@ -5508,11 +5519,12 @@ function renderLobby(st){
     var offline = st.players.some(function(p){ return !p.online; });
     var gachaOpen = st.players.some(function(p){ return p.gachaOpen; });
     var msg = "";
-    if(n >= 2 && offline) msg = "切断中のプレイヤーがいるよ。再接続を待つか、外してね。";
+    var minPlayers = soloMode ? 1 : 2;
+    if(n >= minPlayers && offline) msg = "切断中のプレイヤーがいるよ。再接続を待つか、外してね。";
     err.textContent = msg;
-    startBtn.disabled = n < 2 || !!msg || gachaOpen;
+    startBtn.disabled = n < minPlayers || !!msg || gachaOpen;
     startBtn.textContent = gachaOpen ? "ガチャを開いている人がいます"
-      : n < 2 ? "あと1人必要です（2人から開始できます）"
+      : n < minPlayers ? "あと1人必要です（2人から開始できます）"
       : "ゲーム開始";
   }
 }
@@ -5694,7 +5706,7 @@ function scheduleHostTimeout(){
 function hostStartGame(){
   if(!isHost || !state) return;
   if(state.phase !== "lobby" && state.phase !== "final") return;
-  if(state.players.length < 2) return;
+  if(state.players.length < (soloMode ? 1 : 2)) return;
   if(state.players.some(function(p){ return !p.online; })) return;
   if(state.players.some(function(p){ return p.gachaOpen; })) return;
   audio();
@@ -5835,8 +5847,8 @@ function validateName(){
 }
 function setBusy(on, createLabel, joinLabel){
   busy = on;
-  var c = $("create-room-btn"), j = $("join-btn");
-  c.disabled = on; j.disabled = on;
+  var c = $("create-room-btn"), j = $("join-btn"), sb = $("solo-btn");
+  c.disabled = on; j.disabled = on; if(sb) sb.disabled = on;
   c.textContent = on ? (createLabel || "処理中…") : "部屋を作る";
   j.textContent = on ? (joinLabel || "処理中…") : "入る";
 }
@@ -5852,6 +5864,9 @@ function backToEntry(msg){
   cleanupPeer();
   state = null; viewState = null; backupState = null;
   isHost = false; reconnecting = false;
+  soloMode = false;
+  $("copy-code-btn").style.display = "";
+  $("host-code").style.letterSpacing = "";
   clearTimeout(reconnectTimer); clearTimeout(hostTimeoutTimer);
   G.syncKey = ""; G.appliedAnswerSeq = 0; lastEventSeen = -1;
   stopTimer();
@@ -5880,8 +5895,21 @@ function peerErrorText(err){
   if(t === "browser-incompatible") return "このブラウザでは使えません";
   return t || "不明なエラー";
 }
+function startSolo(){
+  if(busy || !validateName()) return;
+  cleanupPeer();
+  soloMode = true;
+  isHost = true;
+  roomCode = "1人プレイ";
+  state = newLobbyState(roomCode, makePlayer(myId, myName, myDeco()));
+  setBusy(false);
+  resetCopyBtn($("copy-code-btn"));
+  broadcast();
+  toast("1人で試すモードだよ。5つの席を全部担当してね");
+}
 function createRoom(){
   if(busy || !validateName() || !peerAvailable()) return;
+  soloMode = false;
   setBusy(true, "部屋を作成中…");
   var attempts = 0;
   function tryCreate(){
@@ -5915,6 +5943,7 @@ function createRoom(){
 }
 function joinRoom(code){
   if(busy || !validateName() || !peerAvailable()) return;
+  soloMode = false;
   roomCode = code;
   setBusy(true, null, "接続中…");
   peer = new Peer({ debug:0 });
@@ -6103,7 +6132,7 @@ function kickPlayer(pid){
   }
   pushEvent("info", p.name + "を部屋から外しました。");
   if(state.phase !== "lobby"){
-    if(state.players.length < 2){
+    if(!soloMode && state.players.length < 2){
       clearTimeout(hostTimeoutTimer);
       state.phase = "lobby"; state.current = null; state.coinAward = null;
       pushEvent("info", "人数が足りなくなったのでロビーに戻りました。");
@@ -6306,6 +6335,10 @@ function resetCopyBtn(btn){
 $("create-room-btn").addEventListener("click", function(){
   audio(); SFX.click();
   createRoom();
+});
+$("solo-btn").addEventListener("click", function(){
+  audio(); SFX.click();
+  startSolo();
 });
 function copyFeedback(btn, ok){
   btn.textContent = ok ? "コピー済み" : "コピー失敗";

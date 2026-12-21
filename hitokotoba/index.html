@@ -115,6 +115,12 @@
   .entry-desc{margin:6px 0 18px;color:var(--muted);font-size:14px;font-weight:700;line-height:1.6}
   .entry-panel .btn-create{margin-top:auto;min-height:56px}
   .entry-panel .form-row{margin-top:auto}
+  .entry-panel.solo{grid-column:1/-1;flex-direction:row;align-items:center;gap:18px;background:#fff3c4;border-color:#ffd34d}
+  .entry-panel.solo .solo-text{flex:1;min-width:0}
+  .entry-panel.solo .entry-title{color:#8a5a00}
+  .entry-panel.solo .entry-desc{margin-bottom:0;color:#7a6420}
+  .entry-panel.solo .btn{flex:0 0 auto;min-width:190px;min-height:56px}
+  @media(max-width:720px){.entry-panel.solo{flex-direction:column;align-items:stretch}.entry-panel.solo .btn{width:100%}}
   .rules{margin-top:26px;border-top:2px dashed var(--line);padding-top:18px}
   .rules h2{display:inline-block;margin:0;padding:5px 18px;border-radius:999px;background:var(--yellow);color:var(--navy);
     font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:17px;transform:rotate(-1deg);
@@ -369,6 +375,13 @@ input[type="text"]{width:100%;min-height:56px;border:2px solid var(--line);borde
             <div class="grow"><input type="text" id="join-code" class="code-input" maxlength="6" autocomplete="off"></div>
             <button class="btn btn-blue" id="btn-join">入る</button>
           </div>
+        </div>
+        <div class="entry-panel solo">
+          <div class="solo-text">
+            <h2 class="entry-title">1人で試す</h2>
+            <p class="entry-desc">CPU3人と一緒に、1人でも最後まで遊べます</p>
+          </div>
+          <button class="btn btn-yellow" id="btn-solo">1人で試す</button>
         </div>
       </div>
       <p class="error-text" id="home-error" hidden></p>
@@ -794,7 +807,7 @@ var MAX_PLAYERS = 6;
 <script>
 "use strict";
 /* ================= 状態 ================= */
-var me = { name:"", id:null, isHost:false, roomCode:"", peer:null, hostConn:null, state:null, backup:null, migrating:false };
+var me = { name:"", id:null, isHost:false, solo:false, roomCode:"", peer:null, hostConn:null, state:null, backup:null, migrating:false };
 try {
   me.id = localStorage.getItem("hitokotoba-player-id");
   if (!me.id){
@@ -805,7 +818,7 @@ try {
 var ui = { hintDraft:"", answerDraft:"", draftKey:"", lastPhaseKey:"", unlockTimer:null, unlockKey:"" };
 /* ホストだけが持つ非公開情報（お題・ヒントの中身・正誤） */
 var host = { conns:{}, connPid:{}, topic:"", hints:{}, answerWord:"", pendingCorrect:false,
-             usedWords:{}, guesserQueue:[], suspenseTimer:null };
+             usedWords:{}, guesserQueue:[], suspenseTimer:null, cpuTimers:{} };
 var G = null; /* 公開状態。お題とヒントの中身は含めず、配信時に個人別に足す */
 
 function $(id){ return document.getElementById(id); }
@@ -989,14 +1002,14 @@ function newPublicState(){
     phase:"lobby", genreId:"general", questionsSetting:10, hostId:null,
     players:[], round:0, totalRounds:0, correctCount:0,
     guesserId:null, guesserName:"", hintDoneIds:[], hintCards:[], hintRevealAt:0,
-    answerWord:"", suspenseAt:0, result:null, history:[], coinAward:null
+    answerWord:"", suspenseAt:0, result:null, history:[], coinAward:null, solo:false
   };
 }
 function successorId(state){
   if (!state) return null;
   for (var i=0;i<state.players.length;i++){
     var p = state.players[i];
-    if (p.id !== state.hostId && p.connected) return p.id;
+    if (p.id !== state.hostId && p.connected && !p.isCpu) return p.id;
   }
   return null;
 }
@@ -1018,7 +1031,8 @@ function viewFor(pid){
 }
 function broadcast(){
   if (!me.isHost || !G) return;
-  if (window.HubCoins) HubCoins.ensureAward(G, "hitokotoba", G.phase === "final");
+  if (G.solo) G.coinAward = null; /* 1人プレイはコイン配布の対象外 */
+  else if (window.HubCoins) HubCoins.ensureAward(G, "hitokotoba", G.phase === "final");
   me.state = viewFor(me.id);
   Object.keys(host.conns).forEach(function(pid){
     try { host.conns[pid].send({ type:"state", state:viewFor(pid) }); } catch(e){}
@@ -1034,6 +1048,62 @@ function broadcast(){
     } catch(e){}
   }
   render();
+  scheduleCpuPlayers();
+}
+/* 1人プレイのCPU。ヒントはお題の文字を避けた1文字を出し、
+   たまにCPU同士で同じ文字を出して「被って消える」場面も作る。
+   回答者になったら、ヒント発表が終わってから少し考えて答える。 */
+function cpuHintChar(pid){
+  var cpuHints = Object.keys(host.hints).filter(function(id){
+    var p = playerById(G, id);
+    return p && p.isCpu && id !== pid;
+  }).map(function(id){ return host.hints[id].char; });
+  if (cpuHints.length && Math.random() < 0.3) return cpuHints[0];
+  var pool = shuffle(["花","海","山","川","空","星","月","日","火","水","風","雨","雪","森","島",
+    "町","家","店","車","船","音","歌","絵","本","心","力","夢","愛",
+    "あ","か","さ","た","な","は","ま","や","ら","わ","お","き","し","ち","に","み","ゆ","よ"]);
+  var existing = Object.keys(host.hints).map(function(id){ return host.hints[id].char; });
+  for (var i=0;i<pool.length;i++){
+    var ch = pool[i];
+    if (!isValidHint(ch, host.topic)) continue;
+    if (existing.some(function(e){ return hintsDuplicate(e, ch); })) continue;
+    return ch;
+  }
+  var kana = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん";
+  for (var j=0;j<kana.length;j++) if (isValidHint(kana[j], host.topic)) return kana[j];
+  return "あ";
+}
+function cpuAnswerWord(){
+  if (Math.random() < 0.75) return host.topic;
+  var others = shuffle(genreWords(G.genreId)).filter(function(w){ return w !== host.topic; });
+  return others.length ? others[0] : host.topic;
+}
+function clearCpuTimers(){
+  Object.keys(host.cpuTimers).forEach(function(id){ clearTimeout(host.cpuTimers[id]); });
+  host.cpuTimers = {};
+}
+function scheduleCpuPlayers(){
+  if (!me.isHost || !G || !G.solo) return;
+  var round = G.round;
+  G.players.forEach(function(p, idx){
+    if (!p.isCpu || host.cpuTimers[p.id]) return;
+    var needHint = G.phase==="hint" && p.id!==G.guesserId && !host.hints[p.id];
+    var needAnswer = G.phase==="guess" && p.id===G.guesserId;
+    if (!needHint && !needAnswer) return;
+    var delay = needHint
+      ? 600 + idx * 550
+      : Math.max(900, G.hintRevealAt + G.hintCards.length * 340 + 250 - Date.now()) + 1100;
+    host.cpuTimers[p.id] = setTimeout(function(){
+      delete host.cpuTimers[p.id];
+      if (!me.isHost || !G || G.round !== round) return;
+      var cur = playerById(G, p.id);
+      if (!cur || !cur.isCpu) return;
+      if (G.phase==="hint" && p.id!==G.guesserId && !host.hints[p.id])
+        hostHandleAction(p.id, { type:"hint", char:cpuHintChar(p.id) });
+      else if (G.phase==="guess" && p.id===G.guesserId)
+        hostHandleAction(p.id, { type:"answer", word:cpuAnswerWord() });
+    }, delay);
+  });
 }
 function hintGiverIds(){
   return G.players.map(function(p){ return p.id; }).filter(function(id){ return id !== G.guesserId; });
@@ -1051,7 +1121,7 @@ function scheduleSuspense(){
 function hostKickPlayer(id, skipConfirm){
   if (!me.isHost || id === me.id) return;
   var p = playerById(G, id);
-  if (!p) return;
+  if (!p || p.isCpu) return;
   if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
   try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
   delete host.conns[id];
@@ -1079,7 +1149,9 @@ function hostStartGame(){
   var ids = connectedIds(G);
   if (ids.length < 2) return;
   G.coinAward = null;
-  host.guesserQueue = shuffle(ids);
+  host.guesserQueue = G.solo
+    ? [me.id].concat(shuffle(ids.filter(function(id){ return id!==me.id; })))
+    : shuffle(ids);
   G.totalRounds = G.questionsSetting;
   G.round = 1;
   G.correctCount = 0;
@@ -1170,8 +1242,10 @@ function hostNext(){
 function hostBackToLobby(){
   if (!me.isHost) return;
   clearSuspenseTimer();
-  var players = G.players, genreId = G.genreId, questionsSetting = G.questionsSetting;
+  clearCpuTimers();
+  var players = G.players, genreId = G.genreId, questionsSetting = G.questionsSetting, solo = G.solo;
   G = newPublicState();
+  G.solo = !!solo;
   G.hostId = me.id;
   G.players = players; G.genreId = genreId; G.questionsSetting = questionsSetting;
   host.topic = ""; host.hints = {}; host.answerWord = ""; host.pendingCorrect = false;
@@ -1263,11 +1337,12 @@ function ensurePeerLoaded(onReady, onFail){
   document.head.appendChild(script);
 }
 function setHomeButtonsEnabled(enabled, busy){
-  var c = $("btn-create"), j = $("btn-join");
+  var c = $("btn-create"), j = $("btn-join"), solo = $("btn-solo");
   if (c && !c.dataset.label) c.dataset.label = c.textContent;
   if (j && !j.dataset.label) j.dataset.label = j.textContent;
   if (c){ c.disabled = !enabled; c.textContent = (!enabled && busy === "create") ? "作成中…" : c.dataset.label; }
   if (j){ j.disabled = !enabled; j.textContent = (!enabled && busy === "join") ? "接続中…" : j.dataset.label; }
+  if (solo) solo.disabled = !enabled;
 }
 function flagNameInput(){
   var input = $("name-input");
@@ -1277,8 +1352,53 @@ function flagNameInput(){
 function enterGame(){
   $("screen-home").hidden = true;
   $("screen-game").hidden = false;
-  $("room-code-text").textContent = me.roomCode;
+  var label = document.querySelector(".room-code .label");
+  if (label) label.textContent = me.solo ? "プレイ" : "部屋コード";
+  $("room-code-text").textContent = me.solo ? "1人プレイ" : me.roomCode;
+  $("btn-copy").hidden = !!me.solo;
   render();
+}
+/* 1人プレイ用にCPUを3人補充する（通常の参加者として扱い、ヒント・回答は
+   scheduleCpuPlayers が代行する） */
+function addCpuPlayers(){
+  for (var i=1;i<=3;i++){
+    var id = "cpu-" + i;
+    if (!playerById(G, id))
+      G.players.push({ id:id, name:"CPU"+i, connected:true, isCpu:true, deco:null });
+  }
+}
+function startSolo(){
+  var name = $("name-input").value.trim();
+  if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
+  me.name = name;
+  try { localStorage.setItem("hitokotoba-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
+  try { if (me.peer) me.peer.destroy(); } catch(e){}
+  me.peer = null; me.hostConn = null; me.backup = null; me.migrating = false;
+  me.isHost = true; me.solo = true; me.roomCode = "1人プレイ";
+  host.conns = {}; host.connPid = {};
+  clearCpuTimers();
+  G = newPublicState();
+  G.solo = true;
+  G.hostId = me.id;
+  G.players = [{ id:me.id, name:me.name, connected:true, deco:HubAvatar.myDeco() }];
+  addCpuPlayers();
+  me.state = viewFor(me.id);
+  showHomeError("");
+  setHomeButtonsEnabled(true);
+  enterGame();
+}
+/* オンラインのロビーで1人だけのとき、そのままCPUを追加して1人プレイに切り替える */
+function startSoloFromLobby(){
+  if (!me.isHost || !G || G.phase!=="lobby" || G.solo || G.players.length!==1) return;
+  G.solo = true;
+  G.coinAward = null;
+  addCpuPlayers();
+  me.solo = true; me.roomCode = "1人プレイ";
+  try { if (me.peer) me.peer.destroy(); } catch(e){}
+  me.peer = null;
+  host.conns = {}; host.connPid = {};
+  enterGame();
+  broadcast();
 }
 function setupHostPeer(peer){
   peer.on("connection", function(conn){
@@ -1341,7 +1461,7 @@ function keepPeerConnected(peer){
 function createRoom(){
   var name = $("name-input").value.trim();
   if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
-  me.name = name;
+  me.name = name; me.solo = false;
   try { localStorage.setItem("hitokotoba-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
   showHomeError(createRetries > 0
     ? "接続に時間がかかっています。もう一度試しています…（" + (createRetries + 1) + "回目）"
@@ -1489,7 +1609,7 @@ function joinRoom(attempt){
   var code = $("join-code").value.trim().toUpperCase();
   if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
   if (code.length !== 6){ showHomeError("部屋コードは6文字です。"); return; }
-  me.name = name;
+  me.name = name; me.solo = false;
   try { localStorage.setItem("hitokotoba-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
   showHomeError("接続しています…");
   setHomeButtonsEnabled(false, "join");
@@ -1617,7 +1737,8 @@ function renderMembers(state){
     var tag = "";
     if (p.id === state.hostId) tag += '<span class="tag">ホスト</span>';
     if (state.phase !== "lobby" && p.id === state.guesserId) tag += '<span class="tag green">回答者</span>';
-    if (!p.connected) tag += '<span class="tag gray">接続切れ</span>';
+    if (p.isCpu) tag += '<span class="tag gray">CPU</span>';
+    else if (!p.connected) tag += '<span class="tag gray">接続切れ</span>';
         if (p.gachaOpen) tag += '<span class="tag-off">ガチャ中</span>';
     var done = state.phase === "hint" && p.id !== state.guesserId
       && state.hintDoneIds.indexOf(p.id) >= 0;
@@ -1637,7 +1758,8 @@ function lobbyHtml(state){
     + state.players.map(function(p){
         var tag = "";
         if (p.id===state.hostId) tag += '<span class="host-tag">ホスト</span>';
-        if (!p.connected) tag += '<span class="tag-off">接続切れ</span>';
+        if (p.isCpu) tag += '<span class="tag-off">CPU</span>';
+        else if (!p.connected) tag += '<span class="tag-off">接続切れ</span>';
         var kick = (me.isHost && !p.connected && p.id !== me.id)
           ? '<button class="kick-btn" data-kick="'+p.id+'">キック</button>' : "";
         return '<div class="member-row'+(p.connected?"":" off")+'">'
@@ -1663,6 +1785,8 @@ function lobbyHtml(state){
     var n = connectedIds(state).length;
     html += '<button class="btn btn-green btn-block" id="btn-start" style="margin-top:22px;min-height:60px;font-size:19px"'
       + (state.players.some(function(p){ return p.gachaOpen; }) ? ' disabled>ガチャを開いている人がいます' : (n<2 ? ' disabled>あと1人必要です（2人から開始できます）' : '>ゲーム開始（'+n+'人）')) + '</button>';
+    if (!state.solo && state.players.length===1)
+      html += '<button class="btn btn-yellow btn-block" id="btn-solo-lobby" style="margin-top:12px;min-height:52px">1人で試す（CPUを追加）</button>';
   } else {
       html += '<div class="waiting"><p class="big">開始を待っています</p></div>';
   }
@@ -1780,7 +1904,7 @@ function finalHtml(state){
           + '<span class="who">'+esc(h.guesserName)+'</span></div>';
       }).join("")
     + '</div>'
-    + (window.HubCoins ? HubCoins.html(state.coinAward) : '');
+    + (window.HubCoins && !state.solo ? HubCoins.html(state.coinAward) : '');
   if (me.isHost){
     html += '<div class="final-btns">'
       + '<button class="btn btn-green" id="btn-again">もう一度</button>'
@@ -1806,6 +1930,8 @@ function bindPhaseEvents(state){
   });
   var start = $("btn-start");
   if (start) start.addEventListener("click", function(){ sendAction({ type:"start" }); });
+  var soloLobby = $("btn-solo-lobby");
+  if (soloLobby) soloLobby.addEventListener("click", startSoloFromLobby);
   var again = $("btn-again");
   if (again) again.addEventListener("click", function(){ sendAction({ type:"start" }); });
   var lobby = $("btn-lobby");
@@ -1857,6 +1983,7 @@ function submitAnswer(){
 
 /* ================= 初期化 ================= */
 $("btn-create").addEventListener("click", createRoom);
+$("btn-solo").addEventListener("click", startSolo);
 $("btn-join").addEventListener("click", function(){ joinRoom(); });
 $("join-code").addEventListener("keydown", function(ev){ if (ev.key==="Enter") joinRoom(); });
 $("name-input").addEventListener("input", function(){ $("name-input").style.boxShadow = ""; });

@@ -691,6 +691,10 @@ html,body{overflow-x:clip}
 }
 @media(prefers-reduced-motion:reduce){.pten-bg-questions .pten-bg-q{animation:none}}
 
+/* 1人で試す（部屋を作る／入るの下に全幅で置く） */
+.solo-btn{display:block;width:100%;margin-top:14px;min-height:52px;border:1.5px solid rgba(255,210,63,.8);border-radius:14px;background:linear-gradient(180deg,rgba(255,210,63,.22),rgba(255,210,63,.08));color:#ffd23f;font:inherit;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 5px 0 rgba(122,84,0,.65)}
+.solo-btn:hover{background:linear-gradient(180deg,rgba(255,210,63,.32),rgba(255,210,63,.14))}
+.solo-btn:disabled{opacity:.55;cursor:default;box-shadow:none}
 </style>
 </head>
 <body>
@@ -732,6 +736,7 @@ html,body{overflow-x:clip}
         </div>
       </div>
     </div>
+    <button class="solo-btn" id="btn-solo" type="button">1人で試す</button>
     <div class="alert alert-error" id="home-error" role="alert"><span id="home-error-text"></span><button type="button" class="btn btn-sm btn-retry" id="btn-home-retry" hidden>もう一度試す</button></div>
     <div class="alert alert-info" id="home-info"></div>
     <section class="rules" aria-label="遊び方">
@@ -1255,6 +1260,331 @@ var host = {
 };
 var G = null; // 公開状態（配信対象。秘密の名前は含まない）
 var parentRevealTimer = null;
+/* ============================================================
+   1人で試す（CPU補充）
+   PeerJSにはつながず、自分をホストにしてCPUを2人足す。
+   進行はオンラインのホスト処理（handleAction）をそのまま使い、
+   CPUの操作だけをここから同じ入口へ流す。コイン配布は対象外。
+   親の決め方は初期値「順番」＋3ラウンドで、親も子も一巡できる
+   （ロビーで設定は変更可）。
+   ============================================================ */
+var soloMode = false;
+var CPU_IDS = ["cpu-1", "cpu-2"];
+var cpuSecrets = {};      // cpuId -> {name, salt, round, committing}
+var cpuChildGuessed = {}; // "round:cpuId:targetId" -> true
+var cpuTimer = null, cpuTimerKey = "";
+function isCpuId(id){ return CPU_IDS.indexOf(id) >= 0; }
+
+/* CPUの子が選ぶポケモン（有名どころだけ）。
+   [名前, 色(カンマ区切り), 翼, 足の数, しっぽ, 水の中, 空を飛べる, メガシンカ] */
+var CPU_POOL = [
+  ["ピカチュウ","黄",0,2,1,0,0,0],["ヒトカゲ","オレンジ",0,2,1,0,0,0],
+  ["リザードン","オレンジ,青",1,2,1,0,1,1],["フシギダネ","緑,青",0,4,0,0,0,0],
+  ["ゼニガメ","青,茶",0,2,1,1,0,0],["カメックス","青,茶",0,2,1,1,0,1],
+  ["イーブイ","茶,白",0,4,1,0,0,0],["プクリン","ピンク,白",0,2,0,0,0,0],
+  ["ニャース","白,茶,金",0,2,1,0,0,0],["コダック","黄",0,2,1,1,0,0],
+  ["ヤドン","ピンク,白",0,4,1,1,0,0],["ゲンガー","紫,赤",0,2,0,0,1,1],
+  ["コイキング","赤,黄",0,0,1,1,0,0],["ギャラドス","青,白",0,0,1,1,1,1],
+  ["ラプラス","青,白,灰",0,0,1,1,0,0],["カイリュー","オレンジ,白,青",1,2,1,0,1,0],
+  ["メタモン","ピンク,紫",0,0,0,0,0,0],["チコリータ","緑",0,4,0,0,0,0],
+  ["ワニノコ","青,白",0,2,1,1,0,0],["キモリ","緑,赤",0,2,1,0,0,0],
+  ["アチャモ","オレンジ,黄",1,2,0,0,0,0],["ミズゴロウ","青,オレンジ",0,4,1,1,0,0],
+  ["ポッチャマ","青,白,黄",1,2,0,1,0,0],["ヒコザル","オレンジ,白",0,2,1,0,0,0],
+  ["ナエトル","緑,茶,黄",0,4,0,0,0,0],["ツタージャ","緑,白,黄",0,2,1,0,0,0],
+  ["ポカブ","オレンジ,黒,黄",0,4,1,0,0,0],["ミジュマル","白,青",0,2,1,1,0,0],
+  ["ケロマツ","青,白",0,4,0,1,0,0],["フォッコ","黄,赤,白",0,4,1,0,0,0],
+  ["モクロー","茶,白,緑",1,2,1,0,1,0],["ニャビー","赤,黒",0,4,1,0,0,0],
+  ["アシマリ","青,白,ピンク",0,0,1,1,0,0],["サルノリ","緑,茶,オレンジ",0,2,1,0,0,0],
+  ["ヒバニー","白,赤,黄",0,2,1,0,0,0],["メッソン","青,黄",0,4,1,1,0,0],
+  ["ニャオハ","緑,白",0,4,1,0,0,0],["ホゲータ","赤,白,黄",0,2,1,0,0,0],
+  ["クワッス","白,青,黄",1,2,1,1,0,0],["ルカリオ","青,黒,白",0,2,1,0,0,1],
+  ["サーナイト","白,緑,赤",0,2,0,0,0,1],["ミミッキュ","黄,黒",0,0,1,0,0,0],
+  ["ロトム","オレンジ,青",0,0,0,0,1,0],["ガブリアス","青,赤,黄",0,2,1,0,1,1],
+  ["フライゴン","緑,赤",1,2,1,0,1,0],["チルタリス","青,白",1,2,1,0,1,1]
+];
+var CPU_POOL_BY_NAME = {};
+CPU_POOL.forEach(function(e){
+  CPU_POOL_BY_NAME[e[0]] = { colors:e[1].split(","), wing:!!e[2], legs:e[3],
+    tail:!!e[4], water:!!e[5], fly:!!e[6], mega:!!e[7] };
+});
+var CPU_STARTERS = ("フシギダネ フシギソウ フシギバナ ヒトカゲ リザード リザードン ゼニガメ カメール カメックス " +
+  "チコリータ ベイリーフ メガニウム ヒノアラシ マグマラシ バクフーン ワニノコ アリゲイツ オーダイル " +
+  "キモリ ジュプトル ジュカイン アチャモ ワカシャモ バシャーモ ミズゴロウ ヌマクロー ラグラージ " +
+  "ナエトル ハヤシガメ ドダイトス ヒコザル モウカザル ゴウカザル ポッチャマ ポッタイシ エンペルト " +
+  "ツタージャ ジャノビー ジャローダ ポカブ チャオブー エンブオー ミジュマル フタチマル ダイケンキ " +
+  "ハリマロン ハリボーグ ブリガロン フォッコ テールナー マフォクシー ケロマツ ゲコガシラ ゲッコウガ " +
+  "モクロー フクスロー ジュナイパー ニャビー ニャヒート ガオガエン アシマリ オシャマリ アシレーヌ " +
+  "サルノリ バチンキー ゴリランダー ヒバニー ラビフット エースバーン メッソン ジメレオン インテレオン " +
+  "ニャオハ ニャローテ マスカーニャ ホゲータ アチゲータ ラウドボーン クワッス ウェルカモ ウェーニバル").split(" ");
+var CPU_LEGENDARY = ("フリーザー サンダー ファイヤー ミュウツー ミュウ ライコウ エンテイ スイクン ルギア ホウオウ セレビィ " +
+  "レジロック レジアイス レジスチル ラティアス ラティオス カイオーガ グラードン レックウザ ジラーチ デオキシス " +
+  "ユクシー エムリット アグノム ディアルガ パルキア ヒードラン レジギガス ギラティナ クレセリア フィオネ マナフィ " +
+  "ダークライ シェイミ アルセウス ビクティニ コバルオン テラキオン ビリジオン トルネロス ボルトロス レシラム ゼクロム " +
+  "ランドロス キュレム ケルディオ メロエッタ ゲノセクト ゼルネアス イベルタル ジガルデ ディアンシー フーパ ボルケニオン " +
+  "タイプ：ヌル シルヴァディ カプ・コケコ カプ・テテフ カプ・ブルル カプ・レヒレ コスモッグ コスモウム ソルガレオ ルナアーラ " +
+  "ウツロイド マッシブーン フェローチェ デンジュモク テッカグヤ カミツルギ アクジキング ネクロズマ マギアナ マーシャドー " +
+  "ベベノム アーゴヨン ツンデツンデ ズガドーン ゼラオラ メルタン メルメタル ザシアン ザマゼンタ ムゲンダイナ ダクマ ウーラオス " +
+  "ザルード レジエレキ レジドラゴ ブリザポス レイスポス バドレックス ラブトロス チオンジェン パオジアン ディンルー イーユイ " +
+  "コライドン ミライドン オーガポン テラパゴス モモワロウ").split(" ");
+var CPU_MEGA = ("フシギバナ リザードン カメックス スピアー ピジョット フーディン ヤドラン ゲンガー ガルーラ カイロス ギャラドス " +
+  "プテラ ミュウツー デンリュウ ハッサム ヘラクロス ヘルガー バンギラス ジュカイン バシャーモ ラグラージ サーナイト ヤミラミ " +
+  "クチート ボスゴドラ チャーレム ライボルト サメハダー バクーダ チルタリス ジュペッタ アブソル オニゴーリ ボーマンダ " +
+  "メタグロス ラティアス ラティオス レックウザ ミミロップ ガブリアス ルカリオ ユキノオー エルレイド タブンネ ディアンシー ハガネール").split(" ");
+/* CPUの親が聞く質問（上から順に。ヒントとほぼ同じ並び） */
+var CPU_QUESTIONS = [
+  "進化しますか？","最終進化ですか？","2タイプですか？","伝説・幻ですか？","御三家ですか？",
+  "初代（赤・緑）に登場しますか？","翼がありますか？","四足歩行ですか？","二足歩行ですか？",
+  "しっぽがありますか？","水の中に住んでいますか？","空を飛べますか？","メガシンカしますか？",
+  "赤色が入っていますか？","青色が入っていますか？","第3世代以降に登場しますか？",
+  "HPは100以上ですか？","すばやさは100以上ですか？","名前は4文字以上ですか？",
+  "みずタイプですか？","ほのおタイプですか？","でんきタイプですか？","くさタイプですか？",
+  "ドラゴンタイプですか？"
+];
+
+/* 質問への答えをデータから判定する。分からない質問は null。
+   CPUの子の回答と、CPUの親の候補絞り込みの両方で使う。 */
+function cpuAnswerFor(name, question){
+  var q = String(question || "").replace(/[\s　]/g, "");
+  var info = POKEMON_INFO[dexOf(name) - 1];
+  if (!info || !q) return null;
+  var pool = CPU_POOL_BY_NAME[name] || null;
+  var neg = /(ではない|じゃない|ではありません|じゃありません)/.test(q);
+  function ans(v){ return v === null ? null : (neg ? !v : v); }
+  var flag = EVOLUTION_FLAGS[dexOf(name) - 1];
+  var hasPre = flag === "a" || flag === "c";
+  var hasAfter = flag === "b" || flag === "c";
+
+  /* ポケモン名そのものを聞かれた場合 */
+  var mentioned = null;
+  POKEMON_NAMES.forEach(function(n){
+    if (q.indexOf(n) >= 0 && (!mentioned || n.length > mentioned.length)) mentioned = n;
+  });
+  if (mentioned && (q.indexOf(mentioned + "ですか") >= 0 ||
+      q.indexOf(mentioned + "でしょうか") >= 0 ||
+      q.indexOf("「" + mentioned + "」") >= 0)){
+    return ans(name === mentioned);
+  }
+  /* 名前まわり */
+  var mChar = q.match(/名前に「(.+?)」/) || q.match(/名前に(.+?)が入/);
+  if (mChar) return ans(name.indexOf(mChar[1]) >= 0);
+  var mLen = q.match(/名前は(\d+)文字(以上|以下)?/);
+  if (mLen){
+    var len = name.length, want = Number(mLen[1]);
+    return ans(mLen[2] === "以上" ? len >= want : mLen[2] === "以下" ? len <= want : len === want);
+  }
+  /* 進化まわり */
+  if (/進化しない|進化しません/.test(q)) return !hasAfter;
+  if (q.indexOf("最終進化") >= 0) return ans(!hasAfter);
+  if (/進化前が(い|あ)/.test(q)) return ans(hasPre);
+  if (/進化後が(い|あ)/.test(q)) return ans(hasAfter);
+  if (q.indexOf("進化前") >= 0) return ans(hasAfter);
+  if (q.indexOf("進化後") >= 0) return ans(hasPre);
+  if (q.indexOf("進化") >= 0) return ans(hasAfter);
+  /* タイプ数・タイプ */
+  if (/2タイプ|タイプが2|タイプは2|二つのタイプ|2つのタイプ/.test(q)) return ans(info.types.length === 2);
+  if (/1タイプ|単タイプ|タイプが1|タイプは1/.test(q)) return ans(info.types.length === 1);
+  if (q.indexOf("タイプ") >= 0){
+    for (var ti = 0; ti < TYPE_DEFS.length; ti++){
+      if (q.indexOf(TYPE_DEFS[ti].name) >= 0) return ans(info.types.indexOf(ti) >= 0);
+    }
+    var alias = { "炎":1, "水":2, "電気":3, "草":4, "氷":5, "格闘":6, "毒":7, "地面":8,
+      "飛行":9, "超能力":10, "虫":11, "岩":12, "幽霊":13, "竜":14, "悪":15, "鋼":16, "妖精":17 };
+    for (var a in alias){
+      if (q.indexOf(a + "タイプ") >= 0) return ans(info.types.indexOf(alias[a]) >= 0);
+    }
+    return null;
+  }
+  if (q.indexOf("伝説") >= 0 || q.indexOf("幻") >= 0) return ans(CPU_LEGENDARY.indexOf(name) >= 0);
+  if (q.indexOf("御三家") >= 0) return ans(CPU_STARTERS.indexOf(name) >= 0);
+  if (q.indexOf("メガシンカ") >= 0 || q.indexOf("メガ進化") >= 0){
+    if (pool) return ans(pool.mega);
+    return CPU_MEGA.indexOf(name) >= 0 ? ans(true) : null;
+  }
+  /* 世代 */
+  if (q.indexOf("初代") >= 0) return ans(dexOf(name) <= 151);
+  var mGen = q.match(/第(\d)世代(以降|以前|より前|より後)?/);
+  if (mGen){
+    var gen = 1, dex = dexOf(name);
+    for (var gi = 0; gi < GENERATIONS.length; gi++) if (dex > GENERATIONS[gi][0]) gen = gi + 2;
+    var wantGen = Number(mGen[1]);
+    if (mGen[2] === "以降") return ans(gen >= wantGen);
+    if (mGen[2] === "以前") return ans(gen <= wantGen);
+    if (mGen[2] === "より前") return ans(gen < wantGen);
+    if (mGen[2] === "より後") return ans(gen > wantGen);
+    return ans(gen === wantGen);
+  }
+  /* 種族値 */
+  var statKeys = [["合計", -1], ["HP", 0], ["こうげき", 1], ["攻撃", 1], ["ぼうぎょ", 2], ["防御", 2],
+    ["とくこう", 3], ["特攻", 3], ["とくぼう", 4], ["特防", 4], ["すばやさ", 5], ["素早さ", 5]];
+  for (var si = 0; si < statKeys.length; si++){
+    if (q.indexOf(statKeys[si][0]) < 0) continue;
+    var mStat = q.match(/(\d+)(以上|以下|より高い|より低い|を超え)/);
+    if (!mStat) return null;
+    var val = statKeys[si][1] < 0
+      ? info.stats.reduce(function(x, y){ return x + y; }, 0)
+      : info.stats[statKeys[si][1]];
+    var wantStat = Number(mStat[1]);
+    if (mStat[2] === "以上") return ans(val >= wantStat);
+    if (mStat[2] === "以下") return ans(val <= wantStat);
+    if (mStat[2] === "より高い" || mStat[2] === "を超え") return ans(val > wantStat);
+    return ans(val < wantStat);
+  }
+  /* 色・見た目（CPUの子のプール分だけ分かる） */
+  var colorWords = ["オレンジ", "ピンク", "赤", "青", "黄", "緑", "紫", "黒", "白", "茶", "灰", "金", "銀"];
+  for (var ci = 0; ci < colorWords.length; ci++){
+    var cw = colorWords[ci];
+    if (q.indexOf(cw + "色") >= 0 || q.indexOf(cw + "い") >= 0 ||
+        (cw.length > 1 && q.indexOf(cw) >= 0)){
+      return pool ? ans(pool.colors.indexOf(cw) >= 0) : null;
+    }
+  }
+  if (q.indexOf("翼") >= 0 || q.indexOf("羽") >= 0) return pool ? ans(pool.wing) : null;
+  if (/四足|4本足|四本足/.test(q)) return pool ? ans(pool.legs === 4) : null;
+  if (/二足|2本足|二本足/.test(q)) return pool ? ans(pool.legs === 2) : null;
+  if (q.indexOf("しっぽ") >= 0 || q.indexOf("尻尾") >= 0) return pool ? ans(pool.tail) : null;
+  if (/水の中|水中|泳/.test(q)) return ans(pool ? pool.water : info.types.indexOf(2) >= 0);
+  if (/空を飛|飛べ|飛ぶ|飛び/.test(q)) return ans(pool ? pool.fly : info.types.indexOf(9) >= 0);
+  return null;
+}
+function cpuHash(text){
+  var h = 0;
+  for (var i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+/* CPUの親の回答候補：質問への答えと矛盾しないポケモンから選ぶ */
+function cpuGuessFor(childId){
+  var candidates = POKEMON_NAMES.filter(function(name){
+    for (var i = 0; i < G.questions.length; i++){
+      var given = G.questions[i].answers[childId];
+      if (!given) continue;
+      var predicted = cpuAnswerFor(name, G.questions[i].text);
+      if (predicted !== null && (predicted ? "yes" : "no") !== given) return false;
+    }
+    return true;
+  });
+  var decided = G.decided[childId];
+  if (decided && decided.prevGuess){
+    candidates = candidates.filter(function(n){ return n !== decided.prevGuess; });
+  }
+  if (!candidates.length) candidates = CPU_POOL.map(function(e){ return e[0]; });
+  var poolCandidates = candidates.filter(function(n){ return !!CPU_POOL_BY_NAME[n]; });
+  var from = (poolCandidates.length && Math.random() < 0.7) ? poolCandidates : candidates;
+  return from[Math.floor(Math.random() * from.length)];
+}
+function cpuCommit(cpuId){
+  var sec = cpuSecrets[cpuId];
+  if (!sec || sec.round !== G.round){
+    var used = Object.keys(cpuSecrets).map(function(id){
+      return cpuSecrets[id].round === G.round ? cpuSecrets[id].name : "";
+    });
+    var choices = CPU_POOL.map(function(e){ return e[0]; })
+      .filter(function(n){ return used.indexOf(n) < 0; });
+    sec = { name: choices[Math.floor(Math.random() * choices.length)],
+      salt: randomSalt(), round: G.round, committing: false };
+    cpuSecrets[cpuId] = sec;
+  }
+  if (sec.committing) return;
+  sec.committing = true;
+  makeCommitment(sec.name, sec.salt).then(function(commitment){
+    sec.committing = false;
+    if (soloMode && G && G.phase === "secret" && G.round === sec.round){
+      handleAction(cpuId, { type:"commit", commitment:commitment });
+    }
+  });
+}
+function cpuAnswer(cpuId){
+  var sec = cpuSecrets[cpuId];
+  var v = sec ? cpuAnswerFor(sec.name, G.currentQ.text) : null;
+  if (v === null) v = cpuHash((sec ? sec.name : cpuId) + ":" + G.currentQ.text) % 2 === 0;
+  handleAction(cpuId, { type:"answer", answer: v ? "yes" : "no" });
+}
+/* 状態が変わるたび（broadcastの最後）に呼ばれ、CPUの次の操作を1つだけ予約する。
+   同じ局面では二重に予約しない。 */
+function scheduleCpu(){
+  if (!soloMode || !me.isHost || !G) return;
+  var action = null, delay = 800, key = "";
+  if (G.phase === "secret"){
+    var cid = G.childIds.filter(function(id){
+      return isCpuId(id) && G.secretDone.indexOf(id) < 0 &&
+        !(cpuSecrets[id] && cpuSecrets[id].round === G.round && cpuSecrets[id].committing);
+    })[0];
+    if (cid){ key = "secret:" + G.round + ":" + cid; action = function(){ cpuCommit(cid); }; }
+  } else if (G.phase === "question"){
+    if (!G.currentQ && isCpuId(G.parentId) &&
+        undecidedIds(G).length && G.questions.length < totalQuestions(G)){
+      var parentId = G.parentId, qIndex = G.questions.length;
+      key = "ask:" + G.round + ":" + qIndex; delay = 900;
+      action = function(){
+        handleAction(parentId, { type:"question",
+          text: CPU_QUESTIONS[qIndex % CPU_QUESTIONS.length] });
+      };
+    } else if (G.currentQ){
+      var aid = undecidedIds(G).filter(function(id){
+        return isCpuId(id) && G.currentQ.answeredBy.indexOf(id) < 0;
+      })[0];
+      if (aid){
+        key = "answer:" + G.round + ":" + G.questions.length + ":" + aid; delay = 650;
+        action = function(){ cpuAnswer(aid); };
+      }
+    }
+  } else if (G.phase === "halfway" && isCpuId(G.parentId) && halfwayTargetIds(G).length){
+    var halfParent = G.parentId;
+    key = "halfway:" + G.round; delay = 1100;
+    action = function(){ handleAction(halfParent, { type:"continueQuestions" }); };
+  } else if (G.phase === "final"){
+    var rest = undecidedIds(G);
+    if (isCpuId(G.parentId) && rest.length){
+      var finalParent = G.parentId;
+      key = "final:" + G.round; delay = 1200;
+      action = function(){
+        var guesses = {};
+        undecidedIds(G).forEach(function(id){ guesses[id] = cpuGuessFor(id); });
+        handleAction(finalParent, { type:"finalGuesses", guesses:guesses });
+      };
+    } else {
+      /* 親が自分（人間）のとき、CPUの子も他の子の予想を出す */
+      var guesser = null, target = null;
+      G.childIds.forEach(function(id){
+        if (guesser || !isCpuId(id)) return;
+        rest.forEach(function(tid){
+          if (!target && tid !== id &&
+              !cpuChildGuessed[G.round + ":" + id + ":" + tid]){
+            guesser = id; target = tid;
+          }
+        });
+      });
+      if (guesser){
+        key = "childGuess:" + G.round + ":" + guesser + ":" + target; delay = 700;
+        action = function(){
+          cpuChildGuessed[G.round + ":" + guesser + ":" + target] = true;
+          handleAction(guesser, { type:"childGuess", targetId:target,
+            guess:cpuGuessFor(target) });
+        };
+      }
+    }
+  } else if (G.phase === "reveal"){
+    var rid = G.childIds.filter(function(id){
+      return isCpuId(id) && G.revealDone.indexOf(id) < 0;
+    })[0];
+    if (rid){
+      key = "reveal:" + G.round + ":" + rid; delay = 700;
+      action = function(){
+        var sec = cpuSecrets[rid];
+        handleAction(rid, { type:"reveal",
+          name: sec ? sec.name : "ピカチュウ", salt: sec ? sec.salt : "" });
+      };
+    }
+  }
+  if (!action) return;
+  if (cpuTimer && cpuTimerKey === key) return;
+  if (cpuTimer) clearTimeout(cpuTimer);
+  cpuTimerKey = key;
+  cpuTimer = setTimeout(function(){
+    cpuTimer = null; cpuTimerKey = "";
+    if (soloMode && me.isHost && G) action();
+  }, delay);
+}
+
 
 function newPublicState(){
   return {
@@ -1399,7 +1729,7 @@ function successorId(state){
 }
 function broadcast(){
   if (!me.isHost || !G) return;
-  if (window.HubCoins) HubCoins.ensureAward(G, "poketen", G.phase === "finalResult");
+  if (window.HubCoins && !soloMode) HubCoins.ensureAward(G, "poketen", G.phase === "finalResult");
   var snapshot = JSON.parse(JSON.stringify(G));
   Object.keys(host.conns).forEach(function(pid){
     var conn = host.conns[pid];
@@ -1416,6 +1746,7 @@ function broadcast(){
   me.state = snapshot;
   noteState(snapshot);
   render();
+  scheduleCpu();
 }
 function sendTo(pid, msg){
   var conn = host.conns[pid];
@@ -1426,6 +1757,8 @@ function resetRoundFields(){
   G.secretDone = []; G.questions = []; G.currentQ = null;
   G.decided = {}; G.revealDone = []; G.results = null;
   host.commitments = {}; host.pendingAnswers = {}; host.reveals = {}; host.childGuesses = {};
+  cpuSecrets = {}; cpuChildGuessed = {};
+  if (cpuTimer){ clearTimeout(cpuTimer); cpuTimer = null; cpuTimerKey = ""; }
 }
 function setupRound(){
   var active = connectedPlayers();
@@ -1576,7 +1909,10 @@ function advance(){
 }
 /* 親の回答名を対象の子本人へだけ送り、自動照合の○/×だけ返してもらう */
 function requestVerdict(childId, guess){
-  if (childId === me.id){
+  if (soloMode && isCpuId(childId)){
+    var cpuSec = cpuSecrets[childId];
+    handleAction(childId, { type:"verdict", correct: !!cpuSec && cpuSec.name === guess });
+  } else if (childId === me.id){
     // ホスト自身が子の場合も、秘密はこの端末の外へ出ない
     var correct = !!me.mySecret && canonicalPokemon(me.mySecret) === guess;
     handleAction(me.id, { type:"verdict", correct:correct });
@@ -1847,6 +2183,7 @@ $("btn-home-retry").addEventListener("click", function(){
 });
 function setHomeButtonsEnabled(enabled, busy){
   var c = $("btn-create"), j = $("btn-join");
+  var soloBtn = $("btn-solo"); if (soloBtn) soloBtn.disabled = !enabled;
   if (!c.dataset.label) c.dataset.label = c.textContent;
   if (!j.dataset.label) j.dataset.label = j.textContent;
   c.disabled = !enabled; j.disabled = !enabled;
@@ -1910,7 +2247,11 @@ function enterGameScreen(){
   $("hero").hidden = true;
   $("screen-home").hidden = true;
   $("screen-game").hidden = false;
-  $("room-code-text").textContent = me.roomCode;
+  var codeLabel = document.querySelector(".room-code .label");
+  if (codeLabel) codeLabel.textContent = soloMode ? "モード" : "部屋コード";
+  $("room-code-text").textContent = soloMode ? "1人プレイ" : me.roomCode;
+  $("room-code-text").style.letterSpacing = soloMode ? ".06em" : "";
+  $("btn-copy-code").style.display = soloMode ? "none" : "";
   window.scrollTo(0, 0);
 }
 function resetMyRoundSecrets(){
@@ -1961,7 +2302,29 @@ function keepPeerConnected(peer){
     tryReconnect();
   }, 3000);
 }
+function startSolo(){
+  if (!readName()) return;
+  soloMode = true;
+  if (me.peer){ try { me.peer.destroy(); } catch(e){} me.peer = null; }
+  me.isHost = true; me.roomCode = "SOLO"; me.hostConn = null;
+  me.backup = null; me.migrating = false;
+  host.conns = {}; host.connPid = {};
+  host.commitments = {}; host.pendingAnswers = {}; host.reveals = {}; host.childGuesses = {};
+  cpuSecrets = {}; cpuChildGuessed = {};
+  G = newPublicState();
+  G.settings.parentMode = "order"; /* 3ラウンドで親が一巡し、親も子も試せる */
+  G.players.push({ id:me.id, name:me.name, connected:true, isHost:true, deco:HubAvatar.myDeco() });
+  CPU_IDS.forEach(function(id, i){
+    G.players.push({ id:id, name:"CPU" + (i + 1), connected:true, isHost:false, deco:null });
+  });
+  G.parentId = me.id;
+  G.players.forEach(function(pl){ G.scores[pl.id] = 0; });
+  resetMyRoundSecrets();
+  enterGameScreen();
+  broadcast();
+}
 function createRoom(attempt, netRetry){
+  soloMode = false;
   attempt = attempt || 0;
   netRetry = netRetry || 0;
   if (typeof Peer === "undefined"){
@@ -2240,6 +2603,7 @@ function connectToHost(onWelcome, onFail){
   return conn;
 }
 function joinRoom(code, attempt){
+  soloMode = false;
   attempt = attempt || 0;
   if (typeof Peer === "undefined"){
     showHomeInfo("通信ライブラリを読み込んでいます…");
@@ -3022,6 +3386,7 @@ function readName(){
 }
 $("my-name").addEventListener("input", function(){ $("my-name").style.boxShadow = ""; });
 $("btn-create").addEventListener("click", function(){ if (readName()) createRoom(0); });
+$("btn-solo").addEventListener("click", startSolo);
 $("btn-join").addEventListener("click", function(){
   if (!readName()) return;
   var code = $("join-code").value.trim().toUpperCase();

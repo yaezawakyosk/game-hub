@@ -552,6 +552,11 @@ body.in-game main{padding-top:92px}
   .setup{padding:20px 16px}
 }
 
+/* 1人で試す（部屋を作る／入るの下に全幅で置く） */
+.soloBtn{display:block;width:100%;margin-top:14px;min-height:52px;border:1.5px solid rgba(255,198,26,.75);border-radius:12px;background:linear-gradient(180deg,rgba(255,198,26,.22),rgba(255,198,26,.08));color:#ffdf6b;font:inherit;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 5px 0 rgba(120,70,0,.65)}
+.soloBtn:hover{background:linear-gradient(180deg,rgba(255,198,26,.32),rgba(255,198,26,.14))}
+.soloBtn:disabled{opacity:.55;cursor:default;box-shadow:none}
+@media(max-height:860px) and (min-width:721px){.soloBtn{margin-top:11px;min-height:46px}}
 </style>
 </head>
 <body>
@@ -601,6 +606,7 @@ body.in-game main{padding-top:92px}
         </div>
       </div>
     </div>
+    <button class="soloBtn" id="soloBtn" type="button">1人で試す</button>
     <div id="onlineError" role="alert"></div>
     <section class="rules" aria-label="遊び方">
       <h2>遊び方</h2>
@@ -1467,6 +1473,7 @@ let answerEndsAt = 0, autoNextRemain = 0, statusText = "";
 let graceEndsAt = 0, graceCountTimer = null;
 let guestBuzzSent = false, guestAnswerSent = false, guestFinishedShown = false, wasAnsweringMe = false;
 let coinAward = null; /* ゲーム終了時のコイン配布（全員同額） */
+let soloMode = false; /* 1人で試す（ローカルのみ・コイン配布なし） */
 
 /* ホスト引き継ぎの完了通知だけは一時表示にする。
    30秒経つか、引き継ぎ直後の再描画を過ぎてから画面が更新されたら消す */
@@ -1509,6 +1516,7 @@ function showOnlineInfo(msg){
 function setEntryButtonsEnabled(enabled, busy){
   const c = $("createBtn"), j = $("joinBtn");
   if(!c || !j) return;
+  const solo = $("soloBtn"); if(solo) solo.disabled = !enabled;
   if(!c.dataset.label) c.dataset.label = c.textContent;
   if(!j.dataset.label) j.dataset.label = j.textContent;
   c.disabled = !enabled; j.disabled = !enabled;
@@ -1653,9 +1661,12 @@ function renderLobby(list){
   $("titleScreen").style.display = "none";
   document.querySelector(".title").style.display = "none";
   $("onlineActions").style.display = "none";
-  $("roomCode").textContent = online.roomCode;
+  $("roomCode").textContent = soloMode ? "1人プレイ" : online.roomCode;
+  $("roomCode").style.letterSpacing = soloMode ? ".06em" : "";
+  document.querySelector("#lobbyTop .codeLabel").textContent = soloMode ? "モード" : "部屋コード";
+  $("copyCodeBtn").style.display = soloMode ? "none" : "";
   const avatarColors = ["#4361ee"];
-  const lobbySig = JSON.stringify(list.map(p=>[p.id,p.name,p.connected!==false,!!p.gachaOpen,p.deco||null])) + "|" + online.hostId + "|" + online.role;
+  const lobbySig = JSON.stringify(list.map(p=>[p.id,p.name,p.connected!==false,!!p.gachaOpen,p.deco||null])) + "|" + online.hostId + "|" + online.role + "|" + soloMode;
   if($("lobbyPlayers").dataset.sig !== lobbySig){
   $("lobbyPlayers").dataset.sig = lobbySig;
   $("lobbyPlayers").innerHTML = list.map((p,i)=>
@@ -1672,8 +1683,8 @@ function renderLobby(list){
   const startBtn = $("lobbyStartBtn");
   startBtn.style.display = isHost ? "block" : "none";
   const connectedCount = list.filter(p=>p.connected !== false).length;
-  startBtn.disabled = connectedCount < 2 || list.some(p=>p.gachaOpen);
-  startBtn.textContent = list.some(p=>p.gachaOpen) ? "ガチャを開いている人がいます" : (connectedCount < 2
+  startBtn.disabled = (!soloMode && connectedCount < 2) || list.some(p=>p.gachaOpen);
+  startBtn.textContent = list.some(p=>p.gachaOpen) ? "ガチャを開いている人がいます" : ((!soloMode && connectedCount < 2)
     ? "あと1人必要です（2人から開始できます）"
     : "ゲーム開始（" + connectedCount + "人）");
   $("lobbyWait").style.display = isHost ? "none" : "block";
@@ -1692,6 +1703,7 @@ function enterGameScreen(){
   window.scrollTo(0,0);
 }
 function resetToTitle(message){
+  soloMode = false;
   clearAllTimers();
   hideQuestionIntro(); scoreDelta = null;
   state = "idle"; answeringId = null;
@@ -1712,6 +1724,7 @@ function resetToTitle(message){
   if(message) showOnlineError(message); else showOnlineError("");
 }
 function cleanupPeer(){
+  soloMode = false;
   clearTimeout(online.joinTimer);
   try{ Object.values(online.conns).forEach(c=>c.close()); }catch(e){}
   try{ if(online.hostConn) online.hostConn.close(); }catch(e){}
@@ -1728,7 +1741,22 @@ function leaveRoom(){
 function backToTitle(){ leaveRoom(); }
 
 /* ----- room creation / joining ----- */
+/* 1人で試す: PeerJSにはつながず、自分をホストとしてロビーへ入る。
+   進行はオンラインのホスト処理をそのまま使う（broadcast先が空なだけ）。 */
+function startSolo(){
+  const name = myName();
+  if(!name){ showOnlineError("名前を入力してください。"); flagNameInput(); return; }
+  cleanupPeer();
+  soloMode = true;
+  online.role = "host"; online.hostId = online.myId; online.roomCode = ""; online.phase = "lobby";
+  settings = readSettings();
+  players = [{id:online.myId, name:name, score:0, me:true, connected:true, deco:HubAvatar.myDeco()}];
+  coinAward = null; history = []; qNum = 0; currentItem = null; guestFinishedShown = false;
+  showOnlineError("");
+  renderLobby(publicPlayers());
+}
 function createRoom(attempt){
+  soloMode = false;
   attempt = attempt || 0;
   const name = myName();
   if(!name){ showOnlineError("名前を入力してください。"); flagNameInput(); return; }
@@ -1969,6 +1997,7 @@ function connectToHost(name, onWelcome, onFail){
   return conn;
 }
 function joinRoom(attempt){
+  soloMode = false;
   attempt = attempt || 0;
   const name = myName();
   if(!name){ showOnlineError("名前を入力してください。"); flagNameInput(); return; }
@@ -2520,7 +2549,7 @@ function finish(){
   clearAllTimers();
   scoreDelta = null;
   hideQuestionIntro();
-  if(!coinAward && window.HubCoins) coinAward = HubCoins.makeAward("poketap");
+  if(!soloMode && !coinAward && window.HubCoins) coinAward = HubCoins.makeAward("poketap");
   online.phase = "finished";
   state = "finished";
   emitSe("champion");
@@ -2546,6 +2575,7 @@ $("seToggle").addEventListener("click", ()=>{
 $("championClose").addEventListener("click", ()=>{ $("champion").style.display = "none"; });
 $("playerName").addEventListener("input", ()=>{ $("playerName").style.boxShadow = ""; });
 $("createBtn").addEventListener("click", ()=>createRoom(0));
+$("soloBtn").addEventListener("click", startSolo);
 $("joinBtn").addEventListener("click", joinRoom);
 $("joinCode").addEventListener("keydown", e=>{ if(e.key === "Enter") joinRoom(); });
 $("lobbyStartBtn").addEventListener("click", startOnlineGame);
