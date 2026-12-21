@@ -456,7 +456,7 @@ window.HubAvatar = (function(){
       "#hubBar .self .nm{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
       "#hubBar .gbtn{padding:7px 11px;border-radius:999px;font-weight:800;font-size:12.5px;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);border:0;cursor:pointer;white-space:nowrap}" +
       "#hubBar .gbtn:disabled{opacity:.55;cursor:not-allowed;color:#8b93a7;background:linear-gradient(180deg,#3a4152,#252b38);filter:grayscale(1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}" +
-      "#hubBar .coins{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;font-weight:900;font-size:12.5px;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);white-space:nowrap;font-variant-numeric:tabular-nums}" +
+      "#hubBar .coins{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;z-index:81;display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:999px;font-weight:900;font-size:12.5px;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);white-space:nowrap;font-variant-numeric:tabular-nums}" +
       "#hubBar .coins[hidden]{display:none}" +
       "#hubBar .bbtn{padding:7px 10px;border-radius:999px;font-weight:800;font-size:12.5px;color:#eaf0ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);cursor:pointer;white-space:nowrap}" +
       /* ゲーム中は名前だけ畳んで小さくし、ガチャボタンは見えたまま暗く無効化する */
