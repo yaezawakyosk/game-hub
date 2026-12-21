@@ -1,21 +1,21 @@
 /* ゲーム置き場 コイン配布（オンラインゲーム共通）
    - 1ゲーム終了ごとに、ホストが50〜250（50刻み）から1つ決めて全員に同じ額を配る
-   - 勝敗で差は付けない。1日の上限もない
+   - 原則、勝敗で差は付けない。1日の上限もない（ファイブボンバー失敗時は10コイン固定）
    - 加算はログイン中のユーザーだけ（未ログインは表示のみで加算なし）
    - award.id で二重加算を防ぐ（再描画・再接続・ホスト移行でも1回だけ） */
 window.HubCoins = (function () {
   var claimed = {};
   var pending = {};  /* 未ログインで未受取の配布（ログイン後に加算する） */
-  function makeAward(game) {
-    var amount = 50 * (1 + Math.floor(Math.random() * 5)); /* 50/100/150/200/250 */
+  function makeAward(game, fixedAmount) {
+    var amount = fixedAmount || 50 * (1 + Math.floor(Math.random() * 5)); /* 50/100/150/200/250 */
     var rand = Math.random().toString(36).slice(2, 10);
     return { id: game + ":" + Date.now().toString(36) + ":" + rand, amount: amount };
   }
   /* ホスト側: 最終フェーズに入ったら配布額を1回だけ決める。ロビーに戻ったら消す */
-  function ensureAward(state, game, isFinal) {
+  function ensureAward(state, game, isFinal, fixedAmount) {
     if (!state) return null;
     if (state.phase === "lobby") { state.coinAward = null; return null; }
-    if (isFinal && !state.coinAward) state.coinAward = makeAward(game);
+    if (isFinal && !state.coinAward) state.coinAward = makeAward(game, fixedAmount);
     return state.coinAward || null;
   }
   function loggedIn() {
