@@ -990,7 +990,7 @@
 <script src="../shared/deco.js?v=20261219f"></script>
 <script src="../shared/hub-avatar.js?v=20261220a"></script>
 <script src="../account.js?v=20261220a"></script>
-<script src="../shared/coin-award.js?v=20261219g"></script>
+<script src="../shared/coin-award.js?v=20261221b"></script>
 </head>
 <body>
 <div class="stage-bg" aria-hidden="true">
@@ -5316,7 +5316,8 @@ function sanitizeFor(st,pid){
 function broadcast(){
   if(!isHost || !state) return;
   if(window.HubCoins) HubCoins.ensureAward(state, "fivebomber",
-    (state.phase === "final" || state.phase === "boom") && !state.solo);
+    (state.phase === "final" || state.phase === "boom") && !state.solo,
+    state.phase === "boom" ? 10 : null); /* 失敗時は10コイン、成功時は50〜250 */
   state.successorId = successorOf(state);
   viewState = sanitizeFor(state, myId);
   syncFromState(viewState);
