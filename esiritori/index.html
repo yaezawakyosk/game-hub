@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261222d"></script>
-<script src="../shared/room-peer.js?v=20261222d"></script>
+<script src="../shared/peerjs.min.js?v=20261222g"></script>
+<script src="../shared/room-peer.js?v=20261222g"></script>
 <style>
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -423,11 +423,11 @@
     .room-code .code{font-size:26px}
   }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261222d">
-<script src="../shared/deco.js?v=20261222d"></script>
-<script src="../shared/hub-avatar.js?v=20261222d"></script>
-<script src="../account.js?v=20261222d"></script>
-<script src="../shared/coin-award.js?v=20261222d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261222g">
+<script src="../shared/deco.js?v=20261222g"></script>
+<script src="../shared/hub-avatar.js?v=20261222g"></script>
+<script src="../account.js?v=20261222g"></script>
+<script src="../shared/coin-award.js?v=20261222g"></script>
 <style>
   /* 右上共通バー（アイコン・ガチャ・ゲーム置き場へ）とスピーカーに重ならないよう上部に余白を確保 */
   body{padding-top:78px}
@@ -883,6 +883,29 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
 }
 
 </style>
+<style>
+/* ===== 自由帳（落書き帳）は本番より描ける範囲を大きくする =====
+   本番は正方形（高さ=100dvh-294px）。自由帳は横長6:5にして、
+   待ち画面の下部・上部の余白を詰めた分だけ高さも少し増やす。
+   スマホは道具パネルが縦に長く横幅が限られるので、縦長4:5にして
+   道具列を少し細くし、本番の正方形より面積を大きくする。
+   内部解像度は syncDoodleCanvasSize() が表示比率に合わせて切り替える。 */
+#doodleCanvas{aspect-ratio:6/5;width:min(100%,calc((100dvh - 250px)*1.2))}
+body.waiting-mode .card{padding:10px 14px}
+body.waiting-mode .progress-row{margin:0 0 4px}
+body.waiting-mode .pdot{width:24px;height:24px}
+#waitPanel .turn-head{height:44px;margin-bottom:6px}
+#waitPanel .wait-bottom{min-height:0;margin-top:6px}
+@media (max-width:680px){
+  body.waiting-mode .card{padding:10px 6px}
+  body.waiting-mode .draw-layout,body.waiting-mode .turn-head{grid-template-columns:minmax(0,1fr) 100px}
+  #doodleCanvas{aspect-ratio:4/5;width:min(100%,calc((100dvh - 238px)*.8))}
+  body.waiting-mode .tool-panel{padding:9px 6px}
+  body.waiting-mode .tool-btn{font-size:10px}
+  body.waiting-mode .wait-title{font-size:13px}
+  body.waiting-mode .wait-author .pencil-anim{font-size:18px}
+}
+</style>
 </head>
 <body>
 <button id="seBtn" type="button" aria-label="効果音の切り替え"></button>
@@ -1041,7 +1064,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
               </div>
               <div class="slider-row" style="margin-top:0">
                 <div class="s-head"><span>細い</span><span>太い</span></div>
-                <input type="range" id="widthSlider" min="2" max="36" step="1" aria-label="ペンの太さ">
+                <input type="range" id="widthSlider" min="1" max="56" step="1" aria-label="ペンの太さ">
               </div>
             </div>
           </aside>
@@ -1053,7 +1076,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
         <div class="turn-head"><div class="wait-author" id="waitAuthor"></div></div>
         <div class="draw-layout">
           <div class="canvas-col">
-            <canvas id="doodleCanvas" width="800" height="800" aria-label="落書きキャンバス"></canvas>
+            <canvas id="doodleCanvas" width="1080" height="900" aria-label="落書きキャンバス"></canvas>
             <div class="submit-row wait-bottom">
               <p class="wait-sub" id="waitSub"></p>
               <div class="wait-actions" id="waitActions"></div>
@@ -1103,7 +1126,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
               </div>
               <div class="slider-row" style="margin-top:0">
                 <div class="s-head"><span>細い</span><span>太い</span></div>
-                <input type="range" id="dWidthSlider" min="2" max="36" step="1" aria-label="ペンの太さ">
+                <input type="range" id="dWidthSlider" min="1" max="56" step="1" aria-label="ペンの太さ">
               </div>
             </div>
           </aside>
@@ -1179,6 +1202,9 @@ var reconnectTimer = null;
 var reconnectTries = 0;
 var soloMode = false;   /* 1人で試す（CPU補充・コイン対象外） */
 var cpuTimer = null;
+/* 1人プレイのCPUが描く時間。待ち時間の自由帳・カラータイルを
+   落ち着いて確認できるよう、十分に長く取る */
+var CPU_DRAW_MS = 20000;
 var cpuTurnKey = "";
 var seOn = true;
 var audioCtx = null;
@@ -1634,7 +1660,7 @@ function scheduleCpuTurn(){
     if(!e || (e.uid||"")!==key) return;
     var word=cpuWordFor(state.currentIndex);
     applySubmit(e.playerId,{kind:"submit",image:cpuImage(word,state.currentIndex),word:word});
-  },1100);
+  },CPU_DRAW_MS);
 }
 
 /* ============ アクション送信 ============ */
@@ -2349,7 +2375,7 @@ function renderTools(){
   shade.value=penShade; width.value=penWidth;
   shade.style.setProperty("--track","linear-gradient(90deg,"+hslCss(penHue,penSat,0)+","+hslCss(penHue,penSat,50)+","+hslCss(penHue,penSat,100)+")");
   width.style.setProperty("--track","linear-gradient(90deg,rgba(255,255,255,.25),#ffd94d)");
-  var d=Math.min(32,Math.max(3,penWidth));
+  var d=Math.min(32,Math.max(2,penWidth));
   var dot=$("widthDot");
   dot.style.width=d+"px"; dot.style.height=d+"px";
   dot.style.background=(toolMode==="eraser"?"transparent":penColorCss());
@@ -2425,6 +2451,26 @@ function resetDoodleCache(){
   doodleCacheCount=0;
 }
 resetDoodleCache();
+/* 自由帳の内部解像度を表示比率に合わせる（PC横長6:5／スマホ縦長4:5）。
+   切り替わるときは描きかけの線・塗りつぶしの座標も比率で移すので、
+   回転や画面幅の変更で落書きが消えたり歪んだりしない。 */
+function syncDoodleCanvasSize(){
+  var mobile=!!(window.matchMedia && window.matchMedia("(max-width:680px)").matches);
+  var w=mobile?800:1080, h=mobile?1000:900;
+  if(doodleCanvas.width===w && doodleCanvas.height===h) return;
+  var sx=w/doodleCanvas.width, sy=h/doodleCanvas.height;
+  doodleStrokes.forEach(function(s){
+    if(s.fill){ s.x*=sx; s.y*=sy; }
+    else if(s.points){
+      s.points.forEach(function(pt){ pt.x*=sx; pt.y*=sy; });
+      s.width*=(sx+sy)/2;
+    }
+  });
+  doodleCanvas.width=w; doodleCanvas.height=h;
+  doodleCache.width=w; doodleCache.height=h;
+  resetDoodleCache();
+  redrawDoodle();
+}
 function redrawDoodle(){
   var inProgress=doodleCurrent&&doodleStrokes[doodleStrokes.length-1]===doodleCurrent;
   var target=inProgress?doodleStrokes.length-1:doodleStrokes.length;
@@ -2527,6 +2573,8 @@ $("dClearBtn").addEventListener("click",function(){
   renderTools();
   toast("全部消したよ（戻すで復活できる）");
 });
+syncDoodleCanvasSize();
+window.addEventListener("resize",syncDoodleCanvasSize);
 redrawDoodle();
 function openSubmitModal(forced){
   if(submitPending) return;
@@ -3079,7 +3127,7 @@ HubAvatar.mountBar({
     if(document.activeElement===frame) frame.blur();
   }
   btn.addEventListener("click",function(){
-    if(!frame.getAttribute("src")) frame.setAttribute("src","../shared/colortile.html?v=20261222e");
+    if(!frame.getAttribute("src")) frame.setAttribute("src","../shared/colortile.html?v=20261222g");
     else { try{ frame.contentWindow.postMessage({type:"colortile-resume"},"*"); }catch(e){} }
     ov.classList.add("open"); btn.blur();
   });

@@ -332,7 +332,13 @@ window.HubAvatar = (function(){
     currentName = name;
     var label = document.querySelector('label[for="' + inputId + '"]') || input.closest("label");
     if (oldNote){
-      oldNote.innerHTML = html({ name: name, deco: myDeco() }, 40, currentColor) + "<span>" + String(name).replace(/[<>&]/g,"") + "（ログイン中）</span>";
+      /* 毎秒呼ばれるため、名前・装備が変わったときだけ作り直す
+         （作り直すとアイコンのアニメーションが最初から再生されてしまう） */
+      var sig = name + "|" + JSON.stringify(myDeco() || {});
+      if (oldNote.dataset.hubSig !== sig){
+        oldNote.dataset.hubSig = sig;
+        oldNote.innerHTML = html({ name: name, deco: myDeco() }, 40, currentColor) + "<span>" + String(name).replace(/[<>&]/g,"") + "（ログイン中）</span>";
+      }
       return true;
     }
     var note = document.createElement("div");
@@ -456,13 +462,15 @@ window.HubAvatar = (function(){
       "#hubBar .self .nm{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
       "#hubBar .gbtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:32px;min-height:32px;margin:0;padding:0 14px;border:0;border-radius:999px;font-family:inherit;font-weight:800;font-size:13px;line-height:1;letter-spacing:0;color:#2b1d00;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);box-shadow:none;cursor:pointer;white-space:nowrap;text-decoration:none}" +
       "#hubBar .gbtn:disabled{opacity:.55;cursor:not-allowed;color:#8b93a7;background:linear-gradient(180deg,#3a4152,#252b38);filter:grayscale(1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}" +
-      "#hubBarCoins{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;z-index:81;display:inline-flex;align-items:center;box-sizing:border-box;height:32px;min-height:32px;gap:6px;padding:0 12px;border-radius:999px;border:1px solid rgba(201,162,74,.55);font-weight:900;font-size:13px;line-height:1;color:#ffe08a;background:linear-gradient(#2c1650,#1a0c34);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 6px 18px rgba(0,0,0,.35);white-space:nowrap;font-variant-numeric:tabular-nums}" +
+      "#hubTopLeft{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;z-index:81;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px)}" +
+      "#hubGameLogo{display:inline-flex;align-items:center;box-sizing:border-box;height:32px;padding:0 12px;border-radius:999px;background:rgba(11,18,34,.78);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px);font-weight:900;font-size:14px;line-height:1;letter-spacing:.02em;color:#f5f7ff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.45)}" +
+      "#hubBarCoins{display:inline-flex;align-items:center;box-sizing:border-box;height:32px;min-height:32px;gap:6px;padding:0 12px;border-radius:999px;border:1px solid rgba(201,162,74,.55);font-weight:900;font-size:13px;line-height:1;color:#ffe08a;background:linear-gradient(#2c1650,#1a0c34);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 6px 18px rgba(0,0,0,.35);white-space:nowrap;font-variant-numeric:tabular-nums}" +
       "#hubBarCoins::before{content:\"\";flex:none;width:.85em;height:.85em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c4,#ffc83d 55%,#b87510);box-shadow:0 0 0 1px #7a4a00}" +
       "#hubBarCoins[hidden]{display:none}" +
       "#hubBar .bbtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:32px;min-height:32px;margin:0;padding:0 12px;border-radius:999px;font-family:inherit;font-weight:800;font-size:13px;line-height:1;letter-spacing:0;color:#eaf0ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);box-shadow:none;cursor:pointer;white-space:nowrap}" +
       /* ゲーム中は名前だけ畳んで小さくし、ガチャボタンは見えたまま暗く無効化する */
       "#hubBar.started .self .nm{display:none}" +
-      "@media(max-width:640px){#hubBarCoins{left:10px;height:30px;min-height:30px;padding:0 10px;font-size:12.5px}#hubBar{right:68px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn{height:30px;min-height:30px;padding:0 10px;font-size:12px}#hubBar .bbtn{height:30px;min-height:30px;padding:0 9px;font-size:12px}}";
+      "@media(max-width:640px){#hubTopLeft{left:10px;gap:6px}#hubGameLogo{height:30px;padding:0 9px;font-size:12px}#hubBarCoins{height:30px;min-height:30px;padding:0 10px;font-size:12.5px}#hubBar{right:68px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn{height:30px;min-height:30px;padding:0 10px;font-size:12px}#hubBar .bbtn{height:30px;min-height:30px;padding:0 9px;font-size:12px}}";
     document.head.appendChild(style);
     var bar = document.createElement("div");
     bar.id = "hubBar";
@@ -473,11 +481,33 @@ window.HubAvatar = (function(){
     /* コインは左上に固定する。#hubBar の backdrop-filter が position:fixed の
        基準になってしまうため、バーの中に入れると左上ではなくバーの左端
        （アイコン・名前の上）に重なってしまう。必ずバーの外（body直下）に置く。 */
+    /* 左上: 現在のゲームのロゴ、その右に所持コイン（被らないよう横並び） */
+    var topLeft = document.createElement("div");
+    topLeft.id = "hubTopLeft";
+    var LOGOS = {
+      poketap: '<span style="color:#ffd83d">Poke</span><span style="color:#ff5a5a">Tap</span><span style="color:#5ab0ff">!</span>',
+      poketen: '<span style="color:#ffffff">POKE</span><span style="color:#ffd83d">TEN</span>',
+      dasen: '打線組んだ',
+      hitokotoba: 'ヒトコトバ',
+      esiritori: '<span style="color:#ffd83d">絵</span>しりとり',
+      fivebomber: 'ファイブボンバー',
+      hilo: '<span style="color:#ffd83d">Poke</span>Hi-Lo'
+    };
+    var seg = (location.pathname || "").split("/").filter(Boolean);
+    var gameKey = opts.game || seg[seg.length - 1] || "";
+    if (!LOGOS[gameKey] && seg.length > 1) gameKey = seg[seg.length - 2];
+    if (LOGOS[gameKey]){
+      var logoEl = document.createElement("span");
+      logoEl.id = "hubGameLogo";
+      logoEl.innerHTML = LOGOS[gameKey];
+      topLeft.appendChild(logoEl);
+    }
     var coinsEl = document.createElement("span");
     coinsEl.id = "hubBarCoins";
     coinsEl.hidden = true;
     coinsEl.title = "所持コイン";
-    document.body.appendChild(coinsEl);
+    topLeft.appendChild(coinsEl);
+    document.body.appendChild(topLeft);
     /* ゲーム中の離脱確認（オンラインゲーム用）。
        動作ごとにメッセージを分ける:
        - 「ゲーム置き場へ」ボタン: 自前ポップアップ
@@ -616,7 +646,15 @@ window.HubAvatar = (function(){
       /* ログイン状態が後から変わったら名前欄も追従させる */
       for (var li=0; li<loginInputs.length; li++) applyLoginName(loginInputs[li]);
       var dispName = (self && self.name) || myName();
-      bar.querySelector("#hubBarSelf").innerHTML = html({ name: dispName, deco: myDeco() }, 32, "#4361ee") + "<span class=\"nm\">" + String(dispName).replace(/[<>&]/g,"") + "</span>";
+      /* 1秒ごとにアイコンDOMを作り直すと装備アニメーションが毎回
+         最初から再生され、ループが短く・動作が変に見える。
+         名前・装備が変わったときだけ作り直す。 */
+      var selfSig = dispName + "|" + JSON.stringify(myDeco() || {});
+      var selfEl = bar.querySelector("#hubBarSelf");
+      if (selfEl.dataset.hubSig !== selfSig){
+        selfEl.dataset.hubSig = selfSig;
+        selfEl.innerHTML = html({ name: dispName, deco: myDeco() }, 32, "#4361ee") + "<span class=\"nm\">" + String(dispName).replace(/[<>&]/g,"") + "</span>";
+      }
       var ts = 0;
       try { ts = +localStorage.getItem("hub-gacha-presence") || 0; } catch(e){}
       var open = Date.now() - ts < 4000;

@@ -7,8 +7,8 @@
 <link rel="icon" href="data:," />
 <title>ファイブボンバー</title>
 <!-- build:20261222d 1人プレイ削除済み（オンライン2人以上のみ） -->
-<script src="../shared/peerjs.min.js?v=20261222d"></script>
-<script src="../shared/room-peer.js?v=20261222d"></script>
+<script src="../shared/peerjs.min.js?v=20261222g"></script>
+<script src="../shared/room-peer.js?v=20261222g"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
@@ -171,22 +171,29 @@
   .game-title svg, .fb-tile-logo svg{ display:block; width:100%; height:auto; overflow:visible;
     filter:drop-shadow(0 12px 20px rgba(0,0,0,.6)) drop-shadow(0 0 30px rgba(255,140,0,.38)); }
   .logo-text{ font-family:var(--font); font-weight:900; }
-  /* Logo entrance, same motion on both surfaces: the game page plays
-     it once when the page opens (never again on hover), the hub tile
-     rests in the finished state and plays it only on hover/focus.
-     The bomb drops into the centre, shakes, swells and explodes;
-     the wordmark bursts out of the explosion, the five colour bars
-     extend left to right, a fresh bomb bounces in at the end, then
-     a gloss sweep + stars. */
+  /* Logo entrance: the game page plays it once when the page opens
+     (never again on hover), the hub tile rests in the finished state
+     and plays it only on hover/focus.
+     Game page sequence: the bomb drops into the centre, shakes,
+     swells and explodes (explosion effects from .6s); only after the
+     burst has had its moment does the wordmark appear (1.22s), then
+     the five colour bars extend left to right, a fresh bomb bounces
+     in at the end, then a gloss sweep + stars.
+     The .fb-tile rules below keep the previous timing in this file;
+     the hub tile itself is adjusted separately. */
   .logo-word,.logo-bomb-in,.logo-star{ transform-box:fill-box; transform-origin:center; }
   .logo-bar-seg{ transform-box:fill-box; transform-origin:0 50%; }
-  .game-title .logo-word, .fb-tile:hover .logo-word, .fb-tile:focus-visible .logo-word{
+  .game-title .logo-word{
+    animation:fbWordIn .62s cubic-bezier(.2,1.4,.3,1) 1.22s both; }
+  .fb-tile:hover .logo-word, .fb-tile:focus-visible .logo-word{
     animation:fbWordIn .62s cubic-bezier(.2,1.4,.3,1) .58s both; }
   @keyframes fbWordIn{ 0%{opacity:0; transform:translateY(30px) scale(.52)}
     55%{opacity:1; transform:translateY(-7px) scale(1.045)}
     78%{transform:translateY(3px) scale(.995)}
     100%{opacity:1; transform:translateY(0) scale(1)} }
-  .game-title .logo-bomb-in, .fb-tile:hover .logo-bomb-in, .fb-tile:focus-visible .logo-bomb-in{
+  .game-title .logo-bomb-in{
+    animation:fbBombBoomTitle 2.3s cubic-bezier(.3,.7,.3,1) both; }
+  .fb-tile:hover .logo-bomb-in, .fb-tile:focus-visible .logo-bomb-in{
     animation:fbBombBoom 1.65s cubic-bezier(.3,.7,.3,1) both; }
   /* the bomb's resting place is the right end of the wordmark, so
      -382px puts it in the centre of the logo to explode; it is gone
@@ -202,6 +209,21 @@
     62%{opacity:0; transform:translate(90px,-80px) rotate(38deg) scale(.55)}
     80%{opacity:1; transform:translate(0,8px) rotate(-4deg) scale(1.04)}
     90%{transform:translate(0,-5px) rotate(2deg) scale(1)}
+    100%{opacity:1; transform:translate(0,0) rotate(0deg) scale(1)} }
+  /* game page: same drop/shake/explode, but the fresh bomb stays gone
+     while the explosion plays out and the wordmark appears, then
+     bounces in at the right end (percentages of the 2.3s run) */
+  @keyframes fbBombBoomTitle{
+    0%{opacity:0; transform:translate(-382px,-78px) rotate(-20deg) scale(.68)}
+    8%{opacity:1; transform:translate(-382px,0) rotate(0deg) scale(1)}
+    13%{transform:translate(-387px,2px) rotate(-3deg) scale(1.03)}
+    17%{transform:translate(-377px,-2px) rotate(3deg) scale(1.07)}
+    21%{transform:translate(-385px,1px) rotate(-2deg) scale(1.14)}
+    25%{opacity:1; transform:translate(-382px,0) rotate(0deg) scale(1.26)}
+    28%{opacity:0; transform:translate(-382px,0) rotate(0deg) scale(1.95)}
+    68%{opacity:0; transform:translate(90px,-80px) rotate(38deg) scale(.55)}
+    84%{opacity:1; transform:translate(0,8px) rotate(-4deg) scale(1.04)}
+    93%{transform:translate(0,-5px) rotate(2deg) scale(1)}
     100%{opacity:1; transform:translate(0,0) rotate(0deg) scale(1)} }
   /* explosion burst behind the wordmark; hidden at rest */
   .logo-boom-flash,.logo-boom-burst,.logo-boom-ring,.logo-boom-bit{
@@ -226,28 +248,39 @@
   @keyframes fbBoomBit{ 0%{opacity:0; transform:translate(0,0) scale(1)}
     12%{opacity:1}
     100%{opacity:0; transform:translate(var(--dx),var(--dy)) scale(.3)} }
-  .game-title .logo-bar-seg, .fb-tile:hover .logo-bar-seg, .fb-tile:focus-visible .logo-bar-seg{
+  .game-title .logo-bar-seg{
+    animation:fbBarIn .34s ease-out calc(1.58s + var(--i) * .08s) both; }
+  .fb-tile:hover .logo-bar-seg, .fb-tile:focus-visible .logo-bar-seg{
     animation:fbBarIn .34s ease-out calc(.94s + var(--i) * .08s) both; }
   @keyframes fbBarIn{ from{transform:scaleX(0)} to{transform:scaleX(1)} }
-  .game-title .logo-bar-gloss, .fb-tile:hover .logo-bar-gloss, .fb-tile:focus-visible .logo-bar-gloss{
+  .game-title .logo-bar-gloss{
+    animation:fbFadeIn .4s ease-out 2.08s both; }
+  .fb-tile:hover .logo-bar-gloss, .fb-tile:focus-visible .logo-bar-gloss{
     animation:fbFadeIn .4s ease-out 1.44s both; }
   @keyframes fbFadeIn{ from{opacity:0} to{opacity:.38} }
-  .game-title .logo-sweep, .fb-tile:hover .logo-sweep, .fb-tile:focus-visible .logo-sweep{
+  .game-title .logo-sweep{
+    animation:logoSweep .9s ease-in-out 1.8s both; }
+  .fb-tile:hover .logo-sweep, .fb-tile:focus-visible .logo-sweep{
     animation:logoSweep .9s ease-in-out 1.16s both; }
   @keyframes logoSweep{ 0%{transform:translateX(0)} 100%{transform:translateX(1280px)} }
-  .game-title .logo-star, .fb-tile:hover .logo-star, .fb-tile:focus-visible .logo-star{
+  .game-title .logo-star{
+    animation:fbStarIn .45s cubic-bezier(.2,1.8,.3,1) 2.1s both; }
+  .fb-tile:hover .logo-star, .fb-tile:focus-visible .logo-star{
     animation:fbStarIn .45s cubic-bezier(.2,1.8,.3,1) 1.46s both; }
-  .game-title .logo-star.s2, .fb-tile:hover .logo-star.s2, .fb-tile:focus-visible .logo-star.s2{
+  .game-title .logo-star.s2{ animation-delay:2.24s; }
+  .fb-tile:hover .logo-star.s2, .fb-tile:focus-visible .logo-star.s2{
     animation-delay:1.6s; }
   @keyframes fbStarIn{ 0%{opacity:0; transform:scale(0) rotate(-30deg)}
     100%{opacity:1; transform:scale(1) rotate(0deg)} }
   /* fuse spark shows on the centre bomb, vanishes with the explosion
      and returns on the fresh bomb (the flicker itself is the inner
      element's own infinite animation below) */
-  .game-title .bomb-spark, .fb-tile:hover .bomb-spark,
-  .fb-tile:focus-visible .bomb-spark{
+  .game-title .bomb-spark{
+    animation:fbSparkSeqTitle 2.3s linear both; }
+  .fb-tile:hover .bomb-spark, .fb-tile:focus-visible .bomb-spark{
     animation:fbSparkSeq 1.65s linear both; }
   @keyframes fbSparkSeq{ 0%,35%{opacity:1} 39%,72%{opacity:0} 84%,100%{opacity:1} }
+  @keyframes fbSparkSeqTitle{ 0%,25%{opacity:1} 28%,76%{opacity:0} 88%,100%{opacity:1} }
   /* after the entrance has played once, freeze it so returning to
      the title screen does not replay it */
   .game-title.logo-done .logo-word, .game-title.logo-done .logo-bomb-in,
@@ -256,7 +289,7 @@
   .game-title.logo-done .bomb-spark, .game-title.logo-done .bomb-spark-flicker,
   .game-title.logo-done .logo-boom-flash, .game-title.logo-done .logo-boom-burst,
   .game-title.logo-done .logo-boom-ring, .game-title.logo-done .logo-boom-bit{ animation:none; }
-  .title-sub{ animation:fbCatchIn .55s ease-out 1.3s both; }
+  .title-sub{ animation:fbCatchIn .55s ease-out 1.94s both; }
   @keyframes fbCatchIn{ 0%{opacity:0; transform:skewX(-4deg) translateY(14px)}
     100%{opacity:1; transform:skewX(-4deg) translateY(0)} }
   .title-sub.catch-done{ animation:none; }
@@ -990,11 +1023,11 @@
   .answer-form input:disabled{ opacity:.55; }
   .submit-btn:disabled{ opacity:.5; cursor:not-allowed; }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261222d">
-<script src="../shared/deco.js?v=20261222d"></script>
-<script src="../shared/hub-avatar.js?v=20261222d"></script>
-<script src="../account.js?v=20261222d"></script>
-<script src="../shared/coin-award.js?v=20261222d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261222g">
+<script src="../shared/deco.js?v=20261222g"></script>
+<script src="../shared/hub-avatar.js?v=20261222g"></script>
+<script src="../account.js?v=20261222g"></script>
+<script src="../shared/coin-award.js?v=20261222g"></script>
 </head>
 <body>
 <div class="stage-bg" aria-hidden="true">
@@ -6470,7 +6503,7 @@ setTimeout(function(){
   if (t) t.classList.add("logo-done");
   var c = document.querySelector(".title-sub");
   if (c) c.classList.add("catch-done");
-}, 2300);
+}, 2850);
 </script>
 <script>HubAvatar.applyLoginName("nameInput");</script>
 <script>

@@ -359,13 +359,13 @@
 .rankRow.wrong .wrongMark{display:block}
 .rankRow.wrong .name{color:#ffb3c2}
 </style>
-<script src="../shared/peerjs.min.js?v=20261222d"></script>
-<script src="../shared/room-peer.js?v=20261222d"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261222d">
-<script src="../shared/deco.js?v=20261222d"></script>
-<script src="../shared/hub-avatar.js?v=20261222d"></script>
-<script src="../account.js?v=20261222d"></script>
-<script src="../shared/coin-award.js?v=20261222d"></script>
+<script src="../shared/peerjs.min.js?v=20261222g"></script>
+<script src="../shared/room-peer.js?v=20261222g"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261222g">
+<script src="../shared/deco.js?v=20261222g"></script>
+<script src="../shared/hub-avatar.js?v=20261222g"></script>
+<script src="../account.js?v=20261222g"></script>
+<script src="../shared/coin-award.js?v=20261222g"></script>
 <style>/* 共通バー・スピーカーと重ならないよう、ゲーム中は上部に余白を確保 */body.in-game main{padding-top:92px!important}#rankingCard{top:92px!important}</style>
 <style>
 /* ===== 入室・ロビーをPOKETENと同一レイアウトに統一（数値はPOKETEN実測） ===== */
@@ -606,7 +606,7 @@ body.in-game main{padding-top:92px}
         </div>
       </div>
     </div>
-    <button class="soloBtn" id="soloBtn" type="button">1人で試す</button>
+    <button class="soloBtn" id="soloBtn" type="button">1人で試す（CPUと対戦）</button>
     <div id="onlineError" role="alert"></div>
     <section class="rules" aria-label="遊び方">
       <h2>遊び方</h2>
@@ -1473,7 +1473,8 @@ let answerEndsAt = 0, autoNextRemain = 0, statusText = "";
 let graceEndsAt = 0, graceCountTimer = null;
 let guestBuzzSent = false, guestAnswerSent = false, guestFinishedShown = false, wasAnsweringMe = false;
 let coinAward = null; /* ゲーム終了時のコイン配布（全員同額） */
-let soloMode = false; /* 1人で試す（ローカルのみ・コイン配布なし） */
+let soloMode = false; /* 1人で試す（CPUと対戦・ローカルのみ・コイン配布なし） */
+let cpuBuzzTimer = null, cpuAnswerTimer = null; /* CPUの早押し／回答タイマー */
 
 /* ホスト引き継ぎの完了通知だけは一時表示にする。
    30秒経つか、引き継ぎ直後の再描画を過ぎてから画面が更新されたら消す */
@@ -1661,7 +1662,7 @@ function renderLobby(list){
   $("titleScreen").style.display = "none";
   document.querySelector(".title").style.display = "none";
   $("onlineActions").style.display = "none";
-  $("roomCode").textContent = soloMode ? "1人プレイ" : online.roomCode;
+  $("roomCode").textContent = soloMode ? "CPU対戦" : online.roomCode;
   $("roomCode").style.letterSpacing = soloMode ? ".06em" : "";
   document.querySelector("#lobbyTop .codeLabel").textContent = soloMode ? "モード" : "部屋コード";
   $("copyCodeBtn").style.display = soloMode ? "none" : "";
@@ -1725,6 +1726,7 @@ function resetToTitle(message){
 }
 function cleanupPeer(){
   soloMode = false;
+  clearCpuTimers();
   clearTimeout(online.joinTimer);
   try{ Object.values(online.conns).forEach(c=>c.close()); }catch(e){}
   try{ if(online.hostConn) online.hostConn.close(); }catch(e){}
@@ -1742,7 +1744,8 @@ function backToTitle(){ leaveRoom(); }
 
 /* ----- room creation / joining ----- */
 /* 1人で試す: PeerJSにはつながず、自分をホストとしてロビーへ入る。
-   進行はオンラインのホスト処理をそのまま使う（broadcast先が空なだけ）。 */
+   CPUを1人入れて対戦形式にする。進行はオンラインのホスト処理を
+   そのまま使う（broadcast先が空なだけ）。コイン配布なし。 */
 function startSolo(){
   const name = myName();
   if(!name){ showOnlineError("名前を入力してください。"); flagNameInput(); return; }
@@ -1750,10 +1753,88 @@ function startSolo(){
   soloMode = true;
   online.role = "host"; online.hostId = online.myId; online.roomCode = ""; online.phase = "lobby";
   settings = readSettings();
-  players = [{id:online.myId, name:name, score:0, me:true, connected:true, deco:HubAvatar.myDeco()}];
+  players = [
+    {id:online.myId, name:name, score:0, me:true, connected:true, deco:HubAvatar.myDeco()},
+    {id:"cpu-solo", name:"CPU", score:0, connected:true, deco:null, cpu:true}
+  ];
   coinAward = null; history = []; qNum = 0; currentItem = null; guestFinishedShown = false;
   showOnlineError("");
   renderLobby(publicPlayers());
+}
+
+/* ---------- CPU（1人で試す専用） ----------
+   早押しも回答も、人のときと同じ acceptBuzz / judgeAnswer を通す。
+   なので早押しSE・回答中ハイライト・誤答ロック（0.8秒）・お手付き×・
+   ランキングの+表示・猶予カウントダウンは本編と同じ動きになる。 */
+function clearCpuTimers(){
+  clearTimeout(cpuBuzzTimer); cpuBuzzTimer = null;
+  clearTimeout(cpuAnswerTimer); cpuAnswerTimer = null;
+}
+function cpuPlayer(){
+  return soloMode ? players.find(p=>p.cpu) : null;
+}
+/* 問題文の表示が始まる／誤答後に再開するたびに、CPUの早押し時刻を決める。
+   押す位置は問題文の28%〜100%（全文表示後の猶予中に押すこともある）で
+   ばらつかせ、たまに見送る。誤答後の再開では見送らない。 */
+function scheduleCpuBuzz(force){
+  clearTimeout(cpuBuzzTimer); cpuBuzzTimer = null;
+  const cpu = cpuPlayer();
+  if(!cpu || online.role !== "host" || !currentItem) return;
+  if(state !== "revealing" && state !== "grace") return;
+  if(lockedIds.has(cpu.id)) return; /* お手付き中は押せない（復活したら再開時に再計画） */
+  if(!force && attempts === 0 && Math.random() < 0.08) return; /* たまに見送る */
+  const item = currentItem, qn = qNum, total = item.q.length;
+  const nowFrac = Math.min(1, timelineRevealedFloat() / total);
+  const r = Math.random();
+  const targetFrac = r < 0.18 ? 0.28 + Math.random() * 0.20
+    : r < 0.72 ? 0.48 + Math.random() * 0.27
+    : 0.75 + Math.random() * 0.25;
+  let delay;
+  if(targetFrac > nowFrac){
+    delay = (targetFrac - nowFrac) * total / settings.speed * 1000 + 150 + Math.random() * 550;
+    if(targetFrac >= 0.99) delay += Math.random() * 1800; /* 猶予中まで待つこともある */
+  } else {
+    delay = 900 + Math.random() * 1500; /* 押す位置を過ぎていたら、少し考えてから */
+  }
+  const lockWait = buzzLockUntil - Date.now();
+  if(delay < lockWait + 120) delay = lockWait + 120 + Math.random() * 500;
+  cpuBuzzTimer = setTimeout(()=>{
+    cpuBuzzTimer = null;
+    if(!soloMode || qNum !== qn || currentItem !== item) return;
+    if(state !== "revealing" && state !== "grace") return;
+    if(answeringId || lockedIds.has(cpu.id)) return;
+    if(Date.now() < buzzLockUntil){ scheduleCpuBuzz(true); return; }
+    acceptBuzz(cpu.id, Date.now());
+  }, delay);
+}
+/* CPUが早押ししたら、少し考えてから答える。
+   早く押した問題ほど間違えやすく、遅く押した問題ほど正解しやすい。 */
+function scheduleCpuAnswer(cpu){
+  clearTimeout(cpuAnswerTimer); cpuAnswerTimer = null;
+  const item = currentItem, qn = qNum;
+  const frac = item.q.length ? revealed / item.q.length : 1;
+  const correctProb = frac < 0.4 ? 0.50 : frac < 0.7 ? 0.68 : 0.82;
+  const willCorrect = Math.random() < correctProb;
+  let text = item.a;
+  if(!willCorrect){
+    const ng = new Set([item.a].concat(item.alt || []).map(normalize));
+    for(let i = 0; i < 20; i++){
+      const cand = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)].a;
+      if(!ng.has(normalize(cand))){ text = cand; break; }
+    }
+    if(ng.has(normalize(text))) text = "ピカチュウ"; /* 念のため（正解がピカチュウなら上の抽選でほぼ決まる） */
+    if(ng.has(normalize(text))) text = "イーブイ";
+  }
+  const r = Math.random();
+  const delay = r < 0.2 ? 600 + Math.random() * 600
+    : r < 0.8 ? 1200 + Math.random() * 1600
+    : 2800 + Math.random() * 1700;
+  cpuAnswerTimer = setTimeout(()=>{
+    cpuAnswerTimer = null;
+    if(!soloMode || qNum !== qn || currentItem !== item) return;
+    if(state !== "answering" || answeringId !== cpu.id) return;
+    judgeAnswer(cpu.id, text);
+  }, delay);
 }
 function createRoom(attempt){
   soloMode = false;
@@ -2301,6 +2382,7 @@ function startOnlineGame(){
   nextQuestion();
 }
 function clearAllTimers(){
+  clearCpuTimers();
   clearInterval(revealTimer); clearInterval(answerTimer); clearTimeout(graceTimer);
   hideGraceCountdown();
   clearTimeout(autoNextTimer); clearInterval(autoNextCount); clearTimeout(buzzLockTimer);
@@ -2363,6 +2445,7 @@ function beginReveal(){
   broadcastState();
   clearInterval(revealTimer);
   revealTimer = setInterval(revealTick, 1000 / settings.speed);
+  scheduleCpuBuzz();
 }
 function resumeReveal(){
   state = "revealing";
@@ -2388,6 +2471,7 @@ function resumeReveal(){
     clearInterval(revealTimer);
     revealTimer = setInterval(revealTick, 1000 / settings.speed);
   }, 300);
+  scheduleCpuBuzz();
 }
 function stopReveal(){
   clearInterval(revealTimer); clearTimeout(graceTimer);
@@ -2425,6 +2509,7 @@ function acceptBuzz(playerId, pressHostAt){
   if(lockedIds.has(playerId)) return;
   const player = players.find(p=>p.id === playerId);
   if(!player || player.connected === false) return;
+  if(!player.cpu){ clearTimeout(cpuBuzzTimer); cpuBuzzTimer = null; } /* 先に押されたらCPUは引く */
   stopReveal();
   emitSe("buzz"); seBuzz();
   state = "answering";
@@ -2450,6 +2535,7 @@ function acceptBuzz(playerId, pressHostAt){
     }
   }, 50);
   broadcastState();
+  if(soloMode && player.cpu) scheduleCpuAnswer(player);
 }
 function calcPoints(){ return settings.base; }
 function submit(){
