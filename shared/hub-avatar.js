@@ -494,7 +494,11 @@ window.HubAvatar = (function(){
       "#hubBar .bbtn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:32px;min-height:32px;margin:0;padding:0 12px;border-radius:999px;font-family:inherit;font-weight:800;font-size:13px;line-height:1;letter-spacing:0;color:#eaf0ff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);box-shadow:none;cursor:pointer;white-space:nowrap}" +
       /* ゲーム中は名前だけ畳んで小さくし、ガチャボタンは見えたまま暗く無効化する */
       "#hubBar.started .self .nm{display:none}" +
-      "@media(max-width:640px){#hubTopLeft{left:10px;gap:6px;height:38px}#hubGameLogo{height:38px}#hubBarCoins{height:30px;min-height:30px;padding:0 10px;font-size:12.5px}#hubBar{right:68px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn{height:30px;min-height:30px;padding:0 10px;font-size:12px}#hubBar .bbtn{height:30px;min-height:30px;padding:0 9px;font-size:12px}}";
+      /* スマホ幅（B案）: 大きさはそのまま、コインだけロゴの下（2段目）へ。
+         横並びだとコインが右上バーの左端に被るため。ただし本来の大きな
+         ロゴと2段目のコインが重なるタイトル画面では、左上ロゴを畳んで
+         コインを1段目に戻し、大きなロゴを隠さない（hub-logo-overlap）。 */
+      "@media(max-width:640px){#hubTopLeft{left:10px;flex-direction:column;align-items:flex-start;gap:6px;height:auto}#hubTopLeft.hub-logo-overlap{flex-direction:row}#hubTopLeft.hub-logo-overlap #hubGameLogo{display:none}body.hub-coin-second-row{margin-top:36px}#hubGameLogo{height:38px}#hubBarCoins{height:30px;min-height:30px;padding:0 10px;font-size:12.5px}#hubBar{right:68px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn{height:30px;min-height:30px;padding:0 10px;font-size:12px}#hubBar .bbtn{height:30px;min-height:30px;padding:0 9px;font-size:12px}}";
     document.head.appendChild(style);
     var bar = document.createElement("div");
     bar.id = "hubBar";
@@ -505,7 +509,8 @@ window.HubAvatar = (function(){
     /* コインは左上に固定する。#hubBar の backdrop-filter が position:fixed の
        基準になってしまうため、バーの中に入れると左上ではなくバーの左端
        （アイコン・名前の上）に重なってしまう。必ずバーの外（body直下）に置く。 */
-    /* 左上: 現在のゲームのロゴ、その右に所持コイン（被らないよう横並び）。
+    /* 左上: 現在のゲームのロゴ、その右に所持コイン（被らないよう横並び。
+       スマホ幅ではB案としてコインだけロゴの下＝2段目に置く）。
        ロゴはタイトル画面／トップタイルと同じ実物（各ページのタイトルロゴ要素）を
        複製して完成形のまま縮小表示する。文字だけのピルにはしない。
        本来のロゴと重なる配置になったときだけ左上ロゴを隠す（枠は残すので
@@ -544,7 +549,15 @@ window.HubAvatar = (function(){
     if (!LOGO_DEFS[gameKey] && seg.length > 1) gameKey = seg[seg.length - 2];
     var logoDef = LOGO_DEFS[gameKey] || null;
     var logoEl = null, logoScaleEl = null, logoCloneEl = null, logoOriginalEl = null;
-    var logoFitKey = "", logoScale = 1;
+    var logoFitKey = "", logoScale = 1, logoOverlap = false;
+    /* スマホ幅でコインが2段目にある間、ロビー等の見出しにコインが
+       乗らないよう本文を36px下げる。ゲーム中は画面レイアウトを
+       崩さないよう下げない（ゲーム画面上部はコインと重ならない）。 */
+    function syncCoinPad(){
+      var on = window.innerWidth <= 640 && !isStartedNow() &&
+               typeof coinsEl !== "undefined" && coinsEl && !coinsEl.hidden;
+      document.body.classList.toggle("hub-coin-second-row", !!on);
+    }
     function buildMiniLogo(){
       if (!logoDef || logoCloneEl) return;
       var original = document.querySelector(logoDef.sel);
@@ -610,12 +623,23 @@ window.HubAvatar = (function(){
       if (!logoEl) return;
       buildMiniLogo();
       fitMiniLogo();
-      if (!logoCloneEl){ logoEl.classList.add("hub-logo-hidden"); return; }
+      if (!logoCloneEl){ logoEl.classList.add("hub-logo-hidden"); syncCoinPad(); return; }
       /* 本来のロゴ（と絵しりとりの部屋ヘッダーの小ロゴ）が左上ロゴの枠と
          重なる配置なら、元のロゴを隠さないよう左上側を退かせる。
          スクロールで中央ロゴが下を通るたびに出たり消えたりしないよう、
          判定はドキュメント上の位置（スクロール量を足した座標）で行う。 */
       var slot = logoEl.getBoundingClientRect();
+      /* スマホ幅はB案でコインがロゴの下（2段目）に来るため、判定範囲も
+         2段目まで広げる（ロゴ38px＋間隔6px＋コイン30px＝74px）。
+         左上ロゴを畳んだ後も判定が揺れないよう、基準は枠の大きさに
+         左右されない #hubTopLeft の左上位置にする。 */
+      var narrow = window.innerWidth <= 640;
+      var base = topLeft.getBoundingClientRect();
+      var guard = narrow
+        ? { left: base.left, top: base.top,
+            right: base.left + Math.max(86, (coinsEl && !coinsEl.hidden) ? coinsEl.offsetWidth : 0),
+            bottom: base.top + ((coinsEl && !coinsEl.hidden) ? 74 : 38) }
+        : slot;
       var overlap = false;
       var guards = [];
       if (logoOriginalEl) guards.push(logoOriginalEl);
@@ -626,10 +650,13 @@ window.HubAvatar = (function(){
         var r = el.getBoundingClientRect();
         if (!r.width || !r.height) return; /* 非表示の画面では重ならない */
         var docTop = r.top + window.scrollY, docLeft = r.left + window.scrollX;
-        if (docLeft < slot.right + 4 && docLeft + r.width > slot.left - 4 &&
-            docTop < slot.bottom + 4 && docTop + r.height > slot.top - 4) overlap = true;
+        if (docLeft < guard.right + 4 && docLeft + r.width > guard.left - 4 &&
+            docTop < guard.bottom + 4 && docTop + r.height > guard.top - 4) overlap = true;
       });
+      logoOverlap = overlap;
       logoEl.classList.toggle("hub-logo-hidden", overlap);
+      topLeft.classList.toggle("hub-logo-overlap", overlap);
+      syncCoinPad();
     }
     if (logoDef){
       logoEl = document.createElement("span");
@@ -781,6 +808,7 @@ window.HubAvatar = (function(){
       gbtn.setAttribute("aria-disabled", started ? "true" : "false");
       gbtn.title = started ? "ゲーム中は開けません" : "";
       bar.classList.toggle("started", started);
+      syncCoinPad();
       /* 室内プレイヤー（名前・色）を右上バーにリンクさせる */
       var self = null;
       try { self = (opts.getSelf && opts.getSelf()) || null; } catch(e){}
@@ -807,10 +835,11 @@ window.HubAvatar = (function(){
       var el = document.getElementById("hubBarCoins");
       if (!el) return;
       var coins = coinBalance();
-      if (coins == null) { el.hidden = true; el.textContent = ""; return; }
+      if (coins == null) { el.hidden = true; el.textContent = ""; syncCoinPad(); return; }
       el.hidden = false;
       el.textContent = Number(coins).toLocaleString("ja-JP"); /* マークはCSSの金色の丸（ガチャページと共通） */
       el.setAttribute("aria-label", "所持コイン " + coins);
+      syncCoinPad();
     }
     window.addEventListener("hub-coins-changed", updateCoins);
     window.addEventListener("storage", function(e){
