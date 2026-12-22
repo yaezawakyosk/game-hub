@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261223a"></script>
-<script src="../shared/room-peer.js?v=20261223a"></script>
+<script src="../shared/peerjs.min.js?v=20261223b"></script>
+<script src="../shared/room-peer.js?v=20261223b"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -516,11 +516,11 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261223a">
-<script src="../shared/deco.js?v=20261223a"></script>
-<script src="../shared/hub-avatar.js?v=20261223a"></script>
-<script src="../account.js?v=20261223a"></script>
-<script src="../shared/coin-award.js?v=20261223a"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261223b">
+<script src="../shared/deco.js?v=20261223b"></script>
+<script src="../shared/hub-avatar.js?v=20261223b"></script>
+<script src="../account.js?v=20261223b"></script>
+<script src="../shared/coin-award.js?v=20261223b"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
 .members[hidden]{display:none!important}
@@ -3600,8 +3600,8 @@ $("phase-panel").addEventListener("click", function(e){
     if(typeof finalAnswerDone==="function"&&finalAnswerDone(st)) return false;
     return true;
   }
-  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261223a",btn); });
-  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261223a",ctBtn); });
+  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261223b",btn); });
+  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261223b",ctBtn); });
   /* TEST-ONLY START: 入室画面のテスト入口（本番公開前に削除する）。
      本編と同じオーバーレイ・同じURLで開くので、子の待ち時間と
      同じ画面・同じ再開／一時停止の動きを確認できる。 */
@@ -3609,8 +3609,8 @@ $("phase-panel").addEventListener("click", function(e){
     el.addEventListener("click",function(){
       testOpen=true;
       openMini(el.getAttribute("data-test-mini")==="colortile"
-        ? "../shared/colortile.html?v=20261223a"
-        : "minigame.html?v=20261223a", el);
+        ? "../shared/colortile.html?v=20261223b"
+        : "minigame.html?v=20261223b", el);
     });
   });
   /* TEST-ONLY END */
