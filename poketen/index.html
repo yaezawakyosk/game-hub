@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261222k"></script>
-<script src="../shared/room-peer.js?v=20261222k"></script>
+<script src="../shared/peerjs.min.js?v=20261222l"></script>
+<script src="../shared/room-peer.js?v=20261222l"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -516,11 +516,11 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261222k">
-<script src="../shared/deco.js?v=20261222k"></script>
-<script src="../shared/hub-avatar.js?v=20261222k"></script>
-<script src="../account.js?v=20261222k"></script>
-<script src="../shared/coin-award.js?v=20261222k"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261222l">
+<script src="../shared/deco.js?v=20261222l"></script>
+<script src="../shared/hub-avatar.js?v=20261222l"></script>
+<script src="../account.js?v=20261222l"></script>
+<script src="../shared/coin-award.js?v=20261222l"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
 .members[hidden]{display:none!important}
@@ -653,6 +653,8 @@ html,body{overflow-x:clip}
 .pten-bg-questions .bq5{left:7%;bottom:5%;font-size:40px;color:rgba(255,210,63,.07);transform:rotate(13deg);animation-delay:-3.4s}
 @keyframes ptenBgQFloat{from{opacity:.55;translate:0 3px}to{opacity:1;translate:0 -5px}}
 .wrap{width:min(900px,100%);max-width:900px;padding:18px 18px 26px}
+/* ロビー／ゲーム画面の部屋コード表示が左上ロゴ・コインと重ならないよう下げる */
+#screen-game{padding-top:58px}
 .hero.pten-hero{padding:42px 4px 0}
 .pten-logo{--pten-size:clamp(44px,min(12.6vw,14.5vh),118px);--pten-mag:clamp(76px,min(17.4vw,19.8vh),164px);padding-right:calc(var(--pten-mag) + 10px)}
 .pten-mag-svg{transform:translate(0,0) rotate(0deg);will-change:transform}
@@ -2286,12 +2288,14 @@ function startSolo(){
   cpuSecrets = {}; cpuChildGuessed = {};
   G = newPublicState();
   G.hostId = me.id;
-  G.parentCandidates = [me.id];
+  /* 1人プレイも親・子エリア選択から始める（最初は全員子エリア。
+     誰かを親エリアへ入れるまで開始ボタンは無効） */
+  G.parentCandidates = [];
   G.players.push({ id:me.id, name:me.name, connected:true, isHost:true, deco:HubAvatar.myDeco() });
   CPU_IDS.forEach(function(id, i){
     G.players.push({ id:id, name:"CPU" + (i + 1), connected:true, isHost:false, deco:null });
   });
-  G.parentId = me.id;
+  G.parentId = null;
   G.players.forEach(function(pl){ G.scores[pl.id] = 0; });
   resetMyRoundSecrets();
   enterGameScreen();
@@ -3596,8 +3600,8 @@ $("phase-panel").addEventListener("click", function(e){
     if(typeof finalAnswerDone==="function"&&finalAnswerDone(st)) return false;
     return true;
   }
-  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261222k",btn); });
-  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261222k",ctBtn); });
+  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261222l",btn); });
+  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261222l",ctBtn); });
   /* TEST-ONLY START: 入室画面のテスト入口（本番公開前に削除する）。
      本編と同じオーバーレイ・同じURLで開くので、子の待ち時間と
      同じ画面・同じ再開／一時停止の動きを確認できる。 */
@@ -3605,8 +3609,8 @@ $("phase-panel").addEventListener("click", function(e){
     el.addEventListener("click",function(){
       testOpen=true;
       openMini(el.getAttribute("data-test-mini")==="colortile"
-        ? "../shared/colortile.html?v=20261222k"
-        : "minigame.html?v=20261222k", el);
+        ? "../shared/colortile.html?v=20261222l"
+        : "minigame.html?v=20261222l", el);
     });
   });
   /* TEST-ONLY END */
