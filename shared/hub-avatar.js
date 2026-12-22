@@ -474,7 +474,7 @@ window.HubAvatar = (function(){
       /* 複製側は画面幅に連動させず本来の大きさで測ってから縮小する。
          アニメーションの途中・開始状態ではなく完成形になるよう各ゲーム分を固定する */
       "#hubGameLogo[data-game=poketap] .pt-logo-wrap{width:620px!important}" +
-      "#hubGameLogo[data-game=poketen] .pten-logo{--pten-size:124px;--pten-mag:172px}" +
+      "#hubGameLogo[data-game=poketen] .pten-logo{--pten-size:118px;--pten-mag:164px}" +
       "#hubGameLogo[data-game=poketen] .pten-ghost{display:none!important}" + /* 薄い「？」は背景の飾りでロゴではない */
       "#hubGameLogo[data-game=poketen] .pten-word .pten-l{transform:none!important;opacity:1!important}" +
       "#hubGameLogo[data-game=poketen] .pten-zoom-num{transform:scale(1)!important;opacity:1!important}" +
@@ -520,7 +520,7 @@ window.HubAvatar = (function(){
     topLeft.id = "hubTopLeft";
     var LOGO_DEFS = {
       poketap:    { name: "PokeTap!",       sel: ".pt-logo-wrap" },
-      poketen:    { name: "POKETEN",        sel: ".pten-logo" },
+      poketen:    { name: "PokeHunt",        sel: ".pten-logo" },
       dasen:      { name: "打線組んだ",     sel: ".dasen-logo",
                     prepare: function(clone){
                       /* 完成形は本体JSがインラインスタイルで作るため、複製側にも同じ値を入れる

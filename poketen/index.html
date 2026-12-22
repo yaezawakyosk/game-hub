@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
-<title>POKETEN | そのポケモン、10個の質問で当てられる？</title>
+<title>PokeHunt | そのポケモン、質問だけで当てられる？</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261222j"></script>
-<script src="../shared/room-peer.js?v=20261222j"></script>
+<script src="../shared/peerjs.min.js?v=20261222k"></script>
+<script src="../shared/room-peer.js?v=20261222k"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -432,7 +432,7 @@
 
 
 
-  /* ===== POKETEN dark theme ===== */
+  /* ===== PokeHunt dark theme ===== */
   :root{--ink:#eef2ff;--paper:#1b2740;--line:rgba(255,255,255,.16);--muted:#aebadd;--gray:#8b96b8}
   body{color:var(--ink)}
   .card{background:linear-gradient(165deg,rgba(43,60,99,.92),rgba(23,34,59,.95) 58%,rgba(17,26,46,.97));border:1px solid rgba(255,255,255,.20);box-shadow:0 26px 56px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.16);color:var(--ink)}
@@ -516,11 +516,11 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261222j">
-<script src="../shared/deco.js?v=20261222j"></script>
-<script src="../shared/hub-avatar.js?v=20261222j"></script>
-<script src="../account.js?v=20261222j"></script>
-<script src="../shared/coin-award.js?v=20261222j"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261222k">
+<script src="../shared/deco.js?v=20261222k"></script>
+<script src="../shared/hub-avatar.js?v=20261222k"></script>
+<script src="../account.js?v=20261222k"></script>
+<script src="../shared/coin-award.js?v=20261222k"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
 .members[hidden]{display:none!important}
@@ -530,10 +530,10 @@
 </style>
 
 <style>
-/* ===== POKETENタイトル（見本反映） =====
+/* ===== PokeHuntタイトル（見本反映） =====
    推理風の深い紺×水色×黄色。最初は全文字が小さく、虫眼鏡が左から右へ
    1ターンなぞるたびに通った文字が本来の大きさへズームする。
-   虫眼鏡が定位置に収まってから「10」が出る。薄い「？」はロゴの後ろの飾り */
+   虫眼鏡が定位置に収まってから「？」が出る。薄い「？」はロゴの後ろの飾り */
 body{background:
   radial-gradient(900px 520px at 50% -120px, rgba(56,182,227,.28), transparent 62%),
   radial-gradient(700px 500px at 92% 108%, rgba(255,210,63,.10), transparent 60%),
@@ -571,8 +571,8 @@ html,body{overflow-x:clip}
   font-size:var(--pten-size);letter-spacing:.01em;line-height:1}
 .pten-word .pten-l{display:inline-block;transform:scale(.34);transform-origin:center 72%;opacity:.5}
 .pten-word .poke{color:#fff;text-shadow:0 4px 0 rgba(5,15,31,.55),0 10px 26px rgba(0,0,0,.45)}
-.pten-word .ten{color:#ffd23f;text-shadow:0 4px 0 rgba(122,84,0,.55),0 10px 26px rgba(0,0,0,.45)}
-.pten-logo.play .pten-l{animation-duration:2.17s;animation-timing-function:cubic-bezier(.2,.9,.3,1.25);animation-fill-mode:forwards}
+.pten-word .ten,.pten-word .hunt{color:#ffd23f;text-shadow:0 4px 0 rgba(122,84,0,.55),0 10px 26px rgba(0,0,0,.45)}
+.pten-logo.play .pten-l{animation-duration:2.48s;animation-timing-function:cubic-bezier(.2,.9,.3,1.25);animation-fill-mode:forwards}
 .pten-logo.play .l0{animation-name:ptenZoomL0}
 .pten-logo.play .l1{animation-name:ptenZoomL1}
 .pten-logo.play .l2{animation-name:ptenZoomL2}
@@ -580,32 +580,34 @@ html,body{overflow-x:clip}
 .pten-logo.play .l4{animation-name:ptenZoomL4}
 .pten-logo.play .l5{animation-name:ptenZoomL5}
 .pten-logo.play .l6{animation-name:ptenZoomL6}
-@keyframes ptenZoomL0{0%,5%{transform:scale(.34);opacity:.5}11%{transform:scale(1.16);opacity:1}17%,100%{transform:scale(1);opacity:1}}
-@keyframes ptenZoomL1{0%,16%{transform:scale(.34);opacity:.5}22%{transform:scale(1.16);opacity:1}28%,100%{transform:scale(1);opacity:1}}
-@keyframes ptenZoomL2{0%,27%{transform:scale(.34);opacity:.5}33%{transform:scale(1.16);opacity:1}39%,100%{transform:scale(1);opacity:1}}
-@keyframes ptenZoomL3{0%,38%{transform:scale(.34);opacity:.5}44%{transform:scale(1.16);opacity:1}50%,100%{transform:scale(1);opacity:1}}
-@keyframes ptenZoomL4{0%,49%{transform:scale(.34);opacity:.5}55%{transform:scale(1.16);opacity:1}61%,100%{transform:scale(1);opacity:1}}
-@keyframes ptenZoomL5{0%,60%{transform:scale(.34);opacity:.5}66%{transform:scale(1.16);opacity:1}72%,100%{transform:scale(1);opacity:1}}
-@keyframes ptenZoomL6{0%,71%{transform:scale(.34);opacity:.5}77%{transform:scale(1.16);opacity:1}83%,100%{transform:scale(1);opacity:1}}
+.pten-logo.play .l7{animation-name:ptenZoomL7}
+@keyframes ptenZoomL0{0%,4.4%{transform:scale(.34);opacity:.5}9.6%{transform:scale(1.16);opacity:1}14.9%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL1{0%,14%{transform:scale(.34);opacity:.5}19.3%{transform:scale(1.16);opacity:1}24.5%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL2{0%,23.6%{transform:scale(.34);opacity:.5}28.9%{transform:scale(1.16);opacity:1}34.1%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL3{0%,33.3%{transform:scale(.34);opacity:.5}38.5%{transform:scale(1.16);opacity:1}43.8%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL4{0%,42.9%{transform:scale(.34);opacity:.5}48.1%{transform:scale(1.16);opacity:1}53.4%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL5{0%,52.5%{transform:scale(.34);opacity:.5}57.8%{transform:scale(1.16);opacity:1}63%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL6{0%,62.1%{transform:scale(.34);opacity:.5}67.4%{transform:scale(1.16);opacity:1}72.6%,100%{transform:scale(1);opacity:1}}
+@keyframes ptenZoomL7{0%,71.8%{transform:scale(.34);opacity:.5}77%{transform:scale(1.16);opacity:1}82.3%,100%{transform:scale(1);opacity:1}}
 .pten-mag-svg{position:absolute;right:0;top:50%;margin-top:calc(var(--pten-mag)/-2);z-index:2;
   width:var(--pten-mag);height:auto;overflow:visible;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
-.pten-logo.play .pten-mag-svg{animation:ptenSearchSweep 2.17s ease-in-out forwards}
+.pten-logo.play .pten-mag-svg{animation:ptenSearchSweep 2.48s ease-in-out forwards}
 @keyframes ptenSearchSweep{
-  0%{transform:translate(calc(var(--pten-size)*-5.45),-10px) rotate(-10deg);opacity:0}
-  5%{opacity:1}
-  8%{transform:translate(calc(var(--pten-size)*-4.85),0) rotate(-5deg);opacity:1}
-  19%{transform:translate(calc(var(--pten-size)*-4.22),-3px) rotate(-3deg);opacity:1}
-  30%{transform:translate(calc(var(--pten-size)*-3.58),0) rotate(-5deg);opacity:1}
-  41%{transform:translate(calc(var(--pten-size)*-2.95),-3px) rotate(-3deg);opacity:1}
-  52%{transform:translate(calc(var(--pten-size)*-2.32),0) rotate(-5deg);opacity:1}
-  63%{transform:translate(calc(var(--pten-size)*-1.68),-3px) rotate(-3deg);opacity:1}
-  74%{transform:translate(calc(var(--pten-size)*-1.05),0) rotate(-5deg);opacity:1}
-  86%{transform:translate(calc(var(--pten-size)*-.28),-5px) rotate(-2deg);opacity:1}
-  93%{transform:translate(0,-3px) rotate(1deg);opacity:1}
+  0%{transform:translate(calc(var(--pten-size)*-5.5),-10px) rotate(-10deg);opacity:0}
+  4%{opacity:1}
+  7%{transform:translate(calc(var(--pten-size)*-4.91),0) rotate(-5deg);opacity:1}
+  16.6%{transform:translate(calc(var(--pten-size)*-4.31),-3px) rotate(-3deg);opacity:1}
+  26.3%{transform:translate(calc(var(--pten-size)*-3.75),0) rotate(-5deg);opacity:1}
+  35.9%{transform:translate(calc(var(--pten-size)*-3.2),-3px) rotate(-3deg);opacity:1}
+  45.5%{transform:translate(calc(var(--pten-size)*-2.59),0) rotate(-5deg);opacity:1}
+  55.1%{transform:translate(calc(var(--pten-size)*-1.95),-3px) rotate(-3deg);opacity:1}
+  64.8%{transform:translate(calc(var(--pten-size)*-1.35),0) rotate(-5deg);opacity:1}
+  74.4%{transform:translate(calc(var(--pten-size)*-.85),-3px) rotate(-3deg);opacity:1}
+  87%{transform:translate(calc(var(--pten-size)*-.26),-2px) rotate(-2deg);opacity:1}
   100%{transform:translate(0,0) rotate(0deg);opacity:1}}
 .pten-zoom-num{transform-box:fill-box;transform-origin:center;transform:scale(.3);opacity:0}
 .pten-zoom-num text{stroke:#7a5400;stroke-width:1.5;paint-order:stroke}
-.pten-logo.play .pten-zoom-num{animation:ptenZoomNum .42s ease-out 2.27s forwards}
+.pten-logo.play .pten-zoom-num{animation:ptenZoomNum .42s ease-out 2.58s forwards}
 @keyframes ptenZoomNum{0%{transform:scale(.3);opacity:0}35%{opacity:1}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1);opacity:1}}
 .pten-catch{margin:14px auto 0;font-size:clamp(15px,4vw,27px);font-weight:800;
   letter-spacing:.04em;text-indent:.04em;color:#eaf5ff;
@@ -617,9 +619,8 @@ html,body{overflow-x:clip}
 .pten-catch-underline{width:240px;max-width:60%;height:3px;margin:14px auto 0;border-radius:99px;
   background:repeating-linear-gradient(90deg,#6fd3f2 0 10px,transparent 10px 18px);
   opacity:0;transform:scaleX(0);transform-origin:center}
-.pten-catch.play + .pten-catch-underline{animation:ptenUnderlineIn .54s cubic-bezier(.2,.9,.3,1) 2.71s forwards}
+.pten-catch.play + .pten-catch-underline{animation:ptenUnderlineIn .54s cubic-bezier(.2,.9,.3,1) 3.02s forwards}
 @keyframes ptenUnderlineIn{from{opacity:0;transform:scaleX(0)}to{opacity:.75;transform:scaleX(1)}}
-/* 遊び方は番号の丸バッジ付き（見本） */
 .rules ol{list-style:none;padding-left:0;display:flex;flex-direction:column;gap:11px;line-height:1.5}
 .rules li{display:flex;align-items:center;gap:12px;counter-increment:pten-rule}
 .rules{counter-reset:pten-rule}
@@ -643,7 +644,7 @@ html,body{overflow-x:clip}
 </style>
 <style>
 
-/* ===== POKETENタイトル見本を再実装（背景の？・大きさ・余白・動き） ===== */
+/* ===== PokeHuntタイトル見本を再実装（背景の？・大きさ・余白・動き） ===== */
 .pten-clue-line{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:.5;z-index:0}
 .pten-bg-questions{position:fixed;inset:0;z-index:0;pointer-events:none;user-select:none;overflow:hidden}
 .pten-bg-questions .pten-bg-q{position:absolute;font-family:"Baloo 2",sans-serif;font-weight:800;line-height:1;color:rgba(111,211,242,.13);animation:ptenBgQFloat 5.5s ease-in-out infinite alternate}
@@ -653,42 +654,24 @@ html,body{overflow-x:clip}
 @keyframes ptenBgQFloat{from{opacity:.55;translate:0 3px}to{opacity:1;translate:0 -5px}}
 .wrap{width:min(900px,100%);max-width:900px;padding:18px 18px 26px}
 .hero.pten-hero{padding:42px 4px 0}
-.pten-logo{--pten-size:clamp(48px,min(13.5vw,15vh),124px);--pten-mag:clamp(80px,min(18.5vw,20.5vh),172px);padding-right:calc(var(--pten-mag) + 10px)}
+.pten-logo{--pten-size:clamp(44px,min(12.6vw,14.5vh),118px);--pten-mag:clamp(76px,min(17.4vw,19.8vh),164px);padding-right:calc(var(--pten-mag) + 10px)}
 .pten-mag-svg{transform:translate(0,0) rotate(0deg);will-change:transform}
-.pten-logo.play .pten-mag-svg{animation:ptenSearchSweep 2.17s linear forwards}
+.pten-logo.play .pten-mag-svg{animation:ptenSearchSweep 2.48s linear forwards}
 @keyframes ptenSearchSweep{
-  0%{transform:translate(calc(var(--pten-size)*-5.45),-10px) rotate(-10deg);opacity:0}
-  5%{opacity:1}
-  8%{transform:translate(calc(var(--pten-size)*-4.85),0) rotate(-5deg);opacity:1}
-  19%{transform:translate(calc(var(--pten-size)*-4.22),-3px) rotate(-3deg);opacity:1}
-  30%{transform:translate(calc(var(--pten-size)*-3.58),0) rotate(-5deg);opacity:1}
-  41%{transform:translate(calc(var(--pten-size)*-2.95),-3px) rotate(-3deg);opacity:1}
-  52%{transform:translate(calc(var(--pten-size)*-2.32),0) rotate(-5deg);opacity:1}
-  63%{transform:translate(calc(var(--pten-size)*-1.68),-3px) rotate(-3deg);opacity:1}
-  74%{transform:translate(calc(var(--pten-size)*-1.05),0) rotate(-5deg);opacity:1}
-  86%{transform:translate(calc(var(--pten-size)*-.30),-2px) rotate(-2deg);opacity:1}
+  0%{transform:translate(calc(var(--pten-size)*-5.5),-10px) rotate(-10deg);opacity:0}
+  4%{opacity:1}
+  7%{transform:translate(calc(var(--pten-size)*-4.91),0) rotate(-5deg);opacity:1}
+  16.6%{transform:translate(calc(var(--pten-size)*-4.31),-3px) rotate(-3deg);opacity:1}
+  26.3%{transform:translate(calc(var(--pten-size)*-3.75),0) rotate(-5deg);opacity:1}
+  35.9%{transform:translate(calc(var(--pten-size)*-3.2),-3px) rotate(-3deg);opacity:1}
+  45.5%{transform:translate(calc(var(--pten-size)*-2.59),0) rotate(-5deg);opacity:1}
+  55.1%{transform:translate(calc(var(--pten-size)*-1.95),-3px) rotate(-3deg);opacity:1}
+  64.8%{transform:translate(calc(var(--pten-size)*-1.35),0) rotate(-5deg);opacity:1}
+  74.4%{transform:translate(calc(var(--pten-size)*-.85),-3px) rotate(-3deg);opacity:1}
+  87%{transform:translate(calc(var(--pten-size)*-.26),-2px) rotate(-2deg);opacity:1}
   100%{transform:translate(0,0) rotate(0deg);opacity:1}}
-.pten-zoom-num{transform-box:view-box;transform-origin:62px 62px}
-.pten-logo.play .pten-zoom-num{animation:ptenZoomNum .42s ease-out 2.25s both}
 .pten-catch{margin:10px auto 0;font-size:clamp(16px,min(4.3vw,4.6vh),32px)}
 .pten-catch-underline{margin-top:11px}
-#screen-home{margin-top:20px;padding:24px 28px 26px;border-radius:24px;background:linear-gradient(180deg,rgba(23,48,80,.92),rgba(13,32,56,.96));border:1px solid rgba(111,211,242,.28);box-shadow:0 24px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)}
-#screen-home .entry-grid{margin-top:18px}
-#screen-home .entry-panel{padding:19px 22px 20px;border-radius:18px}
-#screen-home .entry-title{text-align:center}
-#screen-home .entry-desc{margin:7px 0 15px;text-align:center}
-#screen-home .rules{margin-top:22px;padding-top:0;border-top:none}
-#screen-home .rules h2{text-align:center;letter-spacing:.14em;text-indent:.14em;color:#bfe9fb}
-#screen-home .rules ol{width:fit-content;max-width:100%;margin:11px auto 0;gap:9px}
-@media(max-width:640px){
-  .wrap{padding:14px 12px 24px}
-  .hero.pten-hero{padding:48px 2px 0}
-  .pten-logo{padding-right:calc(var(--pten-mag) + 8px)}
-  #screen-home{padding:22px 18px 24px}
-  .pten-bg-questions .bq1{font-size:36px}
-  .pten-bg-questions .bq4{font-size:40px}
-  .pten-bg-questions .bq5{display:none}
-}
 @media(prefers-reduced-motion:reduce){.pten-bg-questions .pten-bg-q{animation:none}}
 
 /* 1人で試す（部屋を作る／入るの下に全幅で置く） */
@@ -706,6 +689,33 @@ html,body{overflow-x:clip}
 .test-mini-entry .test-mini-btn.colortile{border-color:rgba(125,211,252,.9);background:rgba(125,211,252,.16);color:#7dd3fc}
 .test-mini-entry .test-mini-btn.colortile:hover{background:rgba(125,211,252,.28)}
 /* TEST-ONLY END */
+/* 親・子エリア（開始前にクリックで移動。親が2人以上ならルーレット） */
+.role-areas{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+.role-area{border:2px solid;border-radius:18px;padding:14px;min-height:118px;cursor:pointer}
+.role-area.parent{background:rgba(255,210,63,.10);border-color:rgba(255,210,63,.75)}
+.role-area.child{background:rgba(56,182,227,.10);border-color:rgba(111,211,242,.55)}
+.role-area h3{margin:0 0 10px;text-align:center;font-size:16px}
+.role-area.parent h3{color:#ffd23f}.role-area.child h3{color:#8fe0fb}
+.role-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.role-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 12px 6px 6px;border-radius:999px;
+  border:1.5px solid rgba(255,255,255,.35);background:rgba(11,18,34,.65);color:#eef2ff;
+  font:inherit;font-size:15px;font-weight:800;cursor:pointer;min-height:44px}
+.role-chip.mine{border-color:#ffd23f;box-shadow:0 0 0 2px rgba(255,210,63,.35)}
+.role-chip:disabled{cursor:default;opacity:.85}
+.role-empty{color:#aebadd;font-size:13px;font-weight:700;text-align:center;padding:12px 0}
+.role-note{margin:10px 0 0;text-align:center;color:#aebadd;font-size:13px;font-weight:700}
+@media(max-width:560px){.role-areas{grid-template-columns:1fr}}
+/* 親ルーレット：候補を順に光らせ、最後に当選者を大きく光らせる */
+.roulette-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:18px 0 6px}
+.roulette-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 16px 8px 8px;border-radius:999px;
+  border:2px solid rgba(255,255,255,.3);background:rgba(11,18,34,.65);font-weight:900;font-size:17px;
+  animation:rouletteGlow .36s ease-in-out infinite alternate}
+.roulette-chip.winner{animation:rouletteWin .5s ease-out 2.35s both}
+@keyframes rouletteGlow{from{border-color:rgba(255,255,255,.3);transform:scale(1)}
+  to{border-color:#ffd23f;background:rgba(255,210,63,.28);transform:scale(1.08)}}
+@keyframes rouletteWin{from{border-color:rgba(255,255,255,.3);transform:scale(1)}
+  to{border-color:#ffd23f;background:rgba(255,210,63,.4);transform:scale(1.18);box-shadow:0 0 26px rgba(255,210,63,.65)}}
+@media(prefers-reduced-motion:reduce){.roulette-chip{animation:none}.roulette-chip.winner{animation:none;border-color:#ffd23f;background:rgba(255,210,63,.4)}}
 </style>
 </head>
 <body>
@@ -714,18 +724,18 @@ html,body{overflow-x:clip}
 <div class="wrap">
 
   <header class="hero pten-hero" id="hero">
-    <div class="pten-logo play" id="ptenLogo" aria-label="POKETEN">
-      <h1 class="pten-word" aria-hidden="true"><span class="pten-l l0 poke">P</span><span class="pten-l l1 poke">O</span><span class="pten-l l2 poke">K</span><span class="pten-l l3 poke">E</span><span class="pten-l l4 ten">T</span><span class="pten-l l5 ten">E</span><span class="pten-l l6 ten">N</span></h1>
-      <svg class="pten-mag-svg" viewBox="0 0 150 150" role="img" aria-label="虫眼鏡で拡大される10">
+    <div class="pten-logo play" id="ptenLogo" aria-label="PokeHunt">
+      <h1 class="pten-word" aria-hidden="true"><span class="pten-l l0 poke">P</span><span class="pten-l l1 poke">o</span><span class="pten-l l2 poke">k</span><span class="pten-l l3 poke">e</span><span class="pten-l l4 hunt">H</span><span class="pten-l l5 hunt">u</span><span class="pten-l l6 hunt">n</span><span class="pten-l l7 hunt">t</span></h1>
+      <svg class="pten-mag-svg" viewBox="0 0 150 150" role="img" aria-label="虫眼鏡で拡大される？">
         <defs><clipPath id="ptenLensClip"><circle cx="62" cy="62" r="43"/></clipPath></defs>
         <line x1="102" y1="102" x2="132" y2="132" stroke="#2f7de1" stroke-width="18" stroke-linecap="round"/>
         <line x1="114" y1="114" x2="132" y2="132" stroke="#174a86" stroke-width="18" stroke-linecap="round"/>
         <circle cx="62" cy="62" r="48" fill="rgba(111,211,242,.08)"/>
-        <g clip-path="url(#ptenLensClip)"><g class="pten-zoom-num"><text x="62" y="62" dy="0.35em" text-anchor="middle" letter-spacing="0" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="54" fill="#ffd23f">10</text></g></g>
+        <g clip-path="url(#ptenLensClip)"><g class="pten-zoom-num"><text x="62" y="62" dy="0.35em" text-anchor="middle" letter-spacing="0" font-family="'Baloo 2',sans-serif" font-weight="800" font-size="62" fill="#ffd23f">？</text></g></g>
         <circle cx="62" cy="62" r="48" fill="none" stroke="#6fd3f2" stroke-width="10"/>
       </svg>
     </div>
-    <p class="logo-sub pten-catch play" id="ptenCatch" aria-label="そのポケモン、10個の質問で当てられる？"><span aria-hidden="true"><span class="ch" style="animation-delay:1.710s">そ</span><span class="ch" style="animation-delay:1.752s">の</span><span class="ch" style="animation-delay:1.794s">ポ</span><span class="ch" style="animation-delay:1.836s">ケ</span><span class="ch" style="animation-delay:1.878s">モ</span><span class="ch" style="animation-delay:1.920s">ン</span><span class="ch" style="animation-delay:1.962s">、</span><span class="ch num" style="animation-delay:2.004s">1</span><span class="ch num" style="animation-delay:2.046s">0</span><span class="ch" style="animation-delay:2.088s">個</span><span class="ch" style="animation-delay:2.130s">の</span><span class="ch" style="animation-delay:2.172s">質</span><span class="ch" style="animation-delay:2.214s">問</span><span class="ch" style="animation-delay:2.256s">で</span><span class="ch" style="animation-delay:2.298s">当</span><span class="ch" style="animation-delay:2.340s">て</span><span class="ch" style="animation-delay:2.382s">ら</span><span class="ch" style="animation-delay:2.424s">れ</span><span class="ch" style="animation-delay:2.466s">る</span><span class="ch" style="animation-delay:2.508s">？</span></span></p>
+    <p class="logo-sub pten-catch play" id="ptenCatch" aria-label="そのポケモン、質問だけで当てられる？"><span aria-hidden="true"><span class="ch" style="animation-delay:1.950s">そ</span><span class="ch" style="animation-delay:1.992s">の</span><span class="ch" style="animation-delay:2.034s">ポ</span><span class="ch" style="animation-delay:2.076s">ケ</span><span class="ch" style="animation-delay:2.118s">モ</span><span class="ch" style="animation-delay:2.160s">ン</span><span class="ch" style="animation-delay:2.202s">、</span><span class="ch num" style="animation-delay:2.244s">質</span><span class="ch num" style="animation-delay:2.286s">問</span><span class="ch" style="animation-delay:2.328s">だ</span><span class="ch" style="animation-delay:2.370s">け</span><span class="ch" style="animation-delay:2.412s">で</span><span class="ch" style="animation-delay:2.454s">当</span><span class="ch" style="animation-delay:2.496s">て</span><span class="ch" style="animation-delay:2.538s">ら</span><span class="ch" style="animation-delay:2.580s">れ</span><span class="ch" style="animation-delay:2.622s">る</span><span class="ch" style="animation-delay:2.664s">？</span></span></p>
     <div class="pten-catch-underline" aria-hidden="true"></div>
   </header>
 
@@ -763,8 +773,9 @@ html,body{overflow-x:clip}
     <section class="rules" aria-label="遊び方">
       <h2>遊び方</h2>
       <ol>
+        <li>親になりたい人は親エリアへ（2人以上ならルーレットで決める）</li>
         <li>子はポケモンを1匹ひみつに決める</li>
-        <li>親は10回質問、子は「はい／いいえ」で答える</li>
+        <li>親は質問して、子は「はい／いいえ」で答える</li>
         <li>ヒントを集めて推理して、ポケモンを当てよう！</li>
       </ol>
     </section>
@@ -797,7 +808,7 @@ html,body{overflow-x:clip}
 
 <script>
 "use strict";
-/* POKETEN（ポケテン）
+/* PokeHunt（旧PokeHunt）
    PeerJS (WebRTC) 部屋コード方式。ホストが公開状態を管理・配信する。
    秘密のポケモン名は各子のブラウザ内だけに保持し、確定時は salt 付き
    ハッシュ（コミットメント）だけをホストへ送る。親の回答の○/×判定は完全
@@ -808,26 +819,16 @@ html,body{overflow-x:clip}
 
 var PEER_PREFIX = "poke-akinator-v5-";
 var MAX_PLAYERS = 6, MIN_PLAYERS = 2;
-var TOTAL_QUESTIONS = 10;   // 質問数の初期値（設定で10/15/20、折り返しは半分経過後）
+var TOTAL_QUESTIONS = 10;   // 質問数の初期値（設定で10/15/20）
 function defaultSettings(){
   return {
-    rounds:"3",               // "1" | "3" | "5" | "7" | "10"
-    questions:"10",           // "10" | "15" | "20"
-    parentMode:"random",      // "order" | "random"
-    avoidRepeatParent:true,   // 2連続で親にならない（ランダム時に直前の親を除外）
-    halfwayEnabled:true,
-    halfwayPoints:2,          // 2 | 3
-    halfwayRisk:"locked"      // "locked"（回答権はく奪） | "retryFinal"（はく奪されない）
+    rounds:"3",               // "1" | "2" | "3"
+    questions:"10"            // "10" | "15" | "20"
   };
 }
 var SETTING_VALUES = {
-  rounds:["1","3","5","7","10"],
-  questions:["10","15","20"],
-  parentMode:["order","random"],
-  avoidRepeatParent:[true,false],
-  halfwayEnabled:[true,false],
-  halfwayPoints:[2,3],
-  halfwayRisk:["locked","retryFinal"]
+  rounds:["1","2","3"],
+  questions:["10","15","20"]
 };
 /* 子が選べる回答は「はい／いいえ」の2択だけ */
 var ANSWERS = [
@@ -1286,8 +1287,7 @@ var parentRevealTimer = null;
    PeerJSにはつながず、自分をホストにしてCPUを2人足す。
    進行はオンラインのホスト処理（handleAction）をそのまま使い、
    CPUの操作だけをここから同じ入口へ流す。コイン配布は対象外。
-   親の決め方は初期値「順番」＋3ラウンドで、親も子も一巡できる
-   （ロビーで設定は変更可）。
+   親はロビーの親エリアで決める（自分を親エリアへ、CPUもクリックで移動可）。
    ============================================================ */
 var soloMode = false;
 var CPU_IDS = ["cpu-1", "cpu-2"];
@@ -1483,10 +1483,6 @@ function cpuGuessFor(childId){
     }
     return true;
   });
-  var decided = G.decided[childId];
-  if (decided && decided.prevGuess){
-    candidates = candidates.filter(function(n){ return n !== decided.prevGuess; });
-  }
   if (!candidates.length) candidates = CPU_POOL.map(function(e){ return e[0]; });
   var poolCandidates = candidates.filter(function(n){ return !!CPU_POOL_BY_NAME[n]; });
   var from = (poolCandidates.length && Math.random() < 0.7) ? poolCandidates : candidates;
@@ -1548,10 +1544,6 @@ function scheduleCpu(){
         action = function(){ cpuAnswer(aid); };
       }
     }
-  } else if (G.phase === "halfway" && isCpuId(G.parentId) && halfwayTargetIds(G).length){
-    var halfParent = G.parentId;
-    key = "halfway:" + G.round; delay = 1100;
-    action = function(){ handleAction(halfParent, { type:"continueQuestions" }); };
   } else if (G.phase === "final"){
     var rest = undecidedIds(G);
     if (isCpuId(G.parentId) && rest.length){
@@ -1611,7 +1603,8 @@ function newPublicState(){
   return {
     phase:"lobby", round:1, totalRounds:null,
     settings:defaultSettings(),
-    players:[], parentId:null, lastParentId:null,
+    players:[], hostId:null, parentId:null, lastParentId:null,
+    parentCandidates:[], rouletteCandidates:[],
     activeIds:[], childIds:[],
     scores:{}, secretDone:[],
     questions:[],            // {text, answers:{childId:key}}
@@ -1695,8 +1688,7 @@ function chipHtml(key){
   return '<span class="chip ' + d.chip + '">' + esc(d.label) + '</span>';
 }
 function isDecided(state, childId){ return !!(state && state.decided && state.decided[childId]); }
-/* 確定済み（もう質問に答えず、回答対象にもならない）か。
-   折り返し失敗で「はく奪されない」子は未確定のまま質問に答え続ける。 */
+/* 確定済み（最終回答が入った子）か。 */
 function isResolved(state, childId){
   var d = state && state.decided ? state.decided[childId] : null;
   return !!d && d.resolved !== false;
@@ -1714,10 +1706,6 @@ function finalAnswerDone(state){
   return !!(state && state.phase === "final" && state.childIds &&
     state.childIds.length && undecidedIds(state).length === 0);
 }
-/* 折り返し回答の対象（まだ一度も回答されていない子） */
-function halfwayTargetIds(state){
-  return state.childIds.filter(function(id){ return !isDecided(state, id); });
-}
 function settingsOf(state){
   var d = defaultSettings(), src = (state && state.settings) || {};
   Object.keys(d).forEach(function(k){
@@ -1726,16 +1714,10 @@ function settingsOf(state){
   return d;
 }
 function totalQuestions(state){ return parseInt(settingsOf(state).questions,10) || TOTAL_QUESTIONS; }
-function halfwayPoint(state){ return Math.floor(totalQuestions(state) / 2); }
 function roundsLabel(state){ return settingsOf(state).rounds + "ラウンド"; }
-function parentModeLabel(state){
-  return settingsOf(state).parentMode === "order" ? "順番" : "ランダム";
-}
-function riskLabel(state){
-  return settingsOf(state).halfwayRisk === "retryFinal" ? "はく奪されない" : "回答権はく奪";
-}
 function roundLabel(state){
   if (!state || state.phase === "lobby") return "ロビー";
+  if (state.phase === "parentPick") return "親決め";
   if (state.phase === "finalResult") return "最終結果";
   return "第" + state.round + "ラウンド" +
     (state.totalRounds ? "／全" + state.totalRounds + "ラウンド" : "");
@@ -1745,7 +1727,7 @@ function markHtml(correct){
   if (correct === false) return '<span class="mark mark-ng">×</span>';
   return '<span class="mark mark-wait">…</span>';
 }
-function pointsForStage(stage, state){ return stage === "half" ? settingsOf(state).halfwayPoints : 1; }
+function hostTagHtml(p, state){ return (p.isHost || p.id === state.hostId) ? '<span class="host-tag">ホスト</span>' : ''; }
 
 /* ============================================================
    ホスト側ロジック（権威）
@@ -1801,36 +1783,28 @@ function setupRound(){
   G.lastParentId = G.parentId;
   return true;
 }
-/* ランダム親の抽選（excludeId を除外） */
-function drawParent(excludeId){
-  var pool = connectedPlayers().filter(function(p){ return p.id !== excludeId; });
-  if (!pool.length) pool = connectedPlayers();
-  return pool[Math.floor(Math.random() * pool.length)].id;
+/* 親エリアにいる接続中のプレイヤー */
+function parentCandidateIds(){
+  return (G.parentCandidates || []).filter(function(id){
+    var p = playerById(G, id); return p && p.connected;
+  });
 }
-function assignParentForRound(){
-  var active = connectedPlayers();
-  if (!active.length) return;
-  var activeIds = active.map(function(p){ return p.id; });
-  var set = settingsOf(G);
-  if (set.parentMode === "random"){
-    var exclude = (G.round > 1 && set.avoidRepeatParent) ? G.lastParentId : null;
-    G.parentId = drawParent(exclude);
-    return;
-  }
-  // 順番：第1ラウンドはホストから、以降は入室順に交代
-  if (G.round === 1){
-    var hostPlayer = null;
-    G.players.forEach(function(p){ if (p.isHost && p.connected) hostPlayer = p; });
-    G.parentId = hostPlayer ? hostPlayer.id : activeIds[0];
-    return;
-  }
-  var lastIdx = -1;
-  G.players.forEach(function(p, i){ if (p.id === G.lastParentId) lastIdx = i; });
-  for (var k=1;k<=G.players.length;k++){
-    var p2 = G.players[(lastIdx + k) % G.players.length];
-    if (p2 && p2.connected){ G.parentId = p2.id; return; }
-  }
-  G.parentId = activeIds[0];
+/* 親を決める。親エリアが2人以上ならルーレット、1人ならその人。
+   決まったらラウンドを用意して発表（ルーレット時は候補も配る）へ。 */
+function decideParent(){
+  var cands = parentCandidateIds();
+  if (!cands.length || connectedPlayers().length < MIN_PLAYERS) return false;
+  G.rouletteCandidates = cands.slice();
+  G.parentId = cands[Math.floor(Math.random() * cands.length)];
+  if (!setupRound()) return false;
+  G.phase = "parentReveal";
+  broadcast();
+  if (parentRevealTimer) clearTimeout(parentRevealTimer);
+  parentRevealTimer = setTimeout(function(){
+    parentRevealTimer = null;
+    handleAction(me.id, { type:"beginSecret" });
+  }, cands.length >= 2 ? 3400 : 2200);
+  return true;
 }
 function isFinalRound(){
   return !!G.totalRounds && G.round >= G.totalRounds;
@@ -1848,29 +1822,12 @@ function startMatch(){
   var set = settingsOf(G);
   G.totalRounds = Number(set.rounds);
   G.lastParentId = null;
-  assignParentForRound();
-  if (!setupRound()) return false;
-  beginRoundFlow();
-  return true;
+  return decideParent();
 }
-function beginRoundFlow(){
-  if (settingsOf(G).parentMode === "random"){
-    G.phase = "parentReveal";
-    broadcast();
-    if (parentRevealTimer) clearTimeout(parentRevealTimer);
-    parentRevealTimer = setTimeout(function(){
-      parentRevealTimer = null;
-      handleAction(me.id, { type:"beginSecret" });
-    }, 3400);
-  } else {
-    G.phase = "secret";
-    broadcast();
-  }
-}
-/* 得点の付与。折り返し正解は親+設定pt、最終正解は親+1、不正解は子+1 */
+/* 得点の付与。正解は親+1、不正解は子+1 */
 function awardFor(childId, correct, stage){
   return correct
-    ? { to:G.parentId, pts:pointsForStage(stage, G) }
+    ? { to:G.parentId, pts:1 }
     : { to:childId, pts:1 };
 }
 function setVerdict(childId, correct, disconnected){
@@ -1880,12 +1837,7 @@ function setVerdict(childId, correct, disconnected){
   if (disconnected) d.disconnected = true;
   d.award = awardFor(childId, correct, d.stage);
   G.scores[d.award.to] = (G.scores[d.award.to] || 0) + d.award.pts;
-  d.resolved = true; d.retry = false;
-  if (d.stage === "half" && !correct && settingsOf(G).halfwayRisk === "retryFinal"){
-    // はく奪されない：外れても子+1ptのうえ、質問に答え続けて最終回答でもう一度当てられる
-    d.resolved = false; d.retry = true;
-  }
-  // "locked"（回答権はく奪）：その子は外れ確定で、再回答はできない
+  d.resolved = true;
 }
 /* 公開フェーズで、切断済みの子は「正解扱い」で自動確定させる */
 function settleDisconnectedReveals(){
@@ -1907,19 +1859,9 @@ function advance(){
     var allKnown = G.childIds.every(function(id){
       return G.decided[id] && G.decided[id].correct !== null;
     });
-    if (allKnown && (G.phase === "question" || G.phase === "halfway" || G.phase === "final")){
+    if (allKnown && (G.phase === "question" || G.phase === "final")){
       G.phase = "reveal";
       finishRevealIfReady();
-    }
-    return;
-  }
-  if (G.phase === "halfway"){
-    var pendingVerdict = G.childIds.some(function(id){
-      return G.decided[id] && G.decided[id].correct === null;
-    });
-    // 折り返し回答の対象が残っていない（はく奪されなかった子だけ）場合は質問へ
-    if (!pendingVerdict && !halfwayTargetIds(G).length){
-      G.phase = "question";
     }
     return;
   }
@@ -1930,10 +1872,7 @@ function advance(){
     });
     G.questions.push({ text:G.currentQ.text, answers:answers });
     G.currentQ = null; host.pendingAnswers = {};
-    var set = settingsOf(G);
-    if (G.phase === "question" && set.halfwayEnabled && G.questions.length === halfwayPoint(G)){
-      G.phase = "halfway";
-    } else if (G.phase === "question" && G.questions.length >= totalQuestions(G)){
+    if (G.phase === "question" && G.questions.length >= totalQuestions(G)){
       G.phase = "final";
     }
   }
@@ -1986,16 +1925,8 @@ function finishRevealIfReady(){
       G.scores[d.award.to] = (G.scores[d.award.to] || 0) + d.award.pts;
       d.correct = correct;
     }
-    // 「はく奪されない」で折り返し判定が嘘だった場合も再計算で修正する
-    if (d.prevGuess && !rev.disconnected &&
-        canonicalPokemon(rev.name) === d.prevGuess && d.prevAward){
-      corrected = true;
-      G.scores[d.prevAward.to] = (G.scores[d.prevAward.to] || 0) - d.prevAward.pts;
-      d.prevAward = { to:G.parentId, pts:pointsForStage("half", G) };
-      G.scores[d.prevAward.to] = (G.scores[d.prevAward.to] || 0) + d.prevAward.pts;
-    }
     var parentPoints = 0, childPoints = 0;
-    [d.prevAward, d.award].forEach(function(a){
+    [d.award].forEach(function(a){
       if (!a) return;
       if (a.to === G.parentId) parentPoints += a.pts;
       else if (a.to === cid) childPoints += a.pts;
@@ -2003,7 +1934,6 @@ function finishRevealIfReady(){
     return {
       childId:cid, answer:rev.name, guess:d.guess, correct:correct,
       stage:d.stage, verified:!!rev.verified,
-      prevGuess:d.prevGuess || "",
       corrected:corrected, disconnected:!!rev.disconnected || !!d.disconnected,
       parentPoints:parentPoints, childPoints:childPoints,
       childGuesses:Object.keys(host.childGuesses).filter(function(gid){
@@ -2041,9 +1971,30 @@ function handleAction(senderId, msg){
       startMatch();
       break;
 
+    case "moveRole": // 親／子エリアの移動（自分だけ。1人で試す時はCPUも動かせる）
+      if (G.phase !== "lobby" && G.phase !== "parentPick") return;
+      var targetId = msg.playerId || senderId;
+      if (targetId !== senderId && !(soloMode && senderId === me.id && isCpuId(targetId))) return;
+      var target = playerById(G, targetId);
+      if (!target || !target.connected) return;
+      if (!Array.isArray(G.parentCandidates)) G.parentCandidates = [];
+      if (msg.area === "parent"){
+        if (G.parentCandidates.indexOf(targetId) < 0) G.parentCandidates.push(targetId);
+      } else {
+        G.parentCandidates = G.parentCandidates.filter(function(id){ return id !== targetId; });
+      }
+      broadcast();
+      break;
+
+    case "decideParent": // 次ラウンドの親決め（ホストだけ）
+      if (senderId !== me.id || G.phase !== "parentPick") return;
+      decideParent();
+      break;
+
     case "beginSecret":
       if (senderId !== me.id || G.phase !== "parentReveal") return;
       if (parentRevealTimer){ clearTimeout(parentRevealTimer); parentRevealTimer = null; }
+      G.rouletteCandidates = [];
       G.phase = "secret";
       broadcast();
       break;
@@ -2082,21 +2033,6 @@ function handleAction(senderId, msg){
       broadcast();
       break;
 
-    case "guess": // 折り返し回答。子1人につき1回だけ
-      if (G.phase !== "halfway" || !isParent) return;
-      if (G.childIds.indexOf(msg.childId) < 0 || isDecided(G, msg.childId)) return;
-      var guess = canonicalPokemon(msg.guess);
-      if (!guess) return;
-      recordGuess(msg.childId, guess, "half");
-      break;
-
-    case "continueQuestions": // 折り返しで答えなかった子は質問続行
-      if (G.phase !== "halfway" || !isParent) return;
-      if (!undecidedIds(G).length) return;
-      G.phase = "question";
-      broadcast();
-      break;
-
     case "childGuess": // 最終回答待ちに、他の子のポケモンを予想する（暇つぶし）
       if (G.phase !== "final" || !isChild) return;
       if (msg.targetId === senderId || undecidedIds(G).indexOf(msg.targetId) < 0) return;
@@ -2116,13 +2052,7 @@ function handleAction(senderId, msg){
         if (!canon[targets[i]]) return;
       }
       targets.forEach(function(cid){
-        var prev = G.decided[cid];
         G.decided[cid] = { guess:canon[cid], correct:null, stage:"final", resolved:true };
-        if (prev && prev.stage === "half" && prev.correct === false){
-          // 折り返しで外れた分（子+1pt）を引き継ぐ
-          G.decided[cid].prevGuess = prev.guess;
-          G.decided[cid].prevAward = prev.award;
-        }
       });
       advance();
       broadcast();
@@ -2166,8 +2096,12 @@ function handleAction(senderId, msg){
         G.activeIds = []; G.childIds = []; resetRoundFields(); broadcast(); return;
       }
       G.round += 1;
-      assignParentForRound();
-      if (setupRound()) beginRoundFlow();
+      /* 前の親は子エリアへ。親エリアに残った候補はそのまま次も候補 */
+      G.parentCandidates = parentCandidateIds().filter(function(id){ return id !== G.lastParentId; });
+      G.rouletteCandidates = [];
+      G.phase = "parentPick";
+      resetRoundFields();
+      broadcast();
       break;
 
     case "rematch": // 同じ設定・同じメンバーでスコアをリセットして再戦
@@ -2182,6 +2116,9 @@ function handleAction(senderId, msg){
       if (senderId !== me.id) return;
       if (parentRevealTimer){ clearTimeout(parentRevealTimer); parentRevealTimer = null; }
       G.phase = "lobby"; G.activeIds = []; G.childIds = [];
+      G.parentCandidates = parentCandidateIds();
+      if (!G.parentCandidates.length) G.parentCandidates = [me.id];
+      G.rouletteCandidates = [];
       G.round = 1; G.totalRounds = null;
       resetRoundFields();
       broadcast();
@@ -2348,7 +2285,8 @@ function startSolo(){
   host.commitments = {}; host.pendingAnswers = {}; host.reveals = {}; host.childGuesses = {};
   cpuSecrets = {}; cpuChildGuessed = {};
   G = newPublicState();
-  G.settings.parentMode = "order"; /* 3ラウンドで親が一巡し、親も子も試せる */
+  G.hostId = me.id;
+  G.parentCandidates = [me.id];
   G.players.push({ id:me.id, name:me.name, connected:true, isHost:true, deco:HubAvatar.myDeco() });
   CPU_IDS.forEach(function(id, i){
     G.players.push({ id:id, name:"CPU" + (i + 1), connected:true, isHost:false, deco:null });
@@ -2434,6 +2372,8 @@ function createRoom(attempt, netRetry){
     clearTimeout(timer);
     me.isHost = true; me.roomCode = code;
     G = newPublicState();
+    G.hostId = me.id;
+    G.parentCandidates = [me.id];
     G.players.push({ id:me.id, name:me.name, connected:true, isHost:true, deco:HubAvatar.myDeco() });
     G.parentId = me.id;
     G.scores[me.id] = 0;
@@ -2520,6 +2460,7 @@ function hostKickPlayer(id, skipConfirm){
   G.childIds = G.childIds.filter(function(x){ return x !== id; });
   G.secretDone = G.secretDone.filter(function(x){ return x !== id; });
   G.revealDone = G.revealDone.filter(function(x){ return x !== id; });
+  G.parentCandidates = (G.parentCandidates || []).filter(function(x){ return x !== id; });
   delete G.decided[id];
   delete host.commitments[id];
   delete host.pendingAnswers[id];
@@ -2534,8 +2475,8 @@ function hostKickPlayer(id, skipConfirm){
     /* 親がいなくなったラウンドは、新しい親でやり直す */
     var active = connectedPlayers();
     if (active.length < MIN_PLAYERS){ G.phase = "lobby"; broadcast(); return; }
-    G.parentId = active[0].id;
-    if (setupRound()){ beginRoundFlow(); return; }
+    G.parentCandidates = [active[0].id];
+    if (decideParent()) return;
     broadcast();
     return;
   }
@@ -2578,11 +2519,13 @@ function becomeHost(attempt){
     host.reveals = me.backup.priv.reveals || {};
     host.childGuesses = me.backup.priv.childGuesses || {};
     host.conns = {}; host.connPid = {};
+    G.hostId = me.id;
     G.players.forEach(function(p){
       if (p.isHost && p.id !== me.id) p.connected = false;
       p.isHost = (p.id === me.id);
       if (p.id === me.id) p.connected = true;
     });
+    if (!Array.isArray(G.parentCandidates)) G.parentCandidates = [me.id];
     setupHostPeer(peer);
     showBanner("ホストが切断したため、あなたがホストを引き継ぎました。");
     broadcast();
@@ -2826,7 +2769,7 @@ function checkVerdictOverlays(state){
       ui.seenVerdicts[key] = d.correct;
       ui.overlayQueue.push({
         childId:cid, guess:d.guess, correct:d.correct, stage:d.stage,
-        points:pointsForStage(d.stage, state),
+        points:1,
         childName:playerName(state, cid), parentName:playerName(state, state.parentId)
       });
     }
@@ -2846,7 +2789,7 @@ function showNextOverlay(){
       spriteImgHtml(o.guess, "overlay-sprite") +
       '<p class="overlay-name">' + esc(o.guess) + '</p>' +
       '<p class="overlay-sub">' + esc(o.childName) + 'さんのポケモン' +
-      (o.stage === "half" ? '（折り返し）' : '') + '</p>' +
+      '</p>' +
       '<div><span class="overlay-pts">' + esc(o.parentName) + ' +' + pts + 'pt</span></div>' +
       '<p class="overlay-tap">タップで閉じる</p></div></div></div>';
   } else {
@@ -2912,11 +2855,11 @@ function memberStatusHtml(s, p){
   return "";
 }
 function renderMembers(s){
-  $("members").hidden = s.phase === "lobby" || s.phase === "parentReveal" || s.phase === "finalResult";
+  $("members").hidden = s.phase === "lobby" || s.phase === "parentPick" || s.phase === "parentReveal" || s.phase === "finalResult";
   $("members").innerHTML = s.players.map(function(p){
     return '<span class="member' + (p.connected ? "" : " off") + '">' + avatarHtml(s, p.id, 36) +
-      esc(p.name) + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
-      (s.parentId === p.id && s.phase !== "lobby" ? '<span class="tag-parent">親</span>' : '') +
+      esc(p.name) + hostTagHtml(p, s) +
+      (s.parentId === p.id && s.phase !== "lobby" && s.phase !== "parentPick" ? '<span class="tag-parent">親</span>' : '') +
       (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
       memberStatusHtml(s, p) +
       '<span class="score">' + (s.scores[p.id] || 0) + '点</span>' +
@@ -2926,12 +2869,11 @@ function renderMembers(s){
   }).join("");
 }
 function progressHtml(s){
-  var set = settingsOf(s);
-  var total = totalQuestions(s), half = halfwayPoint(s);
+  var total = totalQuestions(s);
   var done = s.questions.length;
   var dots = '<div class="progress-dots">';
   for (var i=1;i<=total;i++){
-    var milestone = i === total || (set.halfwayEnabled && i === half);
+    var milestone = i === total;
     var cls = (milestone ? "milestone " : "") +
       (i <= done ? "done" : (i === done + 1 && s.phase === "question" ? "now" : ""));
     dots += '<i class="' + cls + '">' + (milestone ? "★" : "") + '</i>';
@@ -2939,10 +2881,7 @@ function progressHtml(s){
   dots += '</div>';
   var label = "";
   if (s.phase === "question"){
-    if (set.halfwayEnabled && done < half) label = '<span class="star">★</span> 折り返し回答まであと' + (half - done) + '問';
-    else label = '<span class="star">★</span> 最終回答まであと' + (total - done) + '問';
-  } else if (s.phase === "halfway"){
-    label = '<span class="star">★</span> 折り返し回答（正解で+' + set.halfwayPoints + 'pt）';
+    label = '<span class="star">★</span> 最終回答まであと' + (total - done) + '問';
   } else if (s.phase === "final"){
     label = '<span class="star">★</span> 最終回答（正解で+1pt）';
   }
@@ -2955,17 +2894,10 @@ function decidedLinesHtml(s){
   var html = '<div>';
   ids.forEach(function(id){
     var d = s.decided[id];
-    if (d.prevGuess){
-      html += '<div class="decided-line">' + avatarHtml(s, id, 40) + esc(playerName(s, id)) +
-        markHtml(false) + '<span>' + esc(d.prevGuess) + '</span>' +
-        '<span class="small">折り返し</span>' +
-        '<span class="pts-badge child">' + esc(playerName(s, id)) + ' +1pt</span></div>';
-    }
     var extra = "";
     if (d.correct === null) extra = '<span class="small">判定中…</span>';
-    else if (d.correct) extra = '<span class="pts-badge">親 +' + pointsForStage(d.stage, s) + 'pt</span>';
-    else extra = '<span class="pts-badge child">' + esc(playerName(s, id)) + ' +1pt</span>' +
-      (d.retry ? '<span class="pts-badge">最終で再挑戦可</span>' : '');
+    else if (d.correct) extra = '<span class="pts-badge">親 +1pt</span>';
+    else extra = '<span class="pts-badge child">' + esc(playerName(s, id)) + ' +1pt</span>';
     html += '<div class="decided-line">' + avatarHtml(s, id, 40) + esc(playerName(s, id)) +
       markHtml(d.correct) + '<span>' + esc(d.guess) + '</span>' + extra + '</div>';
   });
@@ -3025,7 +2957,7 @@ function rankingHtml(s, title){
     var score = s.scores[p.id] || 0;
     if (score !== prevScore){ rank = i + 1; prevScore = score; }
     return '<div class="rank-row"><span class="rank-badge' + (rank <= 3 ? " r" + rank : "") + '">' + rank + '</span>' +
-      avatarHtml(s, p.id, 40) + '<span>' + esc(p.name) + '</span>' + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
+      avatarHtml(s, p.id, 40) + '<span>' + esc(p.name) + '</span>' + hostTagHtml(p, s) +
       
       (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
       '<span class="rscore">' + score + '点</span></div>';
@@ -3033,14 +2965,7 @@ function rankingHtml(s, title){
 }
 function settingsSummaryHtml(s){
   var set = settingsOf(s);
-  var chips = [
-    roundsLabel(s),
-    "質問" + set.questions + "回",
-    "親" + parentModeLabel(s),
-    set.halfwayEnabled ? "折り返しあり+" + set.halfwayPoints + "pt" : "折り返しなし"
-  ];
-  if (set.halfwayEnabled) chips.push("失敗：" + riskLabel(s));
-  if (set.parentMode === "random" && !set.avoidRepeatParent) chips.push("連続親あり");
+  var chips = [roundsLabel(s), "質問" + set.questions + "回"];
   return '<div class="summary-chips">' + chips.map(function(c){
     return '<span class="summary-chip">' + esc(c) + '</span>';
   }).join("") + '</div>';
@@ -3057,24 +2982,33 @@ function settingRowHtml(s, label, key, options, disabled){
     }).join("") + '</span></div>';
 }
 function settingsHtml(s){
-  var set = settingsOf(s);
   return '<div class="settings"><h3>設定</h3>' +
     settingRowHtml(s, "ラウンド数", "rounds",
-      [["1","1回"],["3","3回"],["5","5回"],["7","7回"],["10","10回"]], false) +
+      [["1","1回"],["2","2回"],["3","3回"]], false) +
     settingRowHtml(s, "質問回数", "questions",
       [["10","10回"],["15","15回"],["20","20回"]], false) +
-    settingRowHtml(s, "親の決め方", "parentMode",
-      [["order","順番"],["random","ランダム"]], false) +
-    settingRowHtml(s, "2連続で親にならない", "avoidRepeatParent",
-      [[true,"ON"],[false,"OFF"]], false) +
-    settingRowHtml(s, "折り返し回答", "halfwayEnabled",
-      [[true,"あり"],[false,"なし"]], false) +
-    settingRowHtml(s, "折り返し正解", "halfwayPoints",
-      [[2,"+2pt"],[3,"+3pt"]], !set.halfwayEnabled) +
-    settingRowHtml(s, "折り返し失敗", "halfwayRisk",
-      [["locked","回答権はく奪"],["retryFinal","はく奪されない"]],
-      !set.halfwayEnabled) +
     '</div>';
+}
+/* 親・子エリア。自分のチップ（1人で試す時はCPUも）かエリア自体を
+   クリックすると移動できる。親エリアが2人以上なら開始時にルーレット。 */
+function roleAreasHtml(s){
+  var cands = (s.parentCandidates || []).filter(function(id){
+    var p = playerById(s, id); return p && p.connected;
+  });
+  function chip(p){
+    var movable = p.id === me.id || (soloMode && isCpuId(p.id));
+    return '<button type="button" class="role-chip' + (p.id === me.id ? " mine" : "") + '"' +
+      (movable ? ' data-action="move-role" data-id="' + esc(p.id) + '"' : " disabled") + '>' +
+      avatarHtml(s, p.id, 32) + '<span>' + esc(p.name) + '</span>' + hostTagHtml(p, s) + '</button>';
+  }
+  var parents = s.players.filter(function(p){ return p.connected && cands.indexOf(p.id) >= 0; });
+  var children = s.players.filter(function(p){ return p.connected && cands.indexOf(p.id) < 0; });
+  return '<div class="role-areas">' +
+    '<div class="role-area parent" data-action="move-area" data-area="parent"><h3>親エリア</h3>' +
+      '<div class="role-chips">' + (parents.length ? parents.map(chip).join("") : '<span class="role-empty">まだいません</span>') + '</div></div>' +
+    '<div class="role-area child" data-action="move-area" data-area="child"><h3>子エリア</h3>' +
+      '<div class="role-chips">' + (children.length ? children.map(chip).join("") : '<span class="role-empty">まだいません</span>') + '</div></div>' +
+    '</div><p class="role-note">クリックで移動できます。親エリアが2人以上ならルーレットで決めます</p>';
 }
 
 function phaseHtml(s){
@@ -3087,27 +3021,60 @@ function phaseHtml(s){
     var html = '<h2 class="phase-title">メンバー（' + count + '人）</h2>' +
       '<ul class="player-list">' + s.players.map(function(p){
         return '<li class="player-row" style="' + (p.connected ? "" : "opacity:.5;") + '">' +
-          avatarHtml(s, p.id) + '<span class="pname">' + esc(p.name) + '</span>' + (p.id === s.hostId ? '<span class="host-tag">ホスト</span>' : '') +
+          avatarHtml(s, p.id) + '<span class="pname">' + esc(p.name) + '</span>' + hostTagHtml(p, s) +
           
           (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
           (p.gachaOpen ? '<span class="tag-off">ガチャ中</span>' : '') +
           '</li>';
       }).join("") + '</ul>';
+    html += roleAreasHtml(s);
     html += settingsHtml(s);
     if (me.isHost){
+      var candCount = (s.parentCandidates || []).filter(function(id){
+        var p = playerById(s, id); return p && p.connected;
+      }).length;
+      var canStart = count >= MIN_PLAYERS && candCount >= 1 && !s.players.some(function(p){ return p.gachaOpen; });
       html += '<button class="btn btn-green btn-block" style="margin-top:22px;min-height:60px;font-size:19px" data-action="start" ' +
-        ((count >= MIN_PLAYERS && !s.players.some(function(p){ return p.gachaOpen; })) ? "" : "disabled") + '>' +
-        (s.players.some(function(p){ return p.gachaOpen; }) ? "ガチャを開いている人がいます" : (count >= MIN_PLAYERS ? "ゲーム開始（" + count + "人）" : "あと" + (MIN_PLAYERS - count) + "人必要です（2人から開始できます）")) + '</button>';
+        (canStart ? "" : "disabled") + '>' +
+        (s.players.some(function(p){ return p.gachaOpen; }) ? "ガチャを開いている人がいます"
+          : count < MIN_PLAYERS ? "あと" + (MIN_PLAYERS - count) + "人必要です（2人から開始できます）"
+          : candCount < 1 ? "親エリアに1人以上入ってください"
+          : "ゲーム開始（" + count + "人）") + '</button>';
     } else {
       html += waitingHtml("開始を待っています");
     }
     return html;
   }
 
+  if (s.phase === "parentPick"){
+    var htmlP = '<h2 class="phase-title">第' + s.round + 'ラウンドの親決め</h2>' + roleAreasHtml(s);
+    if (me.isHost){
+      var candP = (s.parentCandidates || []).filter(function(id){
+        var p = playerById(s, id); return p && p.connected;
+      }).length;
+      htmlP += '<button class="btn btn-green btn-block" style="margin-top:22px;min-height:60px;font-size:19px" data-action="decide-parent" ' +
+        (candP >= 1 ? "" : "disabled") + '>' +
+        (candP >= 2 ? "ルーレットで親を決める" : candP === 1 ? "この親で開始" : "親エリアに1人以上入ってください") + '</button>';
+    } else {
+      htmlP += waitingHtml("親決めを待っています");
+    }
+    return htmlP;
+  }
+
   if (s.phase === "parentReveal"){
+    var roulette = (s.rouletteCandidates || []).length >= 2;
     var htmlR = '<div class="parent-reveal">' + confettiHtml(30) +
-      '<div class="pr-label">親は…</div>' +
-      '<div class="pr-name">' + esc(parentName) + 'さん！</div>' +
+      '<div class="pr-label">' + (roulette ? "親ルーレット…" : "親は…") + '</div>';
+    if (roulette){
+      htmlR += '<div class="roulette-chips">' + s.rouletteCandidates.map(function(id, i){
+        var p = playerById(s, id);
+        if (!p) return "";
+        return '<span class="roulette-chip' + (id === s.parentId ? " winner" : "") +
+          '" style="animation-delay:' + (i * 0.12) + 's">' + avatarHtml(s, id, 36) +
+          '<span>' + esc(p.name) + '</span>' + hostTagHtml(p, s) + '</span>';
+      }).join("") + '</div>';
+    }
+    htmlR += '<div class="pr-name">' + esc(parentName) + 'さん！</div>' +
       '<div class="pr-sub">' + (iAmParent ? 'あなたは親です。質問でポケモンを推理してください' : 'あなたは子です。ポケモンを決めて、質問に正確に答えてください') + '</div></div>';
     if (me.isHost){
       htmlR += '<button class="btn btn-red btn-block" data-action="begin-secret">はじめる</button>';
@@ -3177,44 +3144,6 @@ function phaseHtml(s){
       if (!iAmParent) html3 += decidedLinesHtml(s);
     }
     return html3 + hostToolsHtml(s);
-  }
-
-  if (s.phase === "halfway"){
-    var setH = settingsOf(s);
-    var htmlH = '<h2 class="phase-title">折り返し回答</h2>' + progressHtml(s);
-    if (iAmChild && me.mySecret) htmlH += myPokemonCardHtml();
-    htmlH += decidedLinesHtml(s);
-    var restH = halfwayTargetIds(s);
-    var riskText = setH.halfwayRisk === "retryFinal"
-      ? "間違えても回答権は失わず、最終回答で再挑戦可（その子に+1pt）"
-      : "間違えたら回答権をはく奪され、その子は確定で外れ（その子に+1pt）";
-    if (iAmParent && ui.confirmGuess && !isDecided(s, ui.confirmGuess.childId)){
-      htmlH += '<div class="confirm-box" style="margin-top:18px;">' +
-        '<p class="big">' + esc(playerName(s, ui.confirmGuess.childId)) + 'さんは ' + esc(ui.confirmGuess.guess) + '？</p>' +
-        '<p class="small">正解なら+' + setH.halfwayPoints + 'pt。' + riskText + '</p>' +
-        '<div class="confirm-btns"><button class="btn btn-red" data-action="confirm-guess">回答する</button>' +
-        '<button class="btn btn-ghost" data-action="cancel-guess">やめる</button></div></div>';
-    } else if (iAmParent && ui.confirmContinue){
-      htmlH += '<div class="confirm-box" style="margin-top:18px;">' +
-        '<p class="big">入力中の回答があります</p>' +
-        '<p class="small">送信せずに質問を続けますか？</p>' +
-        '<div class="confirm-btns"><button class="btn btn-red" data-action="confirm-continue">質問を続ける</button>' +
-        '<button class="btn btn-ghost" data-action="cancel-continue">戻る</button></div></div>';
-    } else if (iAmParent && restH.length){
-      htmlH += '<div class="stage-banner"><span class="star">★</span>' +
-        '<span>今当てれば +' + setH.halfwayPoints + 'pt。' + riskText + '</span></div>' +
-        '<div class="guess-rows">' + restH.map(function(cid){
-          return '<div class="guess-row"><div class="gname">' + avatarHtml(s, cid, 40) +
-            '<span>' + esc(playerName(s, cid)) + '</span></div>' +
-            '<div class="grow">' + pokemonInputHtml("guess-" + cid, "ポケモン名（空欄でもOK）") + '</div>' +
-            '<button class="btn btn-yellow" data-action="guess" data-id="' + esc(cid) + '">回答</button></div>';
-        }).join("") + '</div>' +
-        (ui.error ? '<p class="error-text">' + esc(ui.error) + '</p>' : '') +
-        '<button class="btn btn-blue btn-block" style="margin-top:22px;" data-action="continue-questions">残りは質問を続ける</button>';
-    } else {
-      htmlH += waitingHtml(restH.length ? parentName + "さんの折り返し回答待ち" : "判定中");
-    }
-    return htmlH + hostToolsHtml(s);
   }
 
   if (s.phase === "final"){
@@ -3293,7 +3222,6 @@ function phaseHtml(s){
           '<span class="rname">' + esc(playerName(s, r.childId)) + '</span>' + markHtml(r.correct) +
           '<span class="answer-name">' + esc(r.answer || r.guess) + '</span>' +
           (r.correct ? '' : '<span class="guess-name">（親：' + esc(r.guess) + '）</span>') +
-          (r.prevGuess ? '<span class="guess-name">（折り返し：' + esc(r.prevGuess) + ' ×）</span>' : '') +
           pts + note + '</div>';
       }).join("") + '</div>';
     html6 += rankingHtml(s, "累計順位") + '</div>';
@@ -3303,8 +3231,7 @@ function phaseHtml(s){
       html6 += '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;">' +
         '<button class="btn btn-red" data-action="next-round" ' +
         (!finalRound && connectedCount < MIN_PLAYERS ? "disabled" : "") + '>' +
-        (finalRound ? "最終結果へ"
-          : (settingsOf(s).parentMode === "random" ? "次のラウンド（親を抽選）" : "次のラウンド（親交代）")) +
+        (finalRound ? "最終結果へ" : "次のラウンド（親決め）") +
         '</button>' +
         '<button class="btn btn-ghost" data-action="back-lobby">ロビーへ</button></div>';
     } else {
@@ -3338,7 +3265,7 @@ function phaseHtml(s){
 
 function renderHistory(s){
   var panel = $("history-panel");
-  if (s.phase !== "question" && s.phase !== "halfway" && s.phase !== "final" && s.phase !== "result" && s.phase !== "finalResult"){
+  if (s.phase !== "question" && s.phase !== "final" && s.phase !== "result" && s.phase !== "finalResult"){
     panel.hidden = true; return;
   }
   var rows = s.questions.slice();
@@ -3507,14 +3434,17 @@ $("phase-panel").addEventListener("click", function(e){
   if (action === "set-setting"){
     var setKey = btn.getAttribute("data-key");
     var rawValue = btn.getAttribute("data-value");
-    var setValue = rawValue;
-    if (setKey === "halfwayPoints") setValue = Number(rawValue);
-    else if (setKey === "avoidRepeatParent" || setKey === "halfwayEnabled"){
-      setValue = rawValue === "true";
-    }
-    sendAction({ type:"setSetting", key:setKey, value:setValue });
+    sendAction({ type:"setSetting", key:setKey, value:rawValue });
   } else if (action === "start"){
     sendAction({ type:"start" });
+  } else if (action === "move-role"){
+    var moveId = btn.getAttribute("data-id");
+    var inParent = s && (s.parentCandidates || []).indexOf(moveId) >= 0;
+    sendAction({ type:"moveRole", playerId:moveId, area:inParent ? "child" : "parent" });
+  } else if (action === "move-area"){
+    sendAction({ type:"moveRole", playerId:me.id, area:btn.getAttribute("data-area") });
+  } else if (action === "decide-parent"){
+    sendAction({ type:"decideParent" });
   } else if (action === "begin-secret"){
     sendAction({ type:"beginSecret" });
   } else if (action === "commit-secret"){
@@ -3555,49 +3485,6 @@ $("phase-panel").addEventListener("click", function(e){
     me.myAnswer = btn.getAttribute("data-key");
     me.myAnswerQ = s ? s.questions.length + 1 : -1;
     sendAction({ type:"answer", answer:me.myAnswer });
-    render();
-  } else if (action === "guess"){
-    var cid = btn.getAttribute("data-id");
-    var guessInput = $("guess-" + cid);
-    var guess = canonicalPokemon(guessInput ? guessInput.value : "");
-    if (!guess){
-      ui.error = "正式名称を選んでください";
-      render();
-      var gel = $("guess-" + cid);
-      if (gel){ gel.focus(); updateSuggest(gel); }
-      return;
-    }
-    ui.error = "";
-    ui.confirmGuess = { childId:cid, guess:guess };
-    hideSuggests();
-    render();
-  } else if (action === "confirm-guess"){
-    var cg = ui.confirmGuess;
-    ui.confirmGuess = null;
-    if (cg){ delete ui.drafts["guess-" + cg.childId]; sendAction({ type:"guess", childId:cg.childId, guess:cg.guess }); }
-    render();
-  } else if (action === "cancel-guess"){
-    ui.confirmGuess = null;
-    render();
-  } else if (action === "continue-questions"){
-    var hasDraft = halfwayTargetIds(s).some(function(cid2){
-      var el2 = $("guess-" + cid2);
-      return el2 && el2.value.trim() !== "";
-    });
-    if (hasDraft){
-      ui.confirmContinue = true;
-      hideSuggests();
-      render();
-    } else {
-      sendAction({ type:"continueQuestions" });
-    }
-  } else if (action === "confirm-continue"){
-    ui.confirmContinue = false;
-    ui.drafts = {};
-    sendAction({ type:"continueQuestions" });
-    render();
-  } else if (action === "cancel-continue"){
-    ui.confirmContinue = false;
     render();
   } else if (action === "submit-final"){
     var guesses = {}, badId = null;
@@ -3677,7 +3564,7 @@ $("phase-panel").addEventListener("click", function(e){
   var testOpen=false;
   function pauseFrame(){
     /* Pause the game inside the frame too, so it does not keep
-       falling (or keep voicing) behind the POKETEN screen. */
+       falling (or keep voicing) behind the PokeHunt screen. */
     try{ frame.contentWindow.postMessage({type:"poketen-minigame-pause"},"*"); }catch(e){}
     try{ frame.contentWindow.postMessage({type:"colortile-pause"},"*"); }catch(e){}
   }
@@ -3709,8 +3596,8 @@ $("phase-panel").addEventListener("click", function(e){
     if(typeof finalAnswerDone==="function"&&finalAnswerDone(st)) return false;
     return true;
   }
-  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261222j",btn); });
-  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261222j",ctBtn); });
+  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261222k",btn); });
+  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261222k",ctBtn); });
   /* TEST-ONLY START: 入室画面のテスト入口（本番公開前に削除する）。
      本編と同じオーバーレイ・同じURLで開くので、子の待ち時間と
      同じ画面・同じ再開／一時停止の動きを確認できる。 */
@@ -3718,8 +3605,8 @@ $("phase-panel").addEventListener("click", function(e){
     el.addEventListener("click",function(){
       testOpen=true;
       openMini(el.getAttribute("data-test-mini")==="colortile"
-        ? "../shared/colortile.html?v=20261222j"
-        : "minigame.html?v=20261222j", el);
+        ? "../shared/colortile.html?v=20261222k"
+        : "minigame.html?v=20261222k", el);
     });
   });
   /* TEST-ONLY END */
@@ -3738,7 +3625,7 @@ $("phase-panel").addEventListener("click", function(e){
     btn.style.display=canPlay?"block":"none";
     ctBtn.style.display=canPlay?"block":"none";
     /* 待ち時間でなくなったら（親の最終回答完了・答え合わせ・結果発表
-       など）開いているサブゲームを閉じてPOKETEN側へ戻す。
+       など）開いているサブゲームを閉じてPokeHunt側へ戻す。
        状態受信時の noteState でも即座に閉じるので、これは保険 */
     if(!canPlay&&ov.classList.contains("open")) window.closeMiniGame();
   },500);
