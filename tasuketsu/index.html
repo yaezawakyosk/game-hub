@@ -1251,12 +1251,12 @@ function drawPlayers(state){
     const revealed = state==="result" || (state==="reveal" && i<shown);
     if(revealed&&picks&&t){
       pick=shownOpts[picks[i]].text+(state==="result"?'<span class="gain'+(gainedList[i]>0?" plus":"")+'">'+(gainedList[i]>0?"+"+gainedList[i]+"点":"0点")+"</span>":"");
-      if(state==="result")cls+=(gainedList[i]>0?" hit":" miss")+(gainedList[i]===2?" celebrate":"");
+      if(state==="result")cls+=(gainedList[i]>0?" hit":" miss");
       else cls+=" revealing";
     }else if(state==="pick"||state==="reveal"){
       pick=i===0?"えらんでね":"考え中…";
     }
-    return '<div class="'+cls+'"'+(state==="result"&&gainedList[i]===2?' style="animation-delay:'+(i*0.08)+'s"':"")+">"
+    return '<div class="'+cls+'">'
       +paw(p.color,p.name)+'<div class="info"><div class="nm">'+p.name+'<span class="sc">'+p.score+'点</span></div>'
       +'<div class="pick">'+(pick||"&nbsp;")+"</div></div></div>";
   }).join("");
@@ -1300,9 +1300,9 @@ function title(){
     +'<button class="solo-btn" type="button" onclick="soloRoom()">1人で試す</button>'
     +'<p class="error-text" id="home-error" hidden></p>'
     +'<section class="rules" aria-label="遊び方"><h2>遊び方</h2><ol>'
-    +'<li>お題と4択が出る。「みんなが選びそうな答え」を選ぼう</li>'
-    +'<li>一番多かった答えが1つだけなら、その人たちは+1点</li>'
-    +'<li>同数で並んだら誰も得点なし。全員一致なら全員+2点！</li>'
+    +'<li>お題と4択から「みんなが選びそうな答え」を選ぼう</li>'
+    +'<li>一番多い答えだけ+1点。少数派は置いていかれる！</li>'
+    +'<li>同数でも全員一致でも、誰も得点なし</li>'
     +'</ol></section>';
   const inp=$("my-name");
   inp.addEventListener("input",()=>{myName=inp.value.trim()||"あなた";players[0].name=myName;syncHub()});
@@ -1409,16 +1409,16 @@ function result(mine,timeout){
   const counts=[0,0,0,0];picks.forEach(x=>counts[x]++);
   const max=Math.max(...counts),unanimous=max===players.length;
   const soleTop=counts.filter(c=>c===max).length===1;
-  gainedList=players.map((p,i)=>(soleTop&&counts[picks[i]]===max)?(unanimous?2:1):0);
+  gainedList=players.map((p,i)=>(soleTop&&!unanimous&&counts[picks[i]]===max)?1:0);
   players.forEach((p,i)=>{p.score+=gainedList[i]});
   drawPlayers("result");
   const topNames=shownOpts.filter((o,i)=>counts[i]===max).map(o=>o.text).join("／");
   $("main").innerHTML='<div class="meta"><span>第'+(round+1)+' / '+settings.rounds+'ラウンド</span><span>結果</span></div>'
   +'<div class="q">'+esc(t[0])+'</div>'
-  +'<p class="hint big'+(soleTop?"":" bad")+(unanimous?" celebrate":"")+'">'
-  +(unanimous?"全員一致！ 全員 +2点":soleTop?"多数派「"+topNames+"」 "+max+"人　+1点":"同数！ 全員 0点")+"</p>"
+  +'<p class="hint big'+(soleTop&&!unanimous?"":" bad")+'">'
+  +(unanimous?"全員一致！ 全員 0点":soleTop?"多数派「"+topNames+"」 "+max+"人　+1点":"同数！ 全員 0点")+"</p>"
   +'<div class="opts">'+shownOpts.map((o,i)=>'<button class="opt '+(i===mine?"sel ":"")
-    +(counts[i]===max?"top":"dim")+(unanimous&&counts[i]===max?" unanimous":"")+'" disabled>'
+    +(counts[i]===max?"top":"dim")+'" disabled>'
     +'<span class="opt-head"><span>'+esc(o.text)+'</span><span class="cnt">'+counts[i]+"人</span>"
     +(counts[i]===max?'<span class="badge">'+(unanimous?"全員一致":soleTop?"多数派":"同数")+"</span>":"")
     +"</span>"
@@ -1428,8 +1428,7 @@ function result(mine,timeout){
       :"").join("")+"</span></button>").join("")+"</div>"
   +'<div class="row"><button class="main" onclick="se(\'click\');'
   +(round<settings.rounds-1?"round++;nextRound()":"finish()")+'">'+(round<settings.rounds-1?"次のお題へ":"最終結果へ")+"</button></div>";
-  setTimeout(()=>se(unanimous?"unanimous":!soleTop?"tie":gainedList[0]>0?"win":"lose"),250);
-  if(unanimous)launchConfetti();
+  setTimeout(()=>se(unanimous||!soleTop?"tie":gainedList[0]>0?"win":"lose"),250);
 }
 function launchConfetti(){
   const box=document.createElement("div");box.className="confetti";
