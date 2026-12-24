@@ -764,6 +764,8 @@
   #screen-game .opt .voter .vgain{color:#3e7a32}
   #screen-game .opt.dim{opacity:.5}
   #screen-game .hint.big{margin-bottom:14px}
+  #screen-game .q-pick{margin-bottom:16px}
+  #screen-game .hint.reveal-note{margin-bottom:10px}
   @media(max-width:640px){
     #screen-game .players{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
     #screen-game .p{height:94px;padding:10px 12px;gap:10px}
@@ -1381,7 +1383,7 @@ function nextRound(){
   drawPlayers("pick");
   $("main").innerHTML='<div class="meta"><span>第'+(round+1)+' / '+settings.rounds+'ラウンド</span><span id="sec">'+settings.time+'秒</span></div>'
   +'<div class="bar" id="barWrap"><i id="bar"></i></div>'
-  +'<div class="q">'+esc(t[0])+'</div><p class="hint">みんなが選びそうなのはどれ？</p>'
+  +'<div class="q q-pick">'+esc(t[0])+'</div>'
   +'<div class="opts">'+shownOpts.map((o,i)=>'<button class="opt" onclick="choose('+i+')">'+esc(o.text)+"</button>").join("")+"</div>";
   clearInterval(timer);
   timer=setInterval(()=>{left-=0.2;
@@ -1398,7 +1400,10 @@ function choose(mine,timeout){
   /* 選択肢を固定し、自分の選択だけ印を付ける（結果の先バレなし） */
   document.querySelectorAll(".opt").forEach((el,i)=>{el.disabled=true;el.onclick=null;
     if(i===mine)el.classList.add("sel")});
-  const hint=document.querySelector(".hint");if(hint)hint.textContent="みんなの答えは…";
+  const optsEl=document.querySelector(".opts");
+  if(optsEl){const hint=document.createElement("p");hint.className="hint reveal-note";
+    hint.textContent="みんなの答えは…";optsEl.before(hint);
+    const qEl=document.querySelector(".q-pick");if(qEl)qEl.classList.remove("q-pick")}
   const sec=$("sec");if(sec)sec.textContent="発表";
   const bar=$("bar");if(bar)bar.style.width="0%";
   /* 段階発表：1人ずつ答えを公開していく */
