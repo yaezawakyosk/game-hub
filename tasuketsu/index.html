@@ -1300,9 +1300,9 @@ function title(){
     +'<button class="solo-btn" type="button" onclick="soloRoom()">1人で試す</button>'
     +'<p class="error-text" id="home-error" hidden></p>'
     +'<section class="rules" aria-label="遊び方"><h2>遊び方</h2><ol>'
-    +'<li>お題と4択から「みんなが選びそうな答え」を選ぼう</li>'
-    +'<li>一番多い答えだけ+1点。少数派は置いていかれる！</li>'
-    +'<li>同数でも全員一致でも、誰も得点なし</li>'
+    +'<li>4択から「票が集まりそうな答え」を選ぼう</li>'
+    +'<li>一番票が集まった答えの人だけ+1点</li>'
+    +'<li>少数派・同数・全員一致は、得点なし</li>'
     +'</ol></section>';
   const inp=$("my-name");
   inp.addEventListener("input",()=>{myName=inp.value.trim()||"あなた";players[0].name=myName;syncHub()});
