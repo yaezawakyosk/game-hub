@@ -360,9 +360,10 @@
   .p .info{ min-width:0; flex:1; }
   .p .nm{ font-weight:800; font-size:16px; white-space:nowrap; }
   .p .sc{ font-size:13px; color:#7d6a4a; font-weight:800; margin-left:7px; }
-  .p .pick{ font-size:15px; font-weight:800; min-height:22px; margin-top:2px;
-    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#4a3319; }
+  .p .pick{ font-size:15px; font-weight:800; min-height:22px; margin-top:2px; line-height:1.25;
+    overflow-wrap:anywhere; color:#4a3319; }
   .p .gain{ font-size:13px; margin-left:7px; color:#3e7a32; }
+  .p .pick.done{ color:#3e7a32; }
   .p.hit{ border-color:#5f9e46; background:#eef7d2; }
   .p.miss{ opacity:.62; }
   .p.revealing{ border-color:#e3b93e; }
@@ -736,11 +737,13 @@
 
   /* ===== ゲーム画面：プレイヤー枠を大きく、4択は小さく／結果を一目で ===== */
   #screen-game .players{gap:12px;margin:0 0 14px}
-  #screen-game .p{min-height:98px;padding:14px 16px;gap:14px;border-radius:20px}
+  #screen-game .p{height:112px;padding:14px 16px;gap:14px;border-radius:20px}
   #screen-game .p .avatar{width:64px;height:64px;font-size:26px}
   #screen-game .p .nm{font-size:19px}
   #screen-game .p .sc{font-size:15px}
-  #screen-game .p .pick{font-size:18px;min-height:27px;margin-top:4px}
+  #screen-game .p .pick{font-size:18px;height:48px;margin-top:4px}
+  #screen-game .p .pick-long{font-size:16px}
+  #screen-game .p .pick-xlong{font-size:13px;line-height:1.15}
   #screen-game .p .gain{display:inline-block;margin-left:9px;padding:2px 10px;border-radius:999px;
     font-size:14px;font-weight:900;vertical-align:2px;background:#e8e2cf;color:#8a7a5a}
   #screen-game .p .gain.plus{background:#3e7a32;color:#fff6dc}
@@ -763,11 +766,13 @@
   #screen-game .hint.big{margin-bottom:14px}
   @media(max-width:640px){
     #screen-game .players{grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
-    #screen-game .p{min-height:74px;padding:10px 12px;gap:10px}
+    #screen-game .p{height:94px;padding:10px 12px;gap:10px}
     #screen-game .p .avatar{width:48px;height:48px;font-size:20px}
     #screen-game .p .nm{font-size:15px}
     #screen-game .p .sc{font-size:12px}
-    #screen-game .p .pick{font-size:13.5px;min-height:21px}
+    #screen-game .p .pick{font-size:13.5px;height:44px;line-height:1.2}
+    #screen-game .p .pick-long{font-size:12px}
+    #screen-game .p .pick-xlong{font-size:11px}
     #screen-game .p .gain{font-size:12px;padding:1px 7px;margin-left:5px}
     #screen-game #main{padding:14px}
     #screen-game .opt{min-height:60px;padding:9px 6px}
@@ -775,7 +780,7 @@
     #screen-game .opt .voter .avatar{width:20px;height:20px;font-size:10.5px}
   }
   @media(max-height:700px){
-    #screen-game .p{min-height:76px;padding:10px 14px}
+    #screen-game .p{height:100px;padding:10px 14px}
     #screen-game .p .avatar{width:50px;height:50px;font-size:21px}
     #screen-game .opt{min-height:58px}
   }
@@ -1247,18 +1252,23 @@ function drawPlayers(state){
   const t=order?TOPICS[order[round]]:null;
   $("players").className="players count-"+players.length;
   $("players").innerHTML=players.map((p,i)=>{
-    let cls="p"+(i===0?" me":""),pick="";
+    let cls="p"+(i===0?" me":""),pick="",pickText="",pickDone=false;
     const revealed = state==="result" || (state==="reveal" && i<shown);
     if(revealed&&picks&&t){
-      pick=shownOpts[picks[i]].text+(state==="result"?'<span class="gain'+(gainedList[i]>0?" plus":"")+'">'+(gainedList[i]>0?"+"+gainedList[i]+"点":"0点")+"</span>":"");
+      pickText=shownOpts[picks[i]].text;
+      pick=pickText+(state==="result"?'<span class="gain'+(gainedList[i]>0?" plus":"")+'">'+(gainedList[i]>0?"+"+gainedList[i]+"点":"0点")+"</span>":"");
       if(state==="result")cls+=(gainedList[i]>0?" hit":" miss");
       else cls+=" revealing";
     }else if(state==="pick"||state==="reveal"){
-      pick=i===0?"えらんでね":"考え中…";
+      /* 選択済みかどうかだけ表示（何を選んだかは発表まで出さない） */
+      pickDone=state==="reveal"||!!(picks&&picks[i]!=null);
+      pickText=pickDone?"選択完了":"選択中…";pick=pickText;
     }
+    const pickW=[...pickText].reduce((a,c)=>a+(c.charCodeAt(0)<128?.55:1),0);
+    const pickCls=pickW>13?" pick-xlong":pickW>9?" pick-long":"";
     return '<div class="'+cls+'">'
       +paw(p.color,p.name)+'<div class="info"><div class="nm">'+p.name+'<span class="sc">'+p.score+'点</span></div>'
-      +'<div class="pick">'+(pick||"&nbsp;")+"</div></div></div>";
+      +'<div class="pick'+pickCls+(pickDone?" done":"")+'">'+(pick||"&nbsp;")+"</div></div></div>";
   }).join("");
 }
 let shownOpts=null;
