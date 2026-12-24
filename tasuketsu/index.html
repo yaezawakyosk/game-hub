@@ -747,6 +747,16 @@
   #screen-game .p .gain{display:inline-block;margin-left:9px;padding:2px 10px;border-radius:999px;
     font-size:14px;font-weight:900;vertical-align:2px;background:#e8e2cf;color:#8a7a5a}
   #screen-game .p .gain.plus{background:#3e7a32;color:#fff6dc}
+  #screen-game .p .nm{display:flex;align-items:center}
+  #screen-game .p .nm-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  #screen-game .p .sc,#screen-game .p .gain{flex:none}
+  @media(max-width:640px){
+    #screen-game .players.state-result .p{gap:8px;padding:10px}
+    #screen-game .players.state-result .p .avatar{width:40px;height:40px;font-size:17px}
+    #screen-game .players.state-result .p .nm{font-size:12px}
+    #screen-game .players.state-result .p .sc{font-size:10.5px;margin-left:3px}
+    #screen-game .players.state-result .p .gain{font-size:10.5px;padding:0 4px;margin-left:3px}
+  }
   #screen-game #main{flex:none;padding:18px 22px 20px}
   #screen-game .opts{flex:none;align-content:start;gap:12px}
   #screen-game .opt{min-height:70px;padding:11px 12px;font-size:clamp(17px,2.6vw,21px);
@@ -1252,13 +1262,14 @@ function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",
 function drawPlayers(state){
   /* state: 'title' | 'pick' | 'reveal'(shown人まで公開) | 'result' */
   const t=order?TOPICS[order[round]]:null;
-  $("players").className="players count-"+players.length;
+  $("players").className="players count-"+players.length+" state-"+state;
   $("players").innerHTML=players.map((p,i)=>{
-    let cls="p"+(i===0?" me":""),pick="",pickText="",pickDone=false;
+    let cls="p"+(i===0?" me":""),pick="",pickText="",pickDone=false,gainHtml="";
     const revealed = state==="result" || (state==="reveal" && i<shown);
     if(revealed&&picks&&t){
       pickText=shownOpts[picks[i]].text;
-      pick=pickText+(state==="result"?'<span class="gain'+(gainedList[i]>0?" plus":"")+'">'+(gainedList[i]>0?"+"+gainedList[i]+"点":"0点")+"</span>":"");
+      pick=pickText;
+      if(state==="result")gainHtml='<span class="gain'+(gainedList[i]>0?" plus":"")+'">'+(gainedList[i]>0?"+"+gainedList[i]+"点":"0点")+"</span>";
       if(state==="result")cls+=(gainedList[i]>0?" hit":" miss");
       else cls+=" revealing";
     }else if(state==="pick"||state==="reveal"){
@@ -1269,7 +1280,7 @@ function drawPlayers(state){
     const pickW=[...pickText].reduce((a,c)=>a+(c.charCodeAt(0)<128?.55:1),0);
     const pickCls=pickW>13?" pick-xlong":pickW>9?" pick-long":"";
     return '<div class="'+cls+'">'
-      +paw(p.color,p.name)+'<div class="info"><div class="nm">'+p.name+'<span class="sc">'+p.score+'点</span></div>'
+      +paw(p.color,p.name)+'<div class="info"><div class="nm"><span class="nm-text">'+p.name+'</span><span class="sc">'+p.score+'点</span>'+gainHtml+'</div>'
       +'<div class="pick'+pickCls+(pickDone?" done":"")+'">'+(pick||"&nbsp;")+"</div></div></div>";
   }).join("");
 }
