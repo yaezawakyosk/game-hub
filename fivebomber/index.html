@@ -1638,10 +1638,8 @@
       <hr class="room-divider" />
       <h2 class="howto-title">遊び方</h2>
       <ol class="howto-list">
-        <li>制限時間内に、条件に合う答えを<b>5つ</b>答えよう</li>
-        <li>5つの席を順番に答えていく。人数が5人未満のときは、同じ人が複数の席を担当する（「1人で試す」では5席すべてを担当）</li>
-        <li>爆弾が爆発する前にクリアしよう。時間切れは<b>GAME OVER</b>！</li>
-        <li><b>ハイパーボンバー</b>は5人限定。1→2→3→4→5→5→4→3→2→1の折り返しで10個答える（答えが10個以上ある問題だけ出る）</li>
+        <li>制限時間内に、条件に合う答えを左から順番に<b>5つ</b>答えよう</li>
+        <li>爆弾が爆発する前にクリアしよう。</li>
       </ol>
     </div>
     <p class="fan-note">※ 非公式のファンメイド風ゲームです。問題・演出はすべてオリジナルです。</p>
@@ -1674,7 +1672,7 @@
               <button type="button" data-v="normal" class="sel">通常</button>
               <button type="button" data-v="hyper">ハイパー</button>
             </div>
-            <p class="opt-note" id="mode-note">5人で5つ答える通常モード</p>
+            <p class="opt-note" id="mode-note"></p>
           </div>
         </div>
         <div class="opt-row">
@@ -6473,9 +6471,9 @@ function renderLobby(st){
     b.setAttribute("data-v", String(timeOpts[i]));
     b.textContent = timeOpts[i] + "秒";
   });
-  $("mode-note").textContent = hyper
-    ? "5人限定。折り返して10個答える"
-    : "5人で5つ答える通常モード";
+  /* ハイパー選択時だけ説明を出す。通常時は空欄だが
+     .opt-note の min-height で高さは確保され、跳ねない */
+  $("mode-note").textContent = hyper ? "折り返して10個答える" : "";
   [["seg-mode", hyper ? "hyper" : "normal"],
    ["seg-time", String(st.settings.timeLimit)],
    ["seg-count", String(st.settings.qCount)],
@@ -6488,7 +6486,7 @@ function renderLobby(st){
     ? "開始時にシャッフルし、その順番で固定します"
     : "問題ごとに順番をシャッフルします";
   $("guest-settings").textContent =
-    (hyper ? "ハイパーボンバー ／ " : "")
+    (hyper ? "ハイパーボンバー（折り返して10個答える） ／ " : "")
     + "制限時間 " + st.settings.timeLimit + "秒 ／ " + st.settings.qCount + "問 ／ "
     + (st.settings.orderMode === "fixed" ? "ゲーム中固定" : "毎回ランダム");
   var startBtn = $("start-btn"), err = $("lobby-error");
@@ -6497,16 +6495,15 @@ function renderLobby(st){
     var offline = st.players.some(function(p){ return !p.online; });
     var gachaOpen = st.players.some(function(p){ return p.gachaOpen; });
     var msg = "";
-    var minPlayers = soloMode ? 1 : 2;
-    /* ハイパーは5人ちょうど（1人で試すときだけ1人で全席担当） */
-    var hyperShort = hyper && !soloMode && n !== MAX_PLAYERS;
-    if(hyperShort) msg = "ハイパーボンバーは5人ちょうどで開始できるよ（現在" + n + "人）。";
-    else if(n >= minPlayers && offline) msg = "切断中のプレイヤーがいるよ。再接続を待つか、外してね。";
+    /* オンラインは通常・ハイパーとも5人ちょうど
+       （1人で試すときだけ1人で全席担当） */
+    var short = !soloMode && n !== MAX_PLAYERS;
+    if(short) msg = "5人ちょうどで開始できるよ（現在" + n + "人）。";
+    else if(offline) msg = "切断中のプレイヤーがいるよ。再接続を待つか、外してね。";
     err.textContent = msg;
-    startBtn.disabled = n < minPlayers || hyperShort || !!msg || gachaOpen;
+    startBtn.disabled = short || !!msg || gachaOpen;
     startBtn.textContent = gachaOpen ? "ガチャを開いている人がいます"
-      : hyperShort ? "5人必要です（ハイパー）"
-      : n < minPlayers ? "あと1人必要です（2人から開始できます）"
+      : short ? "5人必要です"
       : "ゲーム開始";
   }
 }
@@ -6690,9 +6687,8 @@ function scheduleHostTimeout(){
 function hostStartGame(){
   if(!isHost || !state) return;
   if(state.phase !== "lobby" && state.phase !== "final") return;
-  if(state.players.length < (soloMode ? 1 : 2)) return;
-  if(state.settings.mode === "hyper" && !soloMode
-     && state.players.length !== MAX_PLAYERS) return;
+  /* オンラインは通常・ハイパーとも5人ちょうどで開始 */
+  if(!soloMode && state.players.length !== MAX_PLAYERS) return;
   if(state.players.some(function(p){ return !p.online; })) return;
   if(state.players.some(function(p){ return p.gachaOpen; })) return;
   audio();
