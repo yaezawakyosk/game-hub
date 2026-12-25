@@ -1014,11 +1014,159 @@
   .lobby-error{ min-height:22px; margin:12px 0 0; text-align:center; font-size:14px; font-weight:900; color:#ff8fa3; }
   .settings-summary{ margin:0; padding:14px 16px; border-radius:16px; text-align:center; font-weight:900;
     font-size:16px; color:#cfe2ff; background:rgba(8,14,48,.6); border:1.5px solid rgba(120,155,220,.35); }
-  #turn-banner{ position:absolute; left:12px; top:64px; z-index:6; max-width:min(320px,72vw);
-    background:rgba(6,8,44,.82); border:1.5px solid rgba(125,211,252,.55); border-radius:14px;
-    padding:7px 14px; font-weight:900; font-size:14.5px; color:#e6eeff; }
-  #turn-banner:empty{ display:none; }
-  #turn-banner .kick-btn{ margin-left:8px; }
+  /* 「あなたの番！」T1方式: 自分の番になった瞬間だけステージ中央に
+     大きく出て、約1.5秒保持してフェードアウト（全体約2.6秒）。
+     常駐しないので段追加・高さ変更なし。消えた後は入力欄の金色
+     グロー（.answer-form.myturn）で自分の番だと分かる。 */
+  #turn-banner{ position:absolute; left:50%; top:46%; z-index:21;
+    width:max-content; height:max-content; max-width:92%;
+    transform:translate(-50%,-50%); pointer-events:none; white-space:nowrap;
+    background:rgba(6,8,44,.9); border:3px solid var(--gold); border-radius:22px;
+    padding:14px 38px; font-weight:900; font-size:34px; color:#fff;
+    box-shadow:0 10px 28px rgba(0,0,0,.55), 0 0 26px rgba(255,180,0,.6);
+    opacity:0; }
+  #turn-banner b{ color:var(--gold); }
+  #turn-banner.flash{ animation:turnFlash 2.6s ease forwards; }
+  @keyframes turnFlash{ 0%{opacity:0; transform:translate(-50%,-50%) scale(.7)}
+    12%{opacity:1; transform:translate(-50%,-50%) scale(1.06)}
+    20%{transform:translate(-50%,-50%) scale(1)}
+    72%{opacity:1}
+    100%{opacity:0; transform:translate(-50%,-56%) scale(.96)} }
+  @media (max-width:560px){
+    #turn-banner{ font-size:26px; padding:10px 26px; border-radius:18px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    #turn-banner.flash{ animation-duration:.9s; }
+  }
+  /* 現在の回答者が切断中ときだけ出す常駐表示（ホストのキック付き）。
+     ステージ下端中央に重ね、レイアウト高さは変えない。 */
+  #offline-banner{ position:absolute; left:50%; bottom:10px; z-index:21;
+    width:max-content; height:max-content;
+    transform:translateX(-50%); max-width:94%;
+    background:rgba(60,6,20,.92); border:1.5px solid rgba(255,93,115,.8);
+    border-radius:999px; padding:6px 16px; font-weight:900; font-size:13.5px;
+    color:#ffd7dd; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #offline-banner:empty{ display:none; }
+  #offline-banner .kick-btn{ margin-left:8px; padding:3px 12px; font-size:12px; }
+  #scr-game .answer-form.myturn input{ border-color:var(--gold);
+    box-shadow:0 0 0 3px rgba(255,210,63,.45), 0 0 26px rgba(255,180,0,.7),
+      inset 0 3px 10px rgba(0,0,0,.7); }
+  #scr-game .answer-form.myturn .submit-btn{ box-shadow:0 5px 0 #9a4a00, 0 0 26px rgba(255,180,0,.75); }
+
+  /* ===== ハイパーボンバーのカラーテーマ（赤×黒／金） =====
+     ロビーでホストが切り替え、settings.hyperTheme で全員に同期する。
+     body クラスで背景全体、#scr-game クラスでステージ内を変える。
+     警告（残り時間crit・不正解）はテーマ色と明度差を付け、
+     どちらのテーマでも判別できるようにする。 */
+  .hyper-pill{ display:none; flex:none; border-radius:999px; padding:3px 14px;
+    font-size:13px; font-weight:900; letter-spacing:.14em; color:#fff;
+    background:linear-gradient(180deg,#ef4444,#991b1b); border:2px solid #fca5a5;
+    box-shadow:0 0 16px rgba(239,68,68,.8); white-space:nowrap; }
+  #scr-game.hyper .hyper-pill{ display:inline-block; }
+  #scr-game.hyper-gold .hyper-pill{ color:#451a03;
+    background:linear-gradient(180deg,#fde047,#d97706); border-color:#fef08a;
+    box-shadow:0 0 16px rgba(250,204,21,.85); }
+  .hyper-hazard,.hyper-bolt{ display:none; position:absolute; pointer-events:none; }
+  #scr-game.hyper-red .hyper-hazard{ display:block; left:0; right:0; top:0;
+    height:9px; z-index:2; opacity:.92;
+    background:repeating-linear-gradient(45deg,#facc15 0 14px,#111827 14px 28px); }
+  #scr-game.hyper-gold .hyper-bolt{ display:block; z-index:1; top:34%;
+    width:44px; height:120px; opacity:.5;
+    background:linear-gradient(180deg,#fef08a,#eab308 55%,#b45309);
+    clip-path:polygon(58% 0,18% 56%,42% 56%,30% 100%,86% 40%,58% 40%);
+    filter:drop-shadow(0 0 14px rgba(250,204,21,.85)); }
+  #scr-game.hyper-gold .hyper-bolt.bl{ left:2px; transform:rotate(-8deg); }
+  #scr-game.hyper-gold .hyper-bolt.br{ right:2px; transform:rotate(8deg) scaleX(-1); }
+  /* 赤×黒 */
+  body.fb-hyper-red .stage-bg{ background:
+      radial-gradient(90% 58% at 50% -8%, rgba(220,38,38,.5) 0%, rgba(90,10,20,.3) 42%, transparent 72%),
+      linear-gradient(180deg,#2b0d1d 0%,#170510 46%,#0d0208 100%); }
+  body.fb-hyper-red .led-wall{ opacity:.5;
+    background-image:
+      radial-gradient(circle, rgba(254,202,202,.55) 1.5px, transparent 2.3px),
+      linear-gradient(rgba(239,68,68,.16) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(239,68,68,.16) 2px, transparent 2px),
+      linear-gradient(180deg, rgba(185,28,28,.2), rgba(69,10,10,.14)); }
+  body.fb-hyper-red .led-arch{ border-color:rgba(239,68,68,.4);
+    box-shadow:0 0 60px rgba(239,68,68,.4), inset 0 0 60px rgba(220,38,38,.35); }
+  body.fb-hyper-red .led-arch.a2{ border-color:rgba(250,204,21,.32);
+    box-shadow:0 0 50px rgba(250,204,21,.28), inset 0 0 50px rgba(239,68,68,.25); }
+  body.fb-hyper-red .floor{ background:
+      radial-gradient(70% 90% at 50% 0%, rgba(239,68,68,.32), rgba(239,68,68,0) 70%),
+      linear-gradient(to bottom, #3d0a18 0%, #1c0510 38%, #0d0208 100%);
+    border-top-color:rgba(252,165,165,.55);
+    box-shadow:0 -6px 44px rgba(239,68,68,.4); }
+  #scr-game.hyper-red .stage{ border-color:#dc2626;
+    background:
+      linear-gradient(180deg, rgba(69,16,28,.78), rgba(24,5,14,.88) 58%, rgba(13,2,8,.94)),
+      radial-gradient(80% 70% at 50% 0%, rgba(239,68,68,.26), transparent 70%);
+    box-shadow:0 18px 44px rgba(0,0,0,.6), inset 0 0 0 2px rgba(252,165,165,.3),
+      inset 0 0 54px rgba(220,38,38,.3), 0 0 30px rgba(239,68,68,.35); }
+  #scr-game.hyper-red .q-banner{ border-color:#991b1b;
+    box-shadow:0 6px 18px rgba(2,6,40,.45), 0 0 24px rgba(239,68,68,.4); }
+  #scr-game.hyper-red .hud-q{ background:linear-gradient(180deg,#b91c1c,#7f1d1d);
+    border-color:rgba(252,165,165,.75); box-shadow:0 0 20px rgba(220,38,38,.65); }
+  #scr-game.hyper-red .hud-box{ border-color:rgba(252,165,165,.6);
+    box-shadow:0 0 18px rgba(239,68,68,.35), inset 0 0 14px rgba(239,68,68,.15); }
+  #scr-game.hyper-red .hud-box .lab{ color:#fca5a5; }
+  #scr-game.hyper-red .time-display{ border-color:rgba(252,165,165,.75);
+    box-shadow:inset 0 0 18px rgba(239,68,68,.22), 0 0 18px rgba(239,68,68,.3); }
+  #scr-game.hyper-red .time-display .lab{ color:#fca5a5; }
+  #scr-game.hyper-red .timer-track{ border-color:rgba(252,165,165,.55); }
+  #scr-game.hyper-red .answer-form input{ border-color:rgba(252,165,165,.8);
+    box-shadow:0 0 22px rgba(239,68,68,.4), inset 0 3px 10px rgba(0,0,0,.7); }
+  /* 赤テーマでも警告は明るいピンク赤＋白寄りで浮かせる */
+  #scr-game.hyper-red .time-display.crit{ border-color:#fff1f2;
+    background:linear-gradient(180deg,#881337,#3f0a1c); }
+  #scr-game.hyper-red .time-display.crit .num{ color:#fff1f2;
+    text-shadow:0 0 24px rgba(255,51,85,1); }
+  #scr-game.hyper-red .seat.miss .plate{ background:linear-gradient(180deg,#be123c,#881337);
+    border-color:#ffe4e6; box-shadow:0 0 24px rgba(255,93,115,.95),
+      inset 0 0 16px rgba(255,255,255,.22); }
+  #scr-game.hyper-red .seat.wrong .plate{ border-color:#ffe4e6;
+    box-shadow:0 0 24px rgba(255,93,115,.95); }
+  /* 金×稲妻 */
+  body.fb-hyper-gold .stage-bg{ background:
+      radial-gradient(90% 58% at 50% -8%, rgba(234,179,8,.42) 0%, rgba(80,60,10,.26) 42%, transparent 72%),
+      linear-gradient(180deg,#141a45 0%,#0a0d33 46%,#05071f 100%); }
+  body.fb-hyper-gold .led-wall{ opacity:.55;
+    background-image:
+      radial-gradient(circle, rgba(254,240,138,.55) 1.5px, transparent 2.3px),
+      linear-gradient(rgba(234,179,8,.15) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(234,179,8,.15) 2px, transparent 2px),
+      linear-gradient(180deg, rgba(202,138,4,.18), rgba(124,58,237,.1)); }
+  body.fb-hyper-gold .led-arch{ border-color:rgba(234,179,8,.42);
+    box-shadow:0 0 60px rgba(234,179,8,.42), inset 0 0 60px rgba(250,204,21,.32); }
+  body.fb-hyper-gold .led-arch.a2{ border-color:rgba(56,189,248,.32);
+    box-shadow:0 0 50px rgba(56,189,248,.28), inset 0 0 50px rgba(234,179,8,.25); }
+  body.fb-hyper-gold .floor{ background:
+      radial-gradient(70% 90% at 50% 0%, rgba(234,179,8,.3), rgba(234,179,8,0) 70%),
+      linear-gradient(to bottom, #2a2408 0%, #141103 38%, #05071f 100%);
+    border-top-color:rgba(253,224,71,.55);
+    box-shadow:0 -6px 44px rgba(234,179,8,.4); }
+  #scr-game.hyper-gold .stage{ border-color:#eab308;
+    background:
+      linear-gradient(180deg, rgba(41,36,16,.72), rgba(16,14,40,.84) 58%, rgba(5,7,31,.92)),
+      radial-gradient(80% 70% at 50% 0%, rgba(250,204,21,.22), transparent 70%);
+    box-shadow:0 18px 44px rgba(0,0,0,.55), inset 0 0 0 2px rgba(253,224,71,.32),
+      inset 0 0 54px rgba(234,179,8,.24), 0 0 30px rgba(250,204,21,.38); }
+  #scr-game.hyper-gold .q-banner{ border-color:#a16207;
+    box-shadow:0 6px 18px rgba(2,6,40,.45), 0 0 24px rgba(250,204,21,.42); }
+  #scr-game.hyper-gold .hud-q{ background:linear-gradient(180deg,#d97706,#92400e);
+    border-color:rgba(254,240,138,.8); box-shadow:0 0 20px rgba(234,179,8,.65); }
+  #scr-game.hyper-gold .hud-box{ border-color:rgba(253,224,71,.6);
+    box-shadow:0 0 18px rgba(234,179,8,.35), inset 0 0 14px rgba(234,179,8,.15); }
+  #scr-game.hyper-gold .hud-box .lab{ color:#fde68a; }
+  #scr-game.hyper-gold .time-display{ border-color:rgba(253,224,71,.72);
+    box-shadow:inset 0 0 18px rgba(234,179,8,.22), 0 0 18px rgba(234,179,8,.3); }
+  #scr-game.hyper-gold .time-display .lab{ color:#fde68a; }
+  #scr-game.hyper-gold .timer-track{ border-color:rgba(253,224,71,.55); }
+  #scr-game.hyper-gold .answer-form input{ border-color:rgba(253,224,71,.8);
+    box-shadow:0 0 22px rgba(234,179,8,.4), inset 0 3px 10px rgba(0,0,0,.7); }
+  /* 金テーマでも自分の番グローは一段強く（白金） */
+  #scr-game.hyper-gold .answer-form.myturn input{ border-color:#fff7cc;
+    box-shadow:0 0 0 3px rgba(255,247,204,.55), 0 0 30px rgba(255,210,63,.9),
+      inset 0 3px 10px rgba(0,0,0,.7); }
   .coin-slot:empty{ display:none; }
   .answer-form input:disabled{ opacity:.55; }
   .submit-btn:disabled{ opacity:.5; cursor:not-allowed; }
@@ -1579,6 +1727,14 @@
             </div>
             <p class="opt-note" id="mode-note">5人で5つ答える通常モード</p>
           </div>
+          <div class="opt-group" id="hyper-theme-group" hidden>
+            <div class="lab">ハイパーの色</div>
+            <div class="seg" id="seg-hyper-theme" role="group" aria-label="ハイパーの色">
+              <button type="button" data-v="red" class="sel">赤×黒</button>
+              <button type="button" data-v="gold">金</button>
+            </div>
+            <p class="opt-note">背景のテーマ。全員に反映されます</p>
+          </div>
         </div>
         <div class="opt-row">
           <div class="opt-group">
@@ -1660,6 +1816,7 @@
   <div id="reconnectBarGame"></div>
   <div class="hud">
     <div class="hud-q" id="hud-q">第1問</div>
+    <span class="hyper-pill" id="hyper-pill">HYPER</span>
     <div class="hud-right">
       <div class="hud-box"><div class="lab">クリア</div><div class="val"><span id="hud-clear">0</span><small> / <span id="hud-clear-total">5</span> 問</small></div></div>
       <button class="icon-btn mute-btn" type="button" aria-label="音のオン・オフ"></button>
@@ -1681,7 +1838,11 @@
         <i></i><i></i><i></i><i></i><i></i>
       </div>
     </div>
+    <div class="hyper-hazard" aria-hidden="true"></div>
+    <div class="hyper-bolt bl" aria-hidden="true"></div>
+    <div class="hyper-bolt br" aria-hidden="true"></div>
     <div id="turn-banner" aria-live="polite"></div>
+    <div id="offline-banner" aria-live="polite"></div>
     <div class="manifold" aria-hidden="true"></div>
     <div class="seats" id="seats"></div>
     <div class="bomb-ground-shadow" id="bomb-ground-shadow" aria-hidden="true"></div>
@@ -4518,7 +4679,7 @@ function explosionFx(cx, cy){
 "use strict";
 /* ================= game state ================= */
 var G = {
-  timeLimit:60, qCount:5, mode:"normal", questions:[], qIndex:0, q:null, answerMap:{},
+  timeLimit:60, qCount:5, mode:"normal", hyperTheme:"red", questions:[], qIndex:0, q:null, answerMap:{},
   /* seat = position in the answering order (0-4). The players
      themselves are rearranged into that order for each question:
      G.order[position] is the PLAYERS index standing in the slot at
@@ -4605,8 +4766,13 @@ var BOMB_VARIANTS = [
 var PIPE_COLORS = ["#2563eb","#16a34a","#eab308","#f97316","#dc2626"];
 var PIPE_HI = ["#93c5fd","#86efac","#fde68a","#fdba74","#fca5a5"];
 var PIPE_LO = ["#172554","#052e16","#713f12","#7c2d12","#7f1d1d"];
+var HYPER_BOMB = {
+  red:{ stops:["#fee2e2","#f87171","#b91c1c","#450a0a"], ink:"#ffffff", outline:"rgba(40,0,10,.95)" },
+  gold:{ stops:["#fff7cc","#fde047","#f59e0b","#92400e"], ink:"#451a03", outline:"rgba(255,255,255,.95)" }
+};
 function applyBombVariant(qIndex){
-  var v = BOMB_VARIANTS[qIndex % BOMB_VARIANTS.length];
+  var v = isHyper() ? HYPER_BOMB[G.hyperTheme === "gold" ? "gold" : "red"]
+                    : BOMB_VARIANTS[qIndex % BOMB_VARIANTS.length];
   v.stops.forEach(function(c,i){ if(bombStops[i]) bombStops[i].setAttribute("stop-color", c); });
   bombCount.style.color = v.ink;
   bombCount.style.setProperty("--count-outline", v.outline);
@@ -4618,6 +4784,18 @@ function seatCenterPct(i){ return 10 + i*20; }
    通常はターンそのまま、ハイパーは1→2→3→4→5→5→4→3→2→1の折り返し。 */
 var HYPER_SEQ = [0,1,2,3,4,4,3,2,1,0];
 function isHyper(){ return G.mode === "hyper"; }
+function applyHyperTheme(){
+  var hyper = isHyper(), gold = G.hyperTheme === "gold";
+  var scr = $("scr-game");
+  if(scr){
+    scr.classList.toggle("hyper", hyper);
+    scr.classList.toggle("hyper-red", hyper && !gold);
+    scr.classList.toggle("hyper-gold", hyper && gold);
+  }
+  /* 背景はロビーでも切り替えて、ホストが色を見比べられるようにする */
+  document.body.classList.toggle("fb-hyper-red", hyper && !gold);
+  document.body.classList.toggle("fb-hyper-gold", hyper && gold);
+}
 function needCount(){ return isHyper() ? 10 : 5; }
 function turnSlot(turn){
   return isHyper() ? HYPER_SEQ[Math.max(0, Math.min(9, turn))]
@@ -5662,7 +5840,8 @@ function resetRunTo(targetScreen){
   $("panel-example").style.display = "none";
   $("overlay").classList.remove("on");
   particles.length = 0; fctx.clearRect(0,0,fx.width,fx.height);
-  document.body.classList.remove("danger","shake");
+  document.body.classList.remove("danger","shake","fb-hyper-red","fb-hyper-gold");
+  G.mode = "normal"; applyHyperTheme();
   G.questions = []; G.qIndex = 0; G.q = null; G.answerMap = {};
   G.seat = 0; G.used = {}; G.given = [];
   clearMissPlate();
@@ -6173,7 +6352,7 @@ function newLobbyState(code, hostPlayer){
   return {
     phase:"lobby", roomCode:code, hostId:hostPlayer.id, successorId:null,
     players:[hostPlayer],
-    settings:{ timeLimit:60, qCount:5, orderMode:"fixed", mode:"normal" },
+    settings:{ timeLimit:60, qCount:5, orderMode:"fixed", mode:"normal", hyperTheme:"red" },
     gameSeq:0, seatPlayerIds:[], order:[0,1,2,3,4], fixedOrder:null,
     questionIndices:[], current:null, qIndex:0, seat:0,
     usedIndices:{}, given:[], clears:0, results:[],
@@ -6236,6 +6415,7 @@ function isMyTurn(){
 }
 function syncAnswerInput(){
   var mine = isMyTurn() && G.playing && G.accepting;
+  form.classList.toggle("myturn", !!mine);
   input.disabled = !mine;
   submitBtn.disabled = !mine;
   if(viewState && viewState.phase === "question"){
@@ -6277,19 +6457,49 @@ function updateSeatPlayers(st){
     });
   }
 }
+var lastTurnFlashKey = "";
 function renderTurnBanner(st){
-  var banner = $("turn-banner");
+  var banner = $("turn-banner"), offline = $("offline-banner");
   if(!banner) return;
-  if(!st || st.phase !== "question" || st.seat >= stateNeed(st)){ banner.innerHTML = ""; return; }
+  if(!st || st.phase !== "question" || st.seat >= stateNeed(st)){
+    banner.classList.remove("flash"); banner.innerHTML = "";
+    if(offline) offline.innerHTML = "";
+    lastTurnFlashKey = "";
+    return;
+  }
   var pid = currentPlayerId(st);
   var p = playerById(st, pid);
-  if(!p){ banner.innerHTML = ""; return; }
-  var html = (pid === myId) ? "あなたの番！" : esc(p.name) + " の番";
-  if(!p.online){
-    html += "（接続が切れています）";
-    if(isHost) html += '<button class="kick-btn" type="button" data-kick="' + esc(pid) + '">キック</button>';
+  if(!p){
+    banner.classList.remove("flash"); banner.innerHTML = "";
+    if(offline) offline.innerHTML = "";
+    return;
   }
-  banner.innerHTML = html;
+  /* 自分の番になった瞬間だけ中央に大きく出して消える（T1方式）。
+     同じターンの再描画・再接続では出し直さない。 */
+  var key = st.gameSeq + ":" + st.qIndex + ":" + st.seat + ":" + pid;
+  if(pid === myId){
+    if(key !== lastTurnFlashKey){
+      lastTurnFlashKey = key;
+      banner.innerHTML = "<b>あなたの番！</b>";
+      banner.classList.remove("flash");
+      void banner.offsetWidth; /* アニメーション再始動 */
+      banner.classList.add("flash");
+    }
+  }else{
+    lastTurnFlashKey = key;
+    banner.classList.remove("flash"); banner.innerHTML = "";
+  }
+  /* 切断中の回答者は常駐表示＋ホスト用キック（旧バナーの機能を移設） */
+  if(offline){
+    if(!p.online){
+      var html = esc(p.name) + " の接続が切れています";
+      if(isHost && pid !== myId)
+        html += '<button class="kick-btn" type="button" data-kick="' + esc(pid) + '">キック</button>';
+      if(offline.innerHTML !== html) offline.innerHTML = html;
+    }else{
+      offline.innerHTML = "";
+    }
+  }
 }
 
 /* ---------- ロビー描画 ---------- */
@@ -6332,7 +6542,9 @@ function renderLobby(st){
   $("mode-note").textContent = hyper
     ? "5人限定。折り返して10個答える"
     : "5人で5つ答える通常モード";
+  $("hyper-theme-group").hidden = !hyper;
   [["seg-mode", hyper ? "hyper" : "normal"],
+   ["seg-hyper-theme", st.settings.hyperTheme === "gold" ? "gold" : "red"],
    ["seg-time", String(st.settings.timeLimit)],
    ["seg-count", String(st.settings.qCount)],
    ["seg-order", st.settings.orderMode]].forEach(function(pair){
@@ -6344,7 +6556,7 @@ function renderLobby(st){
     ? "開始時にシャッフルし、その順番で固定します"
     : "問題ごとに順番をシャッフルします";
   $("guest-settings").textContent =
-    (hyper ? "ハイパーボンバー ／ " : "")
+    (hyper ? "ハイパーボンバー（" + (st.settings.hyperTheme === "gold" ? "金" : "赤×黒") + "） ／ " : "")
     + "制限時間 " + st.settings.timeLimit + "秒 ／ " + st.settings.qCount + "問 ／ "
     + (st.settings.orderMode === "fixed" ? "ゲーム中固定" : "毎回ランダム");
   var startBtn = $("start-btn"), err = $("lobby-error");
@@ -6399,7 +6611,8 @@ function syncFromState(st){
   G.qCount = st.settings.qCount;
   G.orderMode = st.settings.orderMode;
   G.mode = st.settings.mode === "hyper" ? "hyper" : "normal";
-  $("scr-game").classList.toggle("hyper", isHyper());
+  G.hyperTheme = st.settings.hyperTheme === "gold" ? "gold" : "red";
+  applyHyperTheme();
   G.qIndex = st.qIndex;
   G.clears = st.clears;
   G.results = st.results || [];
@@ -7165,6 +7378,7 @@ segWire("seg-mode", function(v){
   state.settings.timeLimit = newOpts[tier < 0 ? 0 : tier];
   broadcast();
 });
+segWire("seg-hyper-theme", function(v){ applySetting("hyperTheme", v); });
 segWire("seg-time", function(v){ applySetting("timeLimit", parseInt(v,10)); });
 segWire("seg-count", function(v){ applySetting("qCount", parseInt(v,10)); });
 segWire("seg-order", function(v){
