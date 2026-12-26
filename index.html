@@ -654,6 +654,31 @@
 .logo.chickenranker{height:73px;display:flex;align-items:center;justify-content:center;filter:none;text-shadow:none;overflow:visible}
 .logo.chickenranker .logo-svg{width:min(100%,300px);height:auto;max-height:73px}
 @media(prefers-reduced-motion:reduce){.logo.chickenranker *{animation:none!important}}
+/* 4列化の修正：980px幅のまま4列にするとカード内幅が約184pxまで狭くなり、
+   252px前提のロゴ・タグがはみ出してロゴが変わって見えた。
+   ページ幅を広げて3列時代とほぼ同じカード幅（内幅約255px）に戻す。
+   ロゴ欄73px・ロゴの比率はそのまま。 */
+main{max-width:1340px}
+.section .grid{gap:18px}
+@media(min-width:1101px){
+  .section .card{padding:24px 20px 30px}
+  .section .chips{gap:5px;flex-wrap:nowrap}
+  .section .chip{font-size:11px;padding:4px 8px;white-space:nowrap;flex:none}
+  .section .desc{font-size:13px}
+}
+/* ChickenRanker：max-heightで潰れないよう、73pxに収まる幅236pxを上限にする */
+.logo.chickenranker .logo-svg{width:min(100%,236px);max-height:none}
+/* 4列でも画面が狭い帯（1101〜1300px）は、固定サイズのロゴだけ等比で縮める。
+   SVG・画像ロゴは幅100%で自動的に等比縮小される */
+@media(min-width:1101px) and (max-width:1300px){
+  .section .card{padding:24px 16px 30px}
+  .section .chip{font-size:10.5px;padding:4px 7px}
+  .section .desc{font-size:12px}
+  .logo.kotoba{transform:scale(.9);transform-origin:left center}
+  .logo.poketen{--pten-size:33px;--pten-mag:63px}
+  .logo.tasuketsu .tasu-wrap{font-size:28px}
+  .logo.hilo{font-size:38px}
+}
 </style>
 </head>
 <body>
@@ -1242,7 +1267,7 @@
     <g class="part part-wing"><path d="M70 90 C52 80 30 86 20 100 C12 100 8 110 14 117 C7 124 12 135 22 134 C25 143 38 145 48 140 C64 134 76 119 74 104 C73 97 72 93 70 90 Z" fill="#fff3d6"/><path d="M64 102 C50 98 36 103 28 113 M65 116 C53 114 41 118 34 127" fill="none" stroke="#e8a13a" stroke-width="5" stroke-linecap="round"/></g>
     <g class="part part-beak"><path class="beak-up" d="M101 54 Q128 53 142 66 Q123 75 104 74 Q99 64 101 54 Z" fill="#ffc61a"/><path class="beak-down" d="M104 81 Q121 82 133 91 Q118 99 106 96 Q100 89 104 81 Z" fill="#f59e0b"/></g>
     <g class="part part-eye"><circle cx="84" cy="70" r="11" fill="#ffffff"/><circle cx="87.5" cy="67.5" r="3.6" fill="#14100a"/></g><path class="part part-sweat" d="M34 58 C26 70 26 80 34 81 C42 80 42 70 34 58 Z" fill="#4db8ff"/></g></g><text class="lt" style="--i:0;--fy:0px;--fr:-2.5deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(-2.5deg);transform-origin:166.1px 121.1px" x="142.0" y="154.0" fill="#ffffff">h</text><text class="lt" style="--i:1;--fy:0px;--fr:2deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(2deg);transform-origin:201.4px 113.1px" x="190.2" y="146.0" fill="#ffffff">i</text><text class="lt" style="--i:2;--fy:0px;--fr:-1.5deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(-1.5deg);transform-origin:232.2px 123.1px" x="212.6" y="156.0" fill="#ffffff">c</text><text class="lt" style="--i:3;--fy:0px;--fr:2.5deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(2.5deg);transform-origin:273.8px 116.1px" x="251.8" y="149.0" fill="#ffffff">k</text><text class="lt" style="--i:4;--fy:0px;--fr:-2deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(-2deg);transform-origin:316.8px 125.1px" x="295.8" y="158.0" fill="#ffffff">e</text><text class="lt" style="--i:5;--fy:0px;--fr:1.5deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(1.5deg);transform-origin:359.8px 115.1px" x="337.9" y="148.0" fill="#ffffff">n</text><text class="lt" style="--i:6;--fy:0px;--fr:2deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(2deg);transform-origin:405.8px 115.1px" x="381.8" y="148.0" fill="#cd7f32">R</text><text class="lt" style="--i:7;--fy:0px;--fr:-2.5deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(-2.5deg);transform-origin:452.1px 124.1px" x="429.8" y="157.0" fill="#aeb9cc">a</text><text class="lt" style="--i:8;--fy:0px;--fr:1.5deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(1.5deg);transform-origin:496.3px 116.1px" x="474.4" y="149.0" fill="#d7dde8">n</text><text class="lt" style="--i:9;--fy:0px;--fr:-2deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(-2deg);transform-origin:540.3px 125.1px" x="518.3" y="158.0" fill="#e8c766">k</text><text class="lt" style="--i:10;--fy:0px;--fr:2.5deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(2.5deg);transform-origin:583.3px 114.1px" x="562.3" y="147.0" fill="#ffc61a">e</text><text class="lt" style="--i:11;--fy:0px;--fr:-3deg;font-family:'ChewyEmbed',sans-serif;font-size:94px;transform:rotate(-3deg);transform-origin:624.2px 117.1px" x="604.4" y="150.0" fill="#ffeeb0">r</text><g class="goal-line"><rect x="650.0" y="42.0" width="15.0" height="16.0" fill="#ffffff"/><rect x="665.0" y="42.0" width="15.0" height="16.0" fill="#17233f"/><rect x="650.0" y="58.0" width="15.0" height="16.0" fill="#17233f"/><rect x="665.0" y="58.0" width="15.0" height="16.0" fill="#ffffff"/><rect x="650.0" y="74.0" width="15.0" height="16.0" fill="#ffffff"/><rect x="665.0" y="74.0" width="15.0" height="16.0" fill="#17233f"/><rect x="650.0" y="90.0" width="15.0" height="16.0" fill="#17233f"/><rect x="665.0" y="90.0" width="15.0" height="16.0" fill="#ffffff"/><rect x="650.0" y="106.0" width="15.0" height="16.0" fill="#ffffff"/><rect x="665.0" y="106.0" width="15.0" height="16.0" fill="#17233f"/><rect x="650.0" y="122.0" width="15.0" height="16.0" fill="#17233f"/><rect x="665.0" y="122.0" width="15.0" height="16.0" fill="#ffffff"/><rect x="650.0" y="138.0" width="15.0" height="16.0" fill="#ffffff"/><rect x="665.0" y="138.0" width="15.0" height="16.0" fill="#17233f"/><rect x="650.0" y="154.0" width="15.0" height="16.0" fill="#17233f"/><rect x="665.0" y="154.0" width="15.0" height="16.0" fill="#ffffff"/></g><g class="swoosh"><path class="swoosh-line" d="M150 186 L606 186" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/><polygon class="swoosh-star" style="--swdx:-478px" points="628.0,166.0 631.7,174.9 641.3,175.7 634.0,181.9 636.2,191.3 628.0,186.3 619.8,191.3 622.0,181.9 614.7,175.7 624.3,174.9" fill="#ffd95e"/></g><g transform="translate(2 20) scale(1.02)"><path class="drop d1" d="M30 52 C22 64 22 74 30 75 C38 74 38 64 30 52 Z" fill="#4db8ff"/><path class="drop d2" d="M18 78 C11 88 11 97 18 98 C25 97 25 88 18 78 Z" fill="#4db8ff"/><path class="drop d3" d="M44 34 C37 44 37 53 44 54 C51 53 51 44 44 34 Z" fill="#4db8ff"/></g></g></svg></div>
-      <p class="desc">ランキングのTOP10を当てよう<br>欲張るか、チキるか。</p>
+      <p class="desc">ランキングのTOP10を当てよう<br>下位ほど高得点の駆け引きクイズ！</p>
       <span class="play">Play</span>
     </a>
     </div>
