@@ -1346,7 +1346,10 @@ function renderRanking(deltas){
   const before = {};
   Object.values(existing).forEach(el=>{ before[el.dataset.id] = el.getBoundingClientRect().top; });
   const seen = new Set();
+  let rankPos = 0, prevScore = null;
   const rows = sorted.map((p,i)=>{
+    if(p.score !== prevScore){ rankPos = i + 1; prevScore = p.score; }
+    const myRank = rankPos;
     seen.add(p.id);
     let el = existing[p.id];
     if(!el){
@@ -1359,7 +1362,7 @@ function renderRanking(deltas){
     el.classList.toggle("answering", p.id === answeringId);
     el.classList.toggle("wrong", wrongIds.has(p.id));
     const pos = el.querySelector(".pos");
-    if(pos.textContent !== String(i+1)) pos.textContent = i+1;
+    if(pos.textContent !== String(myRank)) pos.textContent = myRank;
     /* アイコンは装備・名前が変わったときだけ作り直す（毎回の再生成が点滅の原因だった） */
     const avSig = JSON.stringify([p.name, p.deco || null]);
     if(el.dataset.avSig !== avSig){
@@ -1367,7 +1370,7 @@ function renderRanking(deltas){
       el.querySelector(".avSlot").innerHTML = HubAvatar.html(p, 44, "#4361ee");
     }
     const nameEl = el.querySelector(".name");
-    const nameText = p.name + (p.connected === false ? "（接続切れ）" : "");
+    const nameText = p.name + (p.connected === false ? "（接続切れ）" : (p.pendingJoin ? "（次の問題から参加）" : ""));
     if(nameEl.textContent !== nameText){ nameEl.textContent = nameText; nameEl.title = p.name; }
     const d = deltas[p.id];
     const dEl = el.querySelector(".delta");
@@ -1483,6 +1486,41 @@ let guestBuzzSent = false, guestAnswerSent = false, guestFinishedShown = false, 
 let coinAward = null; /* ゲーム終了時のコイン配布（全員同額） */
 let soloMode = false; /* 1人で試す（CPUと対戦・ローカルのみ・コイン配布なし） */
 let cpuBuzzTimer = null, cpuAnswerTimer = null; /* CPUの早押し／回答タイマー */
+/* 切断後30秒は席・ポイント・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
+   同じ部屋コードで再入室できる（ポイント初期化・次の問題から参加）。 */
+const DISCONNECT_GRACE_MS = 30000;
+let disconnectTimers = {}, rejoinableIds = {};
+function cancelDisconnectTimer(id){
+  if(disconnectTimers[id]){ clearTimeout(disconnectTimers[id]); delete disconnectTimers[id]; }
+}
+function scheduleDisconnectExpiry(id){
+  cancelDisconnectTimer(id);
+  disconnectTimers[id] = setTimeout(()=>{
+    delete disconnectTimers[id];
+    expireDisconnectedPlayer(id);
+  }, DISCONNECT_GRACE_MS);
+}
+function expireDisconnectedPlayer(id){
+  if(online.role !== "host") return;
+  const player = players.find(p=>p.id === id);
+  if(!player || player.connected !== false || player.cpu) return;
+  /* 退室扱い。以後、同じIDで再入室できる（ポイントは初期化される） */
+  rejoinableIds[id] = player.name;
+  lockedIds.delete(id);
+  if(online.phase === "lobby"){
+    players = players.filter(p=>p.id !== id);
+    renderLobby(publicPlayers());
+    broadcastState();
+    return;
+  }
+  if(state === "answering" && answeringId === id){
+    clearInterval(answerTimer);
+    wrongAnswer(player, player.name + " が退出したため不正解");
+  }
+  players = players.filter(p=>p.id !== id);
+  renderRanking(rankingDeltas());
+  broadcastState();
+}
 
 /* ホスト引き継ぎの完了通知だけは一時表示にする。
    30秒経つか、引き継ぎ直後の再描画を過ぎてから画面が更新されたら消す */
@@ -1611,7 +1649,7 @@ function ensurePeerLoaded(onReady, onFail){
   document.head.appendChild(script);
 }
 function publicPlayers(){
-  return players.map(p=>({id:p.id, name:p.name, score:p.score, connected:p.connected !== false, deco:p.deco||null, gachaOpen:!!p.gachaOpen}));
+  return players.map(p=>({id:p.id, name:p.name, score:p.score, connected:p.connected !== false, pendingJoin:!!p.pendingJoin, deco:p.deco||null, gachaOpen:!!p.gachaOpen}));
 }
 function snapshot(){
   return {
@@ -1643,7 +1681,7 @@ function hostBackup(){
     revealStartAt:revealStartAt, revealBase:revealBase, buzzLockUntil:buzzLockUntil,
     answeringId:answeringId, eventSeq:eventSeq, statusText:statusText,
     phase:online.phase, counter:online.counter, hostId:online.hostId,
-    answerEndsAt:answerEndsAt, autoNextRemain:autoNextRemain, graceEndsAt:graceEndsAt, coinAward:coinAward, scoreDelta:scoreDelta
+    answerEndsAt:answerEndsAt, autoNextRemain:autoNextRemain, graceEndsAt:graceEndsAt, coinAward:coinAward, scoreDelta:scoreDelta, rejoinableIds:rejoinableIds
   };
 }
 function broadcastState(){
@@ -1734,6 +1772,8 @@ function resetToTitle(message){
 }
 function cleanupPeer(){
   soloMode = false;
+  Object.keys(disconnectTimers).forEach(cancelDisconnectTimer);
+  rejoinableIds = {};
   clearCpuTimers();
   clearTimeout(online.joinTimer);
   try{ Object.values(online.conns).forEach(c=>c.close()); }catch(e){}
@@ -2001,6 +2041,7 @@ function becomeHost(attempt){
     online.counter = b.counter || 0;
     coinAward = b.coinAward || null;
     scoreDelta = b.scoreDelta || null;
+    rejoinableIds = b.rejoinableIds || {};
     const oldHost = players.find(p=>p.id === b.hostId);
     if(oldHost && oldHost.id !== online.myId) oldHost.connected = false;
     online.hostId = online.myId;
@@ -2008,6 +2049,8 @@ function becomeHost(attempt){
     if(self) self.connected = true;
     online.conns = {};
     setupHostPeer(peer);
+    /* 旧ホストを含む切断中の人は、引き継ぎ時点から30秒復帰を待つ */
+    players.forEach(p=>{ if(p.connected === false && !p.cpu) scheduleDisconnectExpiry(p.id); });
     setStatus("ホストが切断したため、あなたがホストを引き継ぎました。");
     if(online.phase === "lobby"){
       renderLobby(publicPlayers());
@@ -2160,12 +2203,12 @@ function onGuestMessage(conn, msg){
     if(conn._playerId) return;
     const id = String(msg.playerId || ("p" + (++online.counter) + Math.random().toString(36).slice(2,7)));
     const existing = players.find(p=>p.id === id);
-    if(!existing && players.filter(p=>p.connected !== false).length >= 6){
+    if(!existing && players.length >= 6){
       conn.send({type:"error", message:"部屋が満員です（最大6人）。"});
       setTimeout(()=>{ try{conn.close();}catch(e){} }, 300);
       return;
     }
-    if(!existing && online.phase !== "lobby"){
+    if(!existing && online.phase !== "lobby" && !rejoinableIds[id]){
       conn.send({type:"error", message:"ゲームが開始しているため入室できません。次のゲームまで待ってください。"});
       setTimeout(()=>{ try{conn.close();}catch(e){} }, 300);
       return;
@@ -2173,8 +2216,12 @@ function onGuestMessage(conn, msg){
     conn._playerId = id;
     online.conns[id] = conn;
     const name = String(msg.name || "ゲスト").slice(0,12) || "ゲスト";
-    if(existing){ existing.name = name; existing.connected = true; if(msg.deco) existing.deco = msg.deco; }
-    else players.push({id:id, name:name, score:0, me:false, connected:true, deco:msg.deco||null});
+    if(existing){ existing.name = name; existing.connected = true; cancelDisconnectTimer(id); if(msg.deco) existing.deco = msg.deco; }
+    else {
+      /* 退室扱い後の再入室はポイント初期化で、次の問題から参加（それまでは観戦） */
+      delete rejoinableIds[id];
+      players.push({id:id, name:name, score:0, me:false, connected:true, pendingJoin:online.phase !== "lobby", deco:msg.deco||null});
+    }
     if(online.phase === "lobby") settings = readSettings();
     conn.send({type:"welcome", id:id, hostId:online.hostId, players:publicPlayers(),
       settings:{count:settings.count, base:settings.base, penaltyMode:settings.penaltyMode, interval:settings.interval}});
@@ -2197,6 +2244,7 @@ function hostKick(id){
   if(!window.confirm(player.name + " を部屋から追い出しますか？")) return;
   try{ if(online.conns[id]) online.conns[id].close(); }catch(e){}
   delete online.conns[id];
+  cancelDisconnectTimer(id);
   players = players.filter(p=>p.id !== id);
   lockedIds.delete(id);
   if(online.phase === "lobby"){
@@ -2220,20 +2268,14 @@ function onGuestDisconnect(conn){
   delete online.conns[id];
   const player = players.find(p=>p.id === id);
   if(!player) return;
-  /* 退出・切断した人は完全に退出扱い（消える） */
-  lockedIds.delete(id);
-  if(online.phase === "lobby"){
-    players = players.filter(p=>p.id !== id);
-    renderLobby(publicPlayers());
-    broadcastState();
-    return;
-  }
-  if(state === "answering" && answeringId === id){
-    clearInterval(answerTimer);
-    wrongAnswer(player, player.name + " が退出したため不正解");
-  }
-  players = players.filter(p=>p.id !== id);
-  renderRanking(rankingDeltas());
+  /* 切断即削除はしない。30秒は席・ポイント・状態を保持して復帰を待つ。
+     回答中でも即不正解にせず、回答タイマーはそのまま進む（時間切れは通常通り）。
+     30秒過ぎたら expireDisconnectedPlayer が退室扱いにする。 */
+  player.connected = false;
+  player.gachaOpen = false;
+  scheduleDisconnectExpiry(id);
+  if(online.phase === "lobby") renderLobby(publicPlayers());
+  else renderRanking(rankingDeltas());
   broadcastState();
 }
 
@@ -2309,7 +2351,8 @@ function applyState(s){
   $("next").style.display = "none";
   $("buzz").style.display = state === "done" ? "none" : "flex";
   if(state !== "revealing" && state !== "grace") guestBuzzSent = false;
-  $("buzz").disabled = !((state === "revealing" || state === "grace") && !playerLocked && s.buzzLockRemainMs <= 0 && !guestBuzzSent);
+  const mePending = players.some(p=>p.id === online.myId && p.pendingJoin);
+  $("buzz").disabled = mePending || !((state === "revealing" || state === "grace") && !playerLocked && s.buzzLockRemainMs <= 0 && !guestBuzzSent);
   const answeringMe = state === "answering" && answeringId === online.myId;
   const hadOptimistic = optimisticBuzzUntil > Date.now();
   if(answeringMe) optimisticBuzzUntil = 0;
@@ -2334,12 +2377,15 @@ function renderFinish(){
   $("timerWrap").style.display = "none";
   $("question").textContent = "お疲れさまでした！";
   const sorted = [...players].sort((a,b)=>b.score-a.score);
-  setStatus("優勝は " + sorted[0].name + "（" + sorted[0].score + "点）です。");
+  const winners = sorted.filter(p=>p.score === sorted[0].score);
+  setStatus(winners.length > 1
+    ? "同点優勝は " + winners.map(p=>p.name).join("・") + "（" + sorted[0].score + "点）です。"
+    : "優勝は " + sorted[0].name + "（" + sorted[0].score + "点）です。");
   renderRanking();
   const rows = history.map(h =>
     "<tr><td>" + h.n + "</td><td>" + esc(h.a) + "</td><td>" + esc(h.winner) + "</td></tr>").join("");
   $("result").innerHTML = "<div class='big'>最終ランキング</div>" +
-    sorted.map((p,i)=>"<div>" + (i+1) + "位　" + esc(p.name) + "　" + p.score + "点</div>").join("") +
+    sorted.map((p,i)=>"<div>" + (1 + sorted.filter(q=>q.score > p.score).length) + "位　" + esc(p.name) + "　" + p.score + "点</div>").join("") +
     "<table><thead><tr><th>#</th><th>答え</th><th>正解者</th></tr></thead><tbody>" + rows + "</tbody></table>" +
     (window.HubCoins ? HubCoins.html(coinAward) : "") +
     "<button class='primary' onclick='returnToLobby()'>ロビーに戻る</button>";
@@ -2347,7 +2393,8 @@ function renderFinish(){
   if(!guestFinishedShown){
     guestFinishedShown = true;
     const champ = $("champion");
-    champ.querySelector(".name").textContent = sorted[0].name;
+    champ.querySelector(".word").textContent = winners.length > 1 ? "同点チャンピオン" : "チャンピオン";
+    champ.querySelector(".name").textContent = winners.map(p=>p.name).join("・");
     champ.querySelector(".score").textContent = sorted[0].score + "ポイント";
     champ.style.display = "flex";
   }
@@ -2363,7 +2410,7 @@ function returnToLobby(){
   clearAllTimers();
   online.phase = "lobby";
   state = "idle";
-  players.forEach(p=>{ p.score = 0; });
+  players.forEach(p=>{ p.score = 0; p.pendingJoin = false; });
   history = []; qNum = 0; currentItem = null; answeringId = null; scoreDelta = null;
   hideQuestionIntro();
   lockedIds = new Set(); wrongIds = new Set(); playerLocked = false;
@@ -2382,7 +2429,7 @@ function startOnlineGame(){
   if(players.some(p=>p.gachaOpen)) return;
   settings = readSettings();
   coinAward = null; scoreDelta = null;
-  players.forEach(p=>{ p.score = 0; });
+  players.forEach(p=>{ p.score = 0; p.pendingJoin = false; });
   gameTotal = settings.count; qNum = 0; history = [];
   online.phase = "playing";
   enterGameScreen();
@@ -2409,6 +2456,7 @@ function nextQuestion(){
   $("autoNext").style.display = "none";
   autoNextRemain = 0;
   if(qNum >= gameTotal){ finish(); return; }
+  players.forEach(p=>{ p.pendingJoin = false; }); /* 再入室者は次の問題から参加 */
   qNum++;
   currentItem = drawQuestion();
   revealed = 0; attempts = 0; buzzAt = null; buzzLockUntil = 0; lockedIds = new Set(); wrongIds = new Set(); playerLocked = false;
@@ -2516,7 +2564,7 @@ function acceptBuzz(playerId, pressHostAt){
   if(state === "grace" && graceEndsAt && pressAt > graceEndsAt) return;
   if(lockedIds.has(playerId)) return;
   const player = players.find(p=>p.id === playerId);
-  if(!player || player.connected === false) return;
+  if(!player || player.connected === false || player.pendingJoin) return;
   if(!player.cpu){ clearTimeout(cpuBuzzTimer); cpuBuzzTimer = null; } /* 先に押されたらCPUは引く */
   stopReveal();
   emitSe("buzz"); seBuzz();
@@ -2583,7 +2631,7 @@ function applyWrongLock(player){
   playerLocked = lockedIds.has(online.myId);
 }
 function allLocked(){
-  const active = players.filter(p=>p.connected !== false);
+  const active = players.filter(p=>p.connected !== false && !p.pendingJoin);
   return active.length > 0 && active.every(p=>lockedIds.has(p.id));
 }
 function wrongAnswer(player, reason){

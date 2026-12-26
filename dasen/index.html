@@ -884,7 +884,31 @@ try {
 } catch(e){ me.id = "p-" + Math.random().toString(36).slice(2,12); }
 var ui = { myVote:null, myOrder:null, poolWords:[], orderKey:"", submitted:false, lastPhaseKey:"", rouletteDoneKey:"", roulettePlayingKey:"", revealCardKey:"" };
 var host = { conns:{}, connPid:{}, votes:{}, submissions:{}, usedTopics:{}, repQueue:[], timer:null,
-             wordRank:{}, cpuTimers:{}, currentRepId:null };
+             wordRank:{}, cpuTimers:{}, currentRepId:null,
+             disconnectTimers:{}, rejoinableIds:{} };
+/* 切断後30秒は席・ポイント・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
+   同じ部屋コードで再入室できる（ポイント初期化・次のラウンドから参加）。 */
+var DISCONNECT_GRACE_MS = 30000;
+function cancelDisconnectTimer(id){
+  if (host.disconnectTimers[id]){ clearTimeout(host.disconnectTimers[id]); delete host.disconnectTimers[id]; }
+}
+function scheduleDisconnectExpiry(id){
+  cancelDisconnectTimer(id);
+  host.disconnectTimers[id] = setTimeout(function(){
+    delete host.disconnectTimers[id];
+    expireDisconnectedPlayer(id);
+  }, DISCONNECT_GRACE_MS);
+}
+function expireDisconnectedPlayer(id){
+  if (!me.isHost || !G) return;
+  var p = playerById(G, id);
+  if (!p || p.connected || p.isCpu) return;
+  host.rejoinableIds[id] = p.name;
+  hostKickPlayer(id, true); /* 既存の退室処理で進行を進める */
+}
+function activatePendingPlayers(){
+  if (G) G.players.forEach(function(p){ p.pendingJoin = false; });
+}
 var G = null; // 公開状態（全員に配信。投票先と提出前の打線は含まない）
 
 function $(id){ return document.getElementById(id); }
@@ -1056,7 +1080,8 @@ function broadcast(){
          進行が止まらないよう、後継者だけに渡すバックアップの priv には入れる */
       host.conns[succ].send({ type:"backup", state:G, hostNow:Date.now(), priv:{
         votes:host.votes, submissions:host.submissions, usedTopics:host.usedTopics,
-        repQueue:host.repQueue, wordRank:host.wordRank, currentRepId:host.currentRepId
+        repQueue:host.repQueue, wordRank:host.wordRank, currentRepId:host.currentRepId,
+        rejoinableIds:host.rejoinableIds
       }});
     } catch(e){}
   }
@@ -1074,6 +1099,7 @@ function hostKickPlayer(id, skipConfirm){
   var p = playerById(G, id);
   if (!p || p.isCpu) return;
   if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
+  cancelDisconnectTimer(id);
   try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
   delete host.conns[id];
   if (host.cpuTimers[id]){ clearTimeout(host.cpuTimers[id]); delete host.cpuTimers[id]; }
@@ -1105,7 +1131,7 @@ function hostKickPlayer(id, skipConfirm){
   }
   broadcast();
   if (G.phase === "vote"){
-    var ids = G.players.map(function(x){ return x.id; });
+    var ids = G.players.filter(function(x){ return !x.pendingJoin; }).map(function(x){ return x.id; });
     if (ids.length && ids.every(function(x){ return host.votes[x]; })) hostDecideGenre();
   } else if (G.phase === "arrange" || G.phase === "guess"){
     var req = requiredSubmitters();
@@ -1126,7 +1152,9 @@ function cpuOrderFor(pid){
 function scheduleCpuSubstitutes(){
   if (!me.isHost || !G) return;
   G.players.forEach(function(p, idx){
-    if ((p.connected && !p.isCpu) || host.cpuTimers[p.id]) return;
+    /* 切断中の人は30秒の復帰待ち。CPU代行はせず、期限切れで退室扱いにして進める
+       （1人プレイのCPUプレイヤーの代行は従来通り） */
+    if ((p.connected && !p.isCpu) || (!p.connected && !p.isCpu) || p.pendingJoin || host.cpuTimers[p.id]) return;
     var needVote = G.phase==="vote" && !host.votes[p.id];
     var needSubmit = (G.phase==="arrange" || G.phase==="guess")
       && requiredSubmitters().indexOf(p.id) >= 0 && !host.submissions[p.id];
@@ -1151,8 +1179,13 @@ function setHostTimer(ms, fn){ clearHostTimer(); host.timer=setTimeout(fn, ms); 
 function hostStartGame(){
   if (!me.isHost || G.phase!=="lobby") return;
   if (G.players.some(function(p){ return p.gachaOpen; })) return;
+  activatePendingPlayers();
   var ids = connectedIds(G);
   if (ids.length < 1) return;
+  G.players.forEach(function(p){
+    if (!p.connected && !p.isCpu){ host.rejoinableIds[p.id] = p.name; cancelDisconnectTimer(p.id); }
+  });
+  G.players = G.players.filter(function(p){ return p.connected || p.isCpu; });
   G.scores = {};
   G.players.forEach(function(p){ G.scores[p.id]=0; });
   G.round = 1;
@@ -1173,6 +1206,7 @@ function hostStartGame(){
   hostBeginRound();
 }
 function hostBeginRound(){
+  activatePendingPlayers(); /* 再入室者は次のラウンドから参加 */
   /* 監督予定が退出済みの人なら、そのラウンドは飛ばす */
   if (G.mode === "guess"){
     while (G.round <= G.totalRounds
@@ -1235,7 +1269,7 @@ function hostStartArrange(){
   scheduleCpuSubstitutes();
 }
 function requiredSubmitters(){
-  var ids = G.players.map(function(p){ return p.id; });
+  var ids = G.players.filter(function(p){ return !p.pendingJoin; }).map(function(p){ return p.id; });
   if (G.mode==="guess" && G.phase==="arrange") return ids.indexOf(currentRepId())>=0 ? [currentRepId()] : [];
   if (G.mode==="guess" && G.phase==="guess") return ids.filter(function(id){ return id!==currentRepId(); });
   return ids;
@@ -1313,7 +1347,7 @@ function computeGuessScores(ids, repId, orders){
 }
 function hostReveal(){
   clearHostTimer();
-  var ids = G.players.map(function(p){ return p.id; });
+  var ids = G.players.filter(function(p){ return !p.pendingJoin; }).map(function(p){ return p.id; });
   var orders = {};
   ids.forEach(function(id){ orders[id] = host.submissions[id] || G.words.slice(); });
   var roundScores = {}, perfectIds = [], matchRows = 0, clear = false;
@@ -1371,6 +1405,7 @@ function hostBackToLobby(){
   G.solo = !!solo;
   G.hostId = me.id;
   G.players = players; G.mode = mode;
+  activatePendingPlayers();
   G.roundsSetting = roundsSetting; G.cyclesSetting = cyclesSetting; G.posSetting = posSetting;
   G.players.forEach(function(p){ G.scores[p.id]=0; });
   broadcast();
@@ -1378,11 +1413,12 @@ function hostBackToLobby(){
 function hostHandleAction(pid, msg){
   if (msg.type === "gacha"){ var gp = playerById(G, pid); if (gp){ gp.gachaOpen = !!msg.open; if (msg.deco) gp.deco = (window.Deco && Deco.sanitizeEquip) ? Deco.sanitizeEquip(msg.deco) : msg.deco; broadcast(); } return; }
   if (!me.isHost || !msg) return;
-  if (msg.type==="vote" && G.phase==="vote" && G.genreCandidates.indexOf(msg.genreId)>=0){
+  if (msg.type==="vote" && G.phase==="vote" && G.genreCandidates.indexOf(msg.genreId)>=0
+      && !(playerById(G,pid) || {}).pendingJoin){
     if (host.votes[pid]) return;
     host.votes[pid] = msg.genreId;
     if (G.votedIds.indexOf(pid) < 0) G.votedIds.push(pid);
-    var ids = G.players.map(function(p){ return p.id; });
+    var ids = G.players.filter(function(p){ return !p.pendingJoin; }).map(function(p){ return p.id; });
     if (ids.every(function(id){ return host.votes[id]; })){
       broadcast();
       if (!host.decideTimer){
@@ -1541,20 +1577,25 @@ function setupHostPeer(peer){
         var pid = String(msg.playerId || conn.peer);
         var name2 = String(msg.name || "ゲスト").slice(0,12) || "ゲスト";
         var existing = playerById(G, pid);
-        if (!existing && G.phase !== "lobby"){
+        if (!existing && G.phase !== "lobby" && !host.rejoinableIds[pid]){
           conn.send({ type:"reject", reason:"ゲームが始まっているため入室できません。" });
           setTimeout(function(){ try{conn.close();}catch(e){} }, 300);
           return;
         }
-        if (!existing && connectedIds(G).length >= MAX_PLAYERS){
+        if (!existing && G.players.length >= MAX_PLAYERS){
           conn.send({ type:"reject", reason:"部屋が満員です（最大"+MAX_PLAYERS+"人）。" });
           setTimeout(function(){ try{conn.close();}catch(e){} }, 300);
           return;
         }
         host.conns[pid] = conn;
         host.connPid[conn.peer] = pid;
-        if (existing){ existing.name = name2; existing.connected = true; if (msg.deco) existing.deco = msg.deco; }
-        else { G.players.push({ id:pid, name:name2, connected:true, deco:msg.deco||null }); G.scores[pid] = G.scores[pid] || 0; }
+        if (existing){ existing.name = name2; existing.connected = true; cancelDisconnectTimer(pid); if (msg.deco) existing.deco = msg.deco; }
+        else {
+          /* 退室扱い後の再入室はポイント初期化・次のラウンドまで観戦 */
+          delete host.rejoinableIds[pid];
+          G.players.push({ id:pid, name:name2, connected:true, deco:msg.deco||null, pendingJoin:G.phase !== "lobby" });
+          G.scores[pid] = 0;
+        }
         if (host.cpuTimers[pid]){ clearTimeout(host.cpuTimers[pid]); delete host.cpuTimers[pid]; }
         conn.send({ type:"welcome", yourId:pid, roomCode:me.roomCode, hostNow:Date.now() });
         broadcast();
@@ -1570,10 +1611,14 @@ function setupHostPeer(peer){
       /* 再接続済みの新しい接続がある場合、古い接続のcloseで消さない */
       if (host.conns[pid] && host.conns[pid] !== conn) return;
       delete host.conns[pid];
-      /* 退出・切断した人は完全に退出扱い（消える） */
-      hostKickPlayer(pid, true);
-      /* 切断した人はCPUが代行する */
-      scheduleCpuSubstitutes();
+      /* 切断即削除はしない。30秒は席・ポイント・状態を保持して復帰を待つ
+         （投票・提出もそのまま。ホストのキックで即進めることもできる）。
+         30秒過ぎたら expireDisconnectedPlayer が退室扱いにして進行を進める。 */
+      var p = playerById(G, pid);
+      if (!p) return;
+      p.connected = false; p.gachaOpen = false;
+      scheduleDisconnectExpiry(pid);
+      broadcast();
     });
   });
 }
@@ -1679,6 +1724,8 @@ function becomeHost(attempt){
     host.usedTopics = me.backup.priv.usedTopics || {};
     host.repQueue = me.backup.priv.repQueue || [];
     host.wordRank = me.backup.priv.wordRank || {};
+    host.rejoinableIds = me.backup.priv.rejoinableIds || {};
+    host.disconnectTimers = {};
     host.currentRepId = me.backup.priv.currentRepId || G.repId
       || (G.mode==="guess" ? host.repQueue[G.round-1] : null) || null;
     /* 発表の開始時刻は旧ホストの時計基準なので、新ホスト（自分）の時計に直す。
@@ -1698,6 +1745,8 @@ function becomeHost(attempt){
     if (self) self.connected = true;
     me.state = G;
     setupHostPeer(peer);
+    /* 旧ホストを含む切断中の人は、引き継ぎ時点から30秒復帰を待つ */
+    G.players.forEach(function(p){ if (!p.connected && !p.isCpu) scheduleDisconnectExpiry(p.id); });
     showBanner("ホストが切断したため、あなたがホストを引き継ぎました。");
     broadcast();
     scheduleCpuSubstitutes();
@@ -2013,7 +2062,8 @@ function lobbyHtml(state){
   return html;
 }
 function playerStatus(state, p){
-  if (!p.connected) return { text:"切断中（CPU代行）", done:false };
+  if (!p.connected) return { text:"接続切れ（復帰待ち）", done:false };
+  if (p.pendingJoin) return { text:"次のラウンドから参加", done:false };
   if (state.phase==="vote"){
     var v = state.votedIds.indexOf(p.id)>=0;
     return { text: v ? "投票済み ✓" : "投票中…", done:v };
@@ -2044,13 +2094,15 @@ function sidePanelHtml(state){
     players.sort(function(a,b){ return (state.scores[b.id]||0)-(state.scores[a.id]||0); });
   }
   var html = '<h3>'+(isResult ? "ポイント状況" : "みんなの進行状況")+'</h3>';
+  var sideRank = 0, sidePrev = null;
   players.forEach(function(p, i){
+    if ((state.scores[p.id]||0) !== sidePrev){ sideRank = i + 1; sidePrev = state.scores[p.id]||0; }
     var st = isResult ? null : playerStatus(state, p);
     var gain = (state.phase==="reveal" && state.reveal) ? state.reveal.roundScores[p.id] : null;
     html += '<div class="side-row'+(st && st.done ? " done" : "")+'">'
       + avatarHtml(state,p.id,34)
       + '<span class="who"><span class="nm">'
-      + (state.phase==="final" && state.mode!=="allmatch" ? '<span>'+(i+1)+'位</span>' : '')
+      + (state.phase==="final" && state.mode!=="allmatch" ? '<span>'+sideRank+'位</span>' : '')
       + '<span class="nm-text">'+esc(p.name)+'</span>'
       + (repVisible(state) && p.id===state.repId ? '<span class="role-badge">監督</span>' : '')
       + '</span>'
@@ -2418,10 +2470,12 @@ function scoreListHtml(state, reveal){
   var ids = state.players.map(function(p){ return p.id; })
     .sort(function(a,b){ return (state.scores[b]||0)-(state.scores[a]||0); });
   var html = '<div class="score-list">';
+  var rankPos = 0, prevScore = null;
   ids.forEach(function(id, i){
+    if ((state.scores[id]||0) !== prevScore){ rankPos = i + 1; prevScore = state.scores[id]||0; }
     var gain = reveal ? reveal.roundScores[id] : null;
     var perfect = reveal && reveal.perfectIds.indexOf(id)>=0;
-    html += '<div class="score-row'+(id===me.id ? " me" : "")+'"><span class="rank">'+(i+1)+'位</span>'
+    html += '<div class="score-row'+(id===me.id ? " me" : "")+'"><span class="rank">'+rankPos+'位</span>'
       + avatarHtml(state,id,34)
       + '<span class="name"><span class="nm-text">'+esc(playerName(state,id))+'</span>'
       + (reveal && state.mode==="guess" && id===state.repId ? '<span class="role-badge">監督</span>' : '')
@@ -2449,7 +2503,7 @@ function finalHtml(state){
     var top = state.scores[ids[0]] || 0;
     var champs = ids.filter(function(id){ return (state.scores[id]||0)===top; });
     html += '<div class="champion"><div class="crown">🏆</div>'
-      + '<div class="name">'+champs.map(function(id){ return esc(playerName(state,id)); }).join("、")+' 優勝！</div>'
+      + '<div class="name">'+champs.map(function(id){ return esc(playerName(state,id)); }).join("、")+(champs.length>1 ? ' 同点優勝！' : ' 優勝！')+'</div>'
       + '<p class="muted">'+top+'点でフィニッシュです。</p></div>'
       + scoreListHtml(state, null);
   }
@@ -2484,6 +2538,8 @@ function bindPhaseEvents(state){
   document.querySelectorAll("[data-genre]").forEach(function(btn){
     btn.addEventListener("click", function(){
       if (ui.myVote) return;
+      var meP = playerById(state, me.id);
+      if (meP && meP.pendingJoin) return; /* 再入室者は次のラウンドまで観戦 */
       ui.myVote = btn.dataset.genre;
       beep(660,.1,0);
       sendAction({ type:"vote", genreId:btn.dataset.genre });

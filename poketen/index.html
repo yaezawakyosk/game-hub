@@ -1290,8 +1290,33 @@ var host = {
   commitments:{},     // childId -> commitment（非公開）
   pendingAnswers:{},  // childId -> answer（全員そろうまで非公開）
   reveals:{},         // childId -> {name, verified, disconnected}
-  childGuesses:{}     // guesserId -> {targetId:ポケモン名}（他の子の予想。結果発表まで非公開）
+  childGuesses:{},    // guesserId -> {targetId:ポケモン名}（他の子の予想。結果発表まで非公開）
+  disconnectTimers:{},// playerId -> 切断後30秒の退室タイマー
+  rejoinableIds:{}    // 退室扱い後に再入室できる playerId -> 名前
 };
+/* 切断後30秒は席・ポイント・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
+   同じ部屋コードで再入室できる（ポイント初期化・次のラウンドから参加）。 */
+var DISCONNECT_GRACE_MS = 30000;
+function cancelDisconnectTimer(id){
+  if (host.disconnectTimers[id]){ clearTimeout(host.disconnectTimers[id]); delete host.disconnectTimers[id]; }
+}
+function scheduleDisconnectExpiry(id){
+  cancelDisconnectTimer(id);
+  host.disconnectTimers[id] = setTimeout(function(){
+    delete host.disconnectTimers[id];
+    expireDisconnectedPlayer(id);
+  }, DISCONNECT_GRACE_MS);
+}
+function expireDisconnectedPlayer(id){
+  if (!me.isHost || !G) return;
+  var p = playerById(G, id);
+  if (!p || p.connected || isCpuId(id)) return;
+  host.rejoinableIds[id] = p.name;
+  hostKickPlayer(id, true); /* 既存の退室処理で進行を進める */
+}
+function activatePendingPlayers(){
+  if (G) G.players.forEach(function(p){ p.pendingJoin = false; });
+}
 var G = null; // 公開状態（配信対象。秘密の名前は含まない）
 var parentRevealTimer = null;
 /* ============================================================
@@ -1764,7 +1789,7 @@ function broadcast(){
   if (succ && host.conns[succ] && host.conns[succ].open){
     try {
       host.conns[succ].send({ type:"backup", state:snapshot, priv:{
-        commitments:host.commitments, pendingAnswers:host.pendingAnswers, reveals:host.reveals, childGuesses:host.childGuesses
+        commitments:host.commitments, pendingAnswers:host.pendingAnswers, reveals:host.reveals, childGuesses:host.childGuesses, rejoinableIds:host.rejoinableIds
       }});
     } catch(e){}
   }
@@ -1777,7 +1802,7 @@ function sendTo(pid, msg){
   var conn = host.conns[pid];
   if (conn && conn.open) { try { conn.send(msg); } catch(e){} }
 }
-function connectedPlayers(){ return G.players.filter(function(p){ return p.connected; }); }
+function connectedPlayers(){ return G.players.filter(function(p){ return p.connected && !p.pendingJoin; }); }
 function resetRoundFields(){
   G.secretDone = []; G.questions = []; G.currentQ = null;
   G.decided = {}; G.revealDone = []; G.results = null;
@@ -1798,7 +1823,7 @@ function setupRound(){
 /* 親エリアにいる接続中のプレイヤー */
 function parentCandidateIds(){
   return (G.parentCandidates || []).filter(function(id){
-    var p = playerById(G, id); return p && p.connected;
+    var p = playerById(G, id); return p && p.connected && !p.pendingJoin;
   });
 }
 /* 親を決める。親エリアが2人以上ならルーレット、1人ならその人。
@@ -1825,8 +1850,12 @@ function isFinalRound(){
 function startMatch(){
   if (G.players.some(function(p){ return p.gachaOpen; })) return false;
   G.coinAward = null;
+  activatePendingPlayers();
   var active = connectedPlayers();
   if (active.length < MIN_PLAYERS) return false;
+  G.players.forEach(function(p){
+    if (!p.connected && !isCpuId(p.id)){ host.rejoinableIds[p.id] = p.name; cancelDisconnectTimer(p.id); }
+  });
   G.players = active;
   G.scores = {};
   G.players.forEach(function(p){ G.scores[p.id] = 0; });
@@ -2103,6 +2132,7 @@ function handleAction(senderId, msg){
         broadcast();
         return;
       }
+      activatePendingPlayers(); /* 再入室者は次のラウンドから参加 */
       if (connectedPlayers().length < MIN_PLAYERS){
         G.phase = "lobby"; G.round = 1; G.totalRounds = null;
         G.activeIds = []; G.childIds = []; resetRoundFields(); broadcast(); return;
@@ -2127,6 +2157,7 @@ function handleAction(senderId, msg){
     case "backToLobby":
       if (senderId !== me.id) return;
       if (parentRevealTimer){ clearTimeout(parentRevealTimer); parentRevealTimer = null; }
+      activatePendingPlayers();
       G.phase = "lobby"; G.activeIds = []; G.childIds = [];
       G.parentCandidates = parentCandidateIds();
       if (!G.parentCandidates.length) G.parentCandidates = [me.id];
@@ -2432,21 +2463,26 @@ function onGuestMessage(conn, msg){
     var name = String(msg.name || "").trim().slice(0, 12) || "ゲスト";
     var pid = String(msg.playerId || conn.peer);
     var existing = playerById(G, pid);
-    if (!existing && G.phase !== "lobby"){
+    if (!existing && G.phase !== "lobby" && !host.rejoinableIds[pid]){
       conn.send({ type:"reject", reason:"ゲームがすでに始まっています。" });
       setTimeout(function(){ try { conn.close(); } catch(e){} }, 300);
       return;
     }
-    if (!existing && connectedPlayers().length >= MAX_PLAYERS){
+    if (!existing && G.players.length >= MAX_PLAYERS){
       conn.send({ type:"reject", reason:"部屋が満員です（最大6人）。" });
       setTimeout(function(){ try { conn.close(); } catch(e){} }, 300);
       return;
     }
     if (!existing){
-      G.players.push({ id:pid, name:name, connected:true, isHost:false, deco:msg.deco||null });
-      if (G.scores[pid] == null) G.scores[pid] = 0;
+      /* 退室扱い後の再入室はポイント初期化。親決め中ならそのまま参加、
+         それ以外は次のラウンドまで観戦（pendingJoin） */
+      delete host.rejoinableIds[pid];
+      G.players.push({ id:pid, name:name, connected:true, isHost:false, deco:msg.deco||null,
+        pendingJoin: G.phase !== "lobby" && G.phase !== "parentPick" });
+      G.scores[pid] = 0;
     } else {
-      existing.name = name; existing.connected = true; if (msg.deco) existing.deco = msg.deco;
+      existing.name = name; existing.connected = true; cancelDisconnectTimer(pid);
+      if (msg.deco) existing.deco = msg.deco;
     }
     host.conns[pid] = conn;
     host.connPid[conn.peer] = pid;
@@ -2466,6 +2502,7 @@ function hostKickPlayer(id, skipConfirm){
   var p = playerById(G, id);
   if (!p) return;
   if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
+  cancelDisconnectTimer(id);
   try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
   delete host.conns[id];
   var wasParent = G.parentId === id;
@@ -2482,6 +2519,11 @@ function hostKickPlayer(id, skipConfirm){
   if (G.currentQ) G.currentQ.answeredBy = G.currentQ.answeredBy.filter(function(x){ return x !== id; });
   if (G.phase === "lobby"){
     if (wasParent) G.parentId = me.id;
+    broadcast();
+    return;
+  }
+  if (G.phase === "result" || G.phase === "finalResult" || G.phase === "parentPick"){
+    /* ラウンド終了後・親決め中はやり直さず、退室として外すだけ */
     broadcast();
     return;
   }
@@ -2508,8 +2550,14 @@ function onGuestDisconnect(conn){
   delete host.connPid[conn.peer];
   if (!pid || host.conns[pid] !== conn) return;
   delete host.conns[pid];
-  /* 退出・切断した人は完全に退出扱い（消える） */
-  hostKickPlayer(pid, true);
+  /* 切断即削除はしない。30秒は席・ポイント・状態を保持して復帰を待つ
+     （親・子の手番もそのまま。ホストのキックで即進めることもできる）。
+     30秒過ぎたら expireDisconnectedPlayer が退室扱いにして進行を進める。 */
+  var p = playerById(G, pid);
+  if (!p) return;
+  p.connected = false; p.gachaOpen = false;
+  scheduleDisconnectExpiry(pid);
+  broadcast();
 }
 
 /* ホストが切断したら後継者が部屋コードを引き継ぐ */
@@ -2532,6 +2580,8 @@ function becomeHost(attempt){
     host.pendingAnswers = me.backup.priv.pendingAnswers || {};
     host.reveals = me.backup.priv.reveals || {};
     host.childGuesses = me.backup.priv.childGuesses || {};
+    host.rejoinableIds = me.backup.priv.rejoinableIds || {};
+    host.disconnectTimers = {};
     host.conns = {}; host.connPid = {};
     G.hostId = me.id;
     G.players.forEach(function(p){
@@ -2541,6 +2591,8 @@ function becomeHost(attempt){
     });
     if (!Array.isArray(G.parentCandidates)) G.parentCandidates = [me.id];
     setupHostPeer(peer);
+    /* 旧ホストを含む切断中の人は、引き継ぎ時点から30秒復帰を待つ */
+    G.players.forEach(function(p){ if (!p.connected && !isCpuId(p.id)) scheduleDisconnectExpiry(p.id); });
     showBanner("ホストが切断したため、あなたがホストを引き継ぎました。");
     broadcast();
   });
@@ -2874,7 +2926,7 @@ function renderMembers(s){
     return '<span class="member' + (p.connected ? "" : " off") + '">' + avatarHtml(s, p.id, 36) +
       esc(p.name) + hostTagHtml(p, s) +
       (s.parentId === p.id && s.phase !== "lobby" && s.phase !== "parentPick" ? '<span class="tag-parent">親</span>' : '') +
-      (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
+      (!p.connected ? '<span class="tag-off">接続切れ</span>' : (p.pendingJoin ? '<span class="tag-off">次のラウンドから参加</span>' : '')) +
       memberStatusHtml(s, p) +
       '<span class="score">' + (s.scores[p.id] || 0) + '点</span>' +
       (me.isHost && !p.connected && p.id !== me.id
@@ -3259,7 +3311,7 @@ function phaseHtml(s){
     var winners = s.players.filter(function(p){ return (s.scores[p.id] || 0) === maxScore; });
     var htmlF = '<div class="result-wrap">' + confettiHtml(48) +
       '<h2 class="result-title">最終結果</h2>' +
-      '<p class="winner-label">' + (winners.length > 1 ? "同率優勝" : "優勝") + '</p>' +
+      '<p class="winner-label">' + (winners.length > 1 ? "同点優勝" : "優勝") + '</p>' +
       '<p class="winner-name">' + winners.map(function(p){ return esc(p.name); }).join("・") + 'さん！</p>' +
       '<p class="result-sub">' + maxScore + '点</p>' +
       rankingHtml(s, "最終順位") + (window.HubCoins ? HubCoins.html(s.coinAward) : '') + '</div>';

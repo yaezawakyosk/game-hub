@@ -734,7 +734,31 @@ try {
 var ui = { hintDraft:"", answerDraft:"", draftKey:"", lastPhaseKey:"", unlockTimer:null, unlockKey:"" };
 /* ホストだけが持つ非公開情報（お題・ヒントの中身・正誤） */
 var host = { conns:{}, connPid:{}, topic:"", hints:{}, answerWord:"", pendingCorrect:false,
-             usedWords:{}, guesserQueue:[], suspenseTimer:null, cpuTimers:{} };
+             usedWords:{}, guesserQueue:[], suspenseTimer:null, cpuTimers:{},
+             disconnectTimers:{}, rejoinableIds:{} };
+/* 切断後30秒は席・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
+   同じ部屋コードで再入室できる（次のお題から参加）。個人ポイントはない協力系。 */
+var DISCONNECT_GRACE_MS = 30000;
+function cancelDisconnectTimer(id){
+  if (host.disconnectTimers[id]){ clearTimeout(host.disconnectTimers[id]); delete host.disconnectTimers[id]; }
+}
+function scheduleDisconnectExpiry(id){
+  cancelDisconnectTimer(id);
+  host.disconnectTimers[id] = setTimeout(function(){
+    delete host.disconnectTimers[id];
+    expireDisconnectedPlayer(id);
+  }, DISCONNECT_GRACE_MS);
+}
+function expireDisconnectedPlayer(id){
+  if (!me.isHost || !G) return;
+  var p = playerById(G, id);
+  if (!p || p.connected || p.isCpu) return;
+  host.rejoinableIds[id] = p.name;
+  hostKickPlayer(id, true); /* 既存の退室処理で進行を進める */
+}
+function activatePendingPlayers(){
+  if (G) G.players.forEach(function(p){ p.pendingJoin = false; });
+}
 var G = null; /* 公開状態。お題とヒントの中身は含めず、配信時に個人別に足す */
 
 function $(id){ return document.getElementById(id); }
@@ -957,7 +981,7 @@ function broadcast(){
       host.conns[succ].send({ type:"backup", state:G, priv:{
         topic:host.topic, hints:host.hints, answerWord:host.answerWord,
         pendingCorrect:host.pendingCorrect, usedWords:host.usedWords,
-        guesserQueue:host.guesserQueue
+        guesserQueue:host.guesserQueue, rejoinableIds:host.rejoinableIds
       }});
     } catch(e){}
   }
@@ -1026,7 +1050,8 @@ function scheduleCpuPlayers(){
   });
 }
 function hintGiverIds(){
-  return G.players.map(function(p){ return p.id; }).filter(function(id){ return id !== G.guesserId; });
+  return G.players.filter(function(p){ return !p.pendingJoin; })
+    .map(function(p){ return p.id; }).filter(function(id){ return id !== G.guesserId; });
 }
 function clearSuspenseTimer(){ if (host.suspenseTimer){ clearTimeout(host.suspenseTimer); host.suspenseTimer=null; } }
 function scheduleSuspense(){
@@ -1043,6 +1068,7 @@ function hostKickPlayer(id, skipConfirm){
   var p = playerById(G, id);
   if (!p || p.isCpu) return;
   if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
+  cancelDisconnectTimer(id);
   p.gachaOpen = false;
   try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
   delete host.conns[id];
@@ -1077,6 +1103,11 @@ function hostStartGame(){
   if (ids.length < MIN_PLAYERS) return;
   G.coinAward = null;
   G.notice = "";
+  activatePendingPlayers();
+  G.players.forEach(function(p){
+    if (!p.connected && !p.isCpu){ host.rejoinableIds[p.id] = p.name; cancelDisconnectTimer(p.id); }
+  });
+  G.players = G.players.filter(function(p){ return p.connected || p.isCpu; });
   host.guesserQueue = G.solo
     ? [me.id].concat(shuffle(ids.filter(function(id){ return id!==me.id; })))
     : shuffle(ids);
@@ -1088,7 +1119,11 @@ function hostStartGame(){
 }
 function hostBeginRound(){
   clearSuspenseTimer();
+  activatePendingPlayers(); /* 再入室者は次のお題から参加 */
   host.guesserQueue = host.guesserQueue.filter(function(id){ return !!playerById(G,id); });
+  G.players.forEach(function(p){
+    if (host.guesserQueue.indexOf(p.id) < 0) host.guesserQueue.push(p.id);
+  });
   if (!host.guesserQueue.length) host.guesserQueue = G.players.map(function(p){ return p.id; });
   G.guesserId = host.guesserQueue[(G.round - 1) % host.guesserQueue.length];
   G.guesserName = playerName(G, G.guesserId);
@@ -1178,6 +1213,7 @@ function hostBackToLobby(notice){
   G.solo = !!solo;
   G.hostId = me.id;
   G.players = players; G.genreId = genreId; G.questionsSetting = questionsSetting;
+  activatePendingPlayers();
   host.topic = ""; host.hints = {}; host.answerWord = ""; host.pendingCorrect = false;
   broadcast();
 }
@@ -1194,7 +1230,8 @@ function hostHandleAction(pid, msg){
     if ([5,10,15,20].indexOf(msg.value) >= 0){ G.questionsSetting = msg.value; broadcast(); }
   }
   else if (msg.type==="start" && pid===me.id){ hostStartGame(); }
-  else if (msg.type==="hint" && G.phase==="hint" && pid!==G.guesserId && playerById(G,pid)){
+  else if (msg.type==="hint" && G.phase==="hint" && pid!==G.guesserId && playerById(G,pid)
+      && !playerById(G,pid).pendingJoin){
     if (host.hints[pid]) return;
     var ch = String(msg.char == null ? "" : msg.char).trim();
     if (!isValidHint(ch, host.topic)) return;
@@ -1338,20 +1375,23 @@ function setupHostPeer(peer){
         var pid = String(msg.playerId || conn.peer);
         var name2 = String(msg.name || "ゲスト").slice(0,12) || "ゲスト";
         var existing = playerById(G, pid);
-        if (!existing && G.phase !== "lobby"){
+        if (!existing && G.phase !== "lobby" && !host.rejoinableIds[pid]){
           conn.send({ type:"reject", reason:"ゲームが始まっているため入室できません。" });
           setTimeout(function(){ try{conn.close();}catch(e){} }, 300);
           return;
         }
-        if (!existing && connectedIds(G).length >= MAX_PLAYERS){
+        if (!existing && G.players.length >= MAX_PLAYERS){
           conn.send({ type:"reject", reason:"部屋が満員です（最大"+MAX_PLAYERS+"人）。" });
           setTimeout(function(){ try{conn.close();}catch(e){} }, 300);
           return;
         }
         host.conns[pid] = conn;
         host.connPid[conn.peer] = pid;
-        if (existing){ existing.name = name2; existing.connected = true;  if (msg.deco) existing.deco = msg.deco; }
-        else G.players.push({ id:pid, name:name2, connected:true, deco:msg.deco||null });
+        if (existing){ existing.name = name2; existing.connected = true; cancelDisconnectTimer(pid); if (msg.deco) existing.deco = msg.deco; }
+        else {
+          delete host.rejoinableIds[pid];
+          G.players.push({ id:pid, name:name2, connected:true, deco:msg.deco||null, pendingJoin:G.phase !== "lobby" });
+        }
         conn.send({ type:"welcome", yourId:pid, roomCode:me.roomCode });
         broadcast();
       } else {
@@ -1366,8 +1406,14 @@ function setupHostPeer(peer){
       /* 再接続済みの新しい接続がある場合、古い接続のcloseで消さない */
       if (host.conns[pid] && host.conns[pid] !== conn) return;
       delete host.conns[pid];
-      /* 退出・切断した人は完全に退出扱い（消える） */
-      hostKickPlayer(pid, true);
+      /* 切断即削除はしない。30秒は席・状態を保持して復帰を待つ
+         （ヒント・回答の手番もそのまま。ホストのキックで即進めることもできる）。
+         30秒過ぎたら expireDisconnectedPlayer が退室扱いにして進行を進める。 */
+      var p = playerById(G, pid);
+      if (!p) return;
+      p.connected = false; p.gachaOpen = false;
+      scheduleDisconnectExpiry(pid);
+      broadcast();
     });
   });
 }
@@ -1469,6 +1515,8 @@ function becomeHost(attempt){
     host.pendingCorrect = !!me.backup.priv.pendingCorrect;
     host.usedWords = me.backup.priv.usedWords || {};
     host.guesserQueue = me.backup.priv.guesserQueue || [];
+    host.rejoinableIds = me.backup.priv.rejoinableIds || {};
+    host.disconnectTimers = {};
     host.conns = {}; host.connPid = {};
     var old = playerById(G, G.hostId);
     if (old){ old.connected = false; old.gachaOpen = false; }
@@ -1476,6 +1524,8 @@ function becomeHost(attempt){
     var self = playerById(G, me.id);
     if (self) self.connected = true;
     setupHostPeer(peer);
+    /* 旧ホストを含む切断中の人は、引き継ぎ時点から30秒復帰を待つ */
+    G.players.forEach(function(p){ if (!p.connected && !p.isCpu) scheduleDisconnectExpiry(p.id); });
     showBanner("ホストが切断したため、あなたがホストを引き継ぎました。");
     if ((G.phase==="hint" || G.phase==="guess" || G.phase==="suspense" || G.phase==="result")
         && connectedIds(G).length < MIN_PLAYERS){

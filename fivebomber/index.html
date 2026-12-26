@@ -6318,6 +6318,43 @@ var conns = {};
 var state = null;        /* ホスト時は全状態、ゲスト時は受信した表示用状態 */
 var viewState = null;    /* 描画用（答えを伏せたビュー） */
 var backupState = null;  /* 後継者用バックアップ（全文） */
+var backupRejoinableIds = null;
+/* 切断後30秒は席・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
+   同じ部屋コードで再入室できる（次の問題から席に参加）。個人ポイントはない協力系。
+   IDは再読み込みで変わるため名前でも照合する。 */
+var DISCONNECT_GRACE_MS = 30000;
+var disconnectTimers = {};
+var rejoinableIds = {}; /* playerId -> 名前 */
+function cancelDisconnectTimer(id){
+  if(disconnectTimers[id]){ clearTimeout(disconnectTimers[id]); delete disconnectTimers[id]; }
+}
+function scheduleDisconnectExpiry(id){
+  cancelDisconnectTimer(id);
+  disconnectTimers[id] = setTimeout(function(){
+    delete disconnectTimers[id];
+    expireDisconnectedPlayer(id);
+  }, DISCONNECT_GRACE_MS);
+}
+function expireDisconnectedPlayer(id){
+  if(!isHost || !state) return;
+  var p = playerById(state, id);
+  if(!p || p.online) return;
+  rejoinableIds[id] = p.name;
+  kickPlayer(id); /* 既存の退室処理で席を担当し直して進行を進める */
+}
+function rejoinableKey(pid, name){
+  if(rejoinableIds[pid]) return pid;
+  var keys = Object.keys(rejoinableIds);
+  for(var i=0;i<keys.length;i++) if(rejoinableIds[keys[i]] === name) return keys[i];
+  return null;
+}
+/* 再入室者を次の問題から席に入れる（5席を全員で担当し直す） */
+function activatePendingPlayers(){
+  if(!state || !state.players.some(function(p){ return p.pendingJoin; })) return;
+  state.players.forEach(function(p){ p.pendingJoin = false; });
+  var ids = state.players.map(function(p){ return p.id; });
+  if(ids.length) state.seatPlayerIds = [0,1,2,3,4].map(function(i){ return ids[i % ids.length]; });
+}
 var busy = false;
 var reconnecting = false;
 var reconnectTimer = null;
@@ -6436,7 +6473,7 @@ function broadcast(){
     if(c && c.open){
       try{ c.send({ type:"state", state:sanitizeFor(state,pid) }); }catch(e){}
       if(pid === state.successorId){
-        try{ c.send({ type:"backup", state:clone(state) }); }catch(e){}
+        try{ c.send({ type:"backup", state:clone(state), rejoinableIds:clone(rejoinableIds) }); }catch(e){}
       }
     }
   });
@@ -6550,6 +6587,7 @@ function memberListHtml(st){
   var html = st.players.map(function(p){
     var status = "";
     if(!p.online) status = '<span class="m-status off">接続切れ</span>';
+    else if(p.pendingJoin) status = '<span class="m-status off">次の問題から参加</span>';
     else if(p.gachaOpen) status = '<span class="m-status gacha">ガチャ中</span>';
     var kick = (isHost && !p.online && p.id !== myId)
       ? '<button class="kick-btn" type="button" data-kick="' + esc(p.id) + '">キック</button>' : "";
@@ -6802,6 +6840,7 @@ function hostStartGame(){
   if(!soloMode && state.players.length !== MAX_PLAYERS) return;
   if(state.players.some(function(p){ return !p.online; })) return;
   if(state.players.some(function(p){ return p.gachaOpen; })) return;
+  state.players.forEach(function(p){ p.pendingJoin = false; });
   audio();
   state.gameSeq++;
   var picked = pickQuestions(state.settings.qCount, state.settings.mode);
@@ -6829,6 +6868,7 @@ function hostBeginQuestion(){
   broadcast();
 }
 function beginQuestionState(){
+  activatePendingPlayers(); /* 再入室者は次の問題から参加 */
   var full = QUESTIONS[state.questionIndices[state.qIndex]];
   var qText = full.q;
   if(state.settings.mode === "hyper"){
@@ -6903,9 +6943,11 @@ function hostNext(){
     state.phase = "final";
     pushEvent("info", "最終結果！");
   }else if(state.settings.orderMode === "fixed"){
+    activatePendingPlayers();
     state.order = state.fixedOrder.slice();
     beginQuestionState();
   }else{
+    activatePendingPlayers();
     state.order = shuffle([0,1,2,3,4]);
     state.seat = 0; state.given = []; state.current = null;
     state.phase = "order";
@@ -6915,6 +6957,7 @@ function hostNext(){
 function hostReturnLobby(){
   if(!isHost || !state) return;
   clearTimeout(hostTimeoutTimer);
+  state.players.forEach(function(p){ p.pendingJoin = false; });
   state.phase = "lobby";
   state.current = null; state.seat = 0; state.given = [];
   state.usedIndices = {}; state.coinAward = null; state.lastAnswer = null;
@@ -6988,6 +7031,8 @@ function backToEntry(msg){
   if(msg) $("entry-error").textContent = msg;
 }
 function cleanupPeer(){
+  Object.keys(disconnectTimers).forEach(cancelDisconnectTimer);
+  rejoinableIds = {};
   stopTimeSync();
   Object.keys(conns).forEach(function(k){ try{ conns[k].close(); }catch(e){} });
   conns = {};
@@ -7109,6 +7154,7 @@ function connectToHost(callback){
       finish(true);
     }else if(data.type === "backup"){
       backupState = data.state;
+      backupRejoinableIds = data.rejoinableIds || null;
     }else if(data.type === "joinError"){
       finish(false, data.message);
     }else if(data.type === "kicked"){
@@ -7187,12 +7233,14 @@ function handleJoin(conn, data){
     state.players.forEach(function(p){ if(!p.online && p.name === name) offlineSame = p; });
     if(offlineSame){
       var oldId = offlineSame.id;
+      cancelDisconnectTimer(oldId);
       offlineSame.id = pid;
       state.seatPlayerIds = state.seatPlayerIds.map(function(id){ return id === oldId ? pid : id; });
       existing = offlineSame;
     }
   }
   if(existing){
+    cancelDisconnectTimer(pid);
     existing.online = true; existing.name = name; existing.gachaOpen = false;
     if(data.deco) existing.deco = data.deco;
     conn._playerId = pid; conns[pid] = conn;
@@ -7200,7 +7248,8 @@ function handleJoin(conn, data){
     broadcast();
     return;
   }
-  if(state.phase !== "lobby"){
+  var rejoinKey = rejoinableKey(pid, name);
+  if(state.phase !== "lobby" && !rejoinKey){
     try{ conn.send({ type:"joinError", message:"ゲームが始まっている部屋には入室できません。" }); }catch(e){}
     setTimeout(function(){ try{ conn.close(); }catch(e){} }, 300);
     return;
@@ -7210,7 +7259,10 @@ function handleJoin(conn, data){
     setTimeout(function(){ try{ conn.close(); }catch(e){} }, 300);
     return;
   }
-  state.players.push(makePlayer(pid, name, data.deco || null));
+  if(rejoinKey) delete rejoinableIds[rejoinKey];
+  var newPlayer = makePlayer(pid, name, data.deco || null);
+  if(state.phase !== "lobby") newPlayer.pendingJoin = true; /* 次の問題まで観戦 */
+  state.players.push(newPlayer);
   conn._playerId = pid; conns[pid] = conn;
   pushEvent("info", name + "が入室しました。");
   broadcast();
@@ -7222,6 +7274,8 @@ function handlePlayerGone(p, disconnected){
     pushEvent("info", p.name + "が退室しました。");
   }else{
     p.online = false; p.gachaOpen = false;
+    /* 30秒復帰しなければ退室扱い（爆弾タイマーは通常通り進む） */
+    scheduleDisconnectExpiry(p.id);
     pushEvent("info", p.name + (disconnected ? "の接続が切れました。" : "が退室しました。"));
   }
   broadcast();
@@ -7230,6 +7284,7 @@ function kickPlayer(pid){
   if(!isHost || !state) return;
   var p = playerById(state, pid);
   if(!p || p.online || pid === myId) return;
+  cancelDisconnectTimer(pid);
   state.players = state.players.filter(function(x){ return x.id !== pid; });
   if(conns[pid]){
     try{ conns[pid].send({ type:"kicked" }); }catch(e){}
@@ -7275,6 +7330,9 @@ function becomeHost(){
   if(oldPeer){ try{ oldPeer.destroy(); }catch(e){} }
   state = clone(backupState);
   backupState = null;
+  rejoinableIds = backupRejoinableIds || {};
+  backupRejoinableIds = null;
+  disconnectTimers = {};
   /* beginAt 等は旧ホストの時計なので、新ホスト（自分）の時計へ換算する */
   var clockShift = Date.now() - hostNow();
   if(state.beginAt) state.beginAt += clockShift;
@@ -7287,6 +7345,8 @@ function becomeHost(){
   isHost = true;
   conns = {};
   reconnecting = false;
+  /* 旧ホストを含む切断中の人は、引き継ぎ時点から30秒復帰を待つ */
+  state.players.forEach(function(p){ if(!p.online) scheduleDisconnectExpiry(p.id); });
   pushEvent("info", "ホストが切り替わりました。新しいホストは" + myName + "です。");
   var attempts = 0;
   function tryHost(){
