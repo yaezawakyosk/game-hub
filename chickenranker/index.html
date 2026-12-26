@@ -3256,8 +3256,9 @@ function createRoom(){
     });
   })();
 }
-function joinRoom(code){
-  if(entryBusy||!requireName())return;
+function joinRoom(code,attempt){
+  attempt=attempt||0;
+  if((entryBusy&&!attempt)||!requireName())return;
   if(typeof Peer==="undefined"){$("home-error").textContent="通信ライブラリを読み込めませんでした。ネット接続を確認してね。";return;}
   roomCode=code;setEntryBusy(true);
   peer=new Peer({debug:0});
@@ -3273,6 +3274,13 @@ function joinRoom(code){
   });
   peer.on("error",err=>{
     if(joined||reconnecting)return;
+    /* 一時エラーは新しいPeerで再試行する（ホスト再接続中・経路切替の途中など）。 */
+    if(err&&["unavailable-id","peer-unavailable","network","socket-error","socket-closed","server-error"].includes(err.type)&&attempt<5){
+      clearTimeout(timeout);cleanupPeer();
+      $("home-error").textContent="接続しています…（再試行中）";
+      setTimeout(()=>joinRoom(code,attempt+1),1500);
+      return;
+    }
     clearTimeout(timeout);cleanupPeer();setEntryBusy(false);
     $("home-error").textContent="入室できませんでした（"+peerErrorText(err)+"）。コードを確認してね。";
   });
