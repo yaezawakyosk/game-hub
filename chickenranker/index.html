@@ -1784,6 +1784,7 @@ body.my-turn[data-pattern="a"] #cands{
 .member-row .m-status{font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.16)}
 .member-row.offline{opacity:.55}
 .kick-btn{margin-left:auto;padding:4px 12px;border-radius:999px;border:1px solid rgba(255,120,120,.7);background:rgba(120,20,30,.55);color:#ffd7dd;font-weight:800;cursor:pointer}
+.pl .kick-btn{display:block;margin:4px auto 2px;padding:2px 10px;font-size:11px;position:relative;z-index:1}
 .segmented button:disabled{opacity:.55;cursor:default}
 #btn-start:disabled{opacity:.45;cursor:not-allowed}
 .pl .face .hub-icon-wrap,.member-row .avatar .hub-icon-wrap,.startFxIcon .avatar .hub-icon-wrap{width:100%;height:100%}
@@ -2184,7 +2185,7 @@ let toastTimer=null;
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.opacity="1";clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.opacity="0",1800);}
 function syncHubName(){}
 function enterLobby(host,code){isHost=host;roomCode=code;$("room-code-text").textContent=code;renderLobby();showScreen("screen-lobby");}
-function lobbyMembers(){return roomState?roomState.players.map(p=>({id:p.id,name:p.name,deco:p.deco,online:p.online,gachaOpen:p.gachaOpen,host:p.id===roomState.hostId})):[];}
+function lobbyMembers(){return roomState?roomState.players.filter(p=>!p.left).map(p=>({id:p.id,name:p.name,deco:p.deco,online:p.online,gachaOpen:p.gachaOpen,host:p.id===roomState.hostId})):[];}
 function renderLobby(){
   const members=lobbyMembers();
   $("room-code-text").textContent=roomCode||"------";
@@ -2214,14 +2215,14 @@ function renderLobby(){
   const n=members.length,offline=members.some(m=>!m.online),gacha=members.some(m=>m.gachaOpen);
   if(!isHost){btn.disabled=true;btn.textContent="ホスト待ち…";err.textContent="";}
   else if(n<2){btn.disabled=true;btn.textContent="2人必要です";err.textContent="2〜6人で開始できるよ（現在"+n+"人）。";}
-  else if(offline){btn.disabled=true;btn.textContent="ゲーム開始";err.textContent="切断中のプレイヤーがいるよ。再接続を待つか、キックしてね。";}
+  else if(offline){btn.disabled=true;btn.textContent="ゲーム開始";err.textContent="切断中のプレイヤーがいるよ。30秒で退室扱いになるよ。再接続を待つか、キックしてね。";}
   else if(gacha){btn.disabled=true;btn.textContent="ガチャを開いている人がいます";err.textContent="";}
   else{btn.disabled=false;btn.textContent="ゲーム開始";err.textContent="";}
 }
 /* ===== ゲーム状態 ===== */
 let settings={order:"points",special:false,end:"immediate",games:5,quit:true};
 let round=0,matchThemes=[],theme=null,alive=[],roundOrder=[],used=new Set(),opened=new Set(),turnPos=0,busy=false;
-let quitSet=new Set(),deadSet=new Set(),retiredSet=new Set(),openedBy={},answeredCount=[],bonusDone=false;
+let quitSet=new Set(),deadSet=new Set(),retiredSet=new Set(),pendingSet=new Set(),openedBy={},answeredCount=[],bonusDone=false,roundOver=false;
 let specialRounds=[];let matchBoards=[],tiebreakBoard=null;
 let peeked=new Set(),answerReveal=false,revealNextAction=null;
 let totalScore=[],roundScore=[],gamePts=[],gameDobon=[],bonusCount=[];
@@ -2340,16 +2341,16 @@ function renderPlayers(gainIdx,gainPts,bonusIdxs){
     const inGame=!tiebreak||tiebreak.participants.includes(i);
     const cur=!introActive&&!answerReveal&&inGame&&!isQuit&&!isDead&&alive.length&&alive[turnPos%alive.length]===i;
     const gain=gainIdx===i?gainPts:(bonusIdxs&&bonusIdxs.includes(i)?bonusPts():null);
-    const sub=tiebreak?(inGame?`タイブレーク ${tiebreak.score[i]}pt`:"観戦"):`このゲーム ${roundScore[i]>=0?"+":""}${roundScore[i]}pt`;
+    const sub=pendingSet.has(i)&&!tiebreak?"次のゲームから参加":tiebreak?(inGame?`タイブレーク ${tiebreak.score[i]}pt`:"観戦"):`このゲーム ${roundScore[i]>=0?"+":""}${roundScore[i]}pt`;
     return `<div class="pl ${isDead?"dead":isQuit?"quit":""} ${cur?"turn":""}" id="pl${i}" ${inGame?"":'style="opacity:.35"'}><div class="water"></div>
       ${roundOrder.includes(i)?`<div class="orderBadge">${roundOrder.indexOf(i)+1}番目</div>`:""}
       ${isDead?'<div class="deadBadge">脱落</div>':isQuit?'<div class="quitBadge">終了</div>':""}
       ${gain!=null?`<div class="gain ${gain<0?"neg":""}">${gain>=0?"+":""}${gain}pt</div>`:""}
       ${liveIdx===i?`<div class="turnBadge ${i===myIdx?"me":""}">${i===myIdx?"あなたの番！":"この人の番"}</div>`:""}
-      <div class="face">${playerIconHTML(p,54)}</div>${p.online===false?'<div class="deadBadge">接続切れ</div>':""}
+      <div class="face">${playerIconHTML(p,54)}</div>${p.left?'<div class="deadBadge">退室</div>':p.online===false?'<div class="deadBadge">接続切れ</div>':""}
       <div class="nm">${esc(p.name)}</div>
       <div class="score">${totalScore[i]}<small> pt</small></div>
-      <div class="rscore">${sub}</div></div>`;
+      <div class="rscore">${sub}</div>${isHost&&p.online===false&&!p.left&&p.id&&p.id!==myId?`<button class="kick-btn" type="button" data-kick="${esc(p.id)}">キック</button>`:""}</div>`;
   }).join("");
 }
 function updateQuitBtn(){
@@ -2630,13 +2631,13 @@ function startMatch(payload){
   cancelStartFx();
   settings={order:payload.settings.order,special:payload.settings.special,end:payload.settings.end,quit:payload.settings.quit!==false,games:[5,10,15].includes(+payload.settings.games)?+payload.settings.games:5};
   ROUNDS=settings.games;
-  PLAYERS=payload.players.map(p=>({id:p.id,name:p.name,deco:p.deco||null,online:p.online!==false,cpu:false,color:"#4361ee"}));
+  PLAYERS=payload.players.map(p=>({id:p.id,name:p.name,deco:p.deco||null,online:p.online!==false,left:false,cpu:false,color:"#4361ee"}));
   myIdx=Math.max(0,PLAYERS.findIndex(p=>p.id===myId));
   const n=PLAYERS.length;
   matchThemes=payload.themeTitles.map(t=>THEMES.find(x=>x.title===t)).filter(Boolean);
   specialRounds=payload.specialRounds||[];matchBoards=payload.boards||[];tiebreakBoard=null;
   totalScore=Array(n).fill(0);bonusCount=Array(n).fill(0);
-  gamePts=[];gameDobon=[];round=0;tiebreak=null;specialUsed=false;retiredSet=new Set();
+  gamePts=[];gameDobon=[];round=0;tiebreak=null;specialUsed=false;retiredSet=new Set();pendingSet=new Set();roundOver=true;
   peeked=new Set();exitAnswerReveal();
   initialOrder=payload.initialOrder.slice();
   $("overlay").classList.remove("show");
@@ -2665,6 +2666,8 @@ function setupBoard(){
   renderBoard();fitAll();
 }
 function startRound(){
+  /* 再入室者はこのゲームから参加する（観戦は前ゲームまで） */
+  pendingSet=new Set();roundOver=false;
   theme=matchThemes[round];
   alive=orderForRound(round,totalScore,initialOrder,settings).filter(i=>!retiredSet.has(i));roundOrder=alive.slice();
   used=new Set();opened=new Set();quitSet=new Set();deadSet=new Set();
@@ -2820,6 +2823,7 @@ function standings(){
     .sort((a,b)=>b.total-a.total);
 }
 function showResult(championIdx,note){
+  roundOver=true;
   stopTimer();busy=true;exitAnswerReveal();$("overlay").classList.remove("show");
   $("resultTitle").textContent=championIdx!=null?`優勝は ${PLAYERS[championIdx].name}！`:"決着つかず";
   $("resultSub").textContent=note||"";
@@ -2845,6 +2849,7 @@ function showResult(championIdx,note){
   sWin();
 }
 function endRound(kind,survivors){
+  roundOver=true;
   turnLive=false;
   stopTimer();
   let bonusNames=[];
@@ -2897,6 +2902,7 @@ function endRound(kind,survivors){
 }
 /* タイブレーク: 指名順=生存ボーナス回数順（特殊含む）。同数はランダム */
 function startTiebreak(payload){
+  roundOver=false;
   cancelStartFx();
   const participants=payload.participants;
   theme=THEMES.find(t=>t.title===payload.themeTitle)||THEMES[0];
@@ -2940,6 +2946,7 @@ function nominateNext(){
   }
 }
 function endTiebreak(championIdx,kind){
+  roundOver=true;
   turnLive=false;
   stopTimer();busy=true;
   renderBoard();renderPlayers();updateQuitBtn();
@@ -2971,30 +2978,79 @@ let actionSeq=0,lastActionSeq=0,matchStarted=false;
 const clone=o=>JSON.parse(JSON.stringify(o));
 function myDeco(){try{return (window.HubAvatar&&HubAvatar.myDeco)?HubAvatar.myDeco():null;}catch(e){return null;}}
 function playerById(id){return roomState?roomState.players.find(p=>p.id===id)||null:null;}
-function successorOf(){if(!roomState)return null;const p=roomState.players.find(p=>p.online&&p.id!==roomState.hostId);return p?p.id:null;}
+function successorOf(){if(!roomState)return null;const p=roomState.players.find(p=>p.online&&!p.left&&p.id!==roomState.hostId);return p?p.id:null;}
+/* 切断後30秒は席・ポイント・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
+   同じ部屋コードで再入室できる（ポイント初期化・次のゲームから参加、それまで観戦）。
+   キックされた人は途中再入室できない（ロビーに戻れば再入室可）。他ゲームと共通。 */
+const DISCONNECT_GRACE_MS=30000;
+let disconnectTimers={};
+function ensureRoomFields(st){
+  if(!st)return st;
+  st.kickedIds=st.kickedIds||[];st.kickedNames=st.kickedNames||[];st.rejoinable=st.rejoinable||[];
+  st.players.forEach(p=>{if(p.left==null)p.left=false;if(p.joiningNextRound==null)p.joiningNextRound=false;if(p.disconnectedAt===undefined)p.disconnectedAt=null;});
+  return st;
+}
+function newRoomPlayer(pid,name,deco){
+  return {id:pid,name:name,deco:deco||null,online:true,gachaOpen:false,left:false,joiningNextRound:false,disconnectedAt:null};
+}
+function cancelDisconnectTimer(id){
+  if(disconnectTimers[id]){clearTimeout(disconnectTimers[id]);delete disconnectTimers[id];}
+}
+function clearDisconnectTimers(){Object.keys(disconnectTimers).forEach(cancelDisconnectTimer);}
+function scheduleDisconnectExpiry(id){
+  cancelDisconnectTimer(id);
+  const p=playerById(id);
+  const elapsed=p&&p.disconnectedAt?Date.now()-p.disconnectedAt:0;
+  disconnectTimers[id]=setTimeout(()=>{
+    delete disconnectTimers[id];
+    expireDisconnectedPlayer(id);
+  },Math.max(0,DISCONNECT_GRACE_MS-elapsed));
+}
+function expireDisconnectedPlayer(id){
+  if(!isHost||!roomState)return;
+  ensureRoomFields(roomState);
+  const p=playerById(id);
+  if(!p||p.online||p.left)return;
+  if(roomState.phase==="lobby"){
+    /* ロビーではメンバーから外して開始できるようにする。
+       再入室権は残し、開始後に戻ってきたら次のゲームから参加できる */
+    roomState.players=roomState.players.filter(x=>x.id!==id);
+    if(!roomState.rejoinable.some(r=>r.id===id||r.name===p.name))roomState.rejoinable.push({id:id,name:p.name});
+    broadcastRoom();toast(p.name+"が退室しました");return;
+  }
+  p.left=true;p.gachaOpen=false;p.disconnectedAt=null;p.joiningNextRound=false;
+  broadcastRoom();toast(p.name+"が退室扱いになりました");
+  const idx=PLAYERS.findIndex(x=>x.id===id);
+  if(matchStarted&&idx>=0)hostBroadcastAction({kind:"retire",idx});
+}
 function newRoomState(code){
   return {phase:"lobby",roomCode:code,hostId:myId,successorId:null,
-    players:[{id:myId,name:myName,deco:myDeco(),online:true,gachaOpen:false}],
-    settings:clone(lobbySettings),coinAward:null,gameSeq:0};
+    players:[newRoomPlayer(myId,myName,myDeco())],
+    settings:clone(lobbySettings),coinAward:null,gameSeq:0,kickedIds:[],kickedNames:[],rejoinable:[]};
 }
 function broadcastRoom(){
   if(!isHost||!roomState)return;
   roomState.successorId=successorOf();
   lobbySettings=clone(roomState.settings);
+  if(matchStarted&&PLAYERS.length){
+    PLAYERS.forEach(p=>{const rp=roomState.players.find(x=>x.id===p.id);if(rp){p.deco=rp.deco;p.online=rp.online;p.name=rp.name;p.left=!!rp.left;}});
+    if(document.getElementById("screen-game").classList.contains("active"))renderPlayers();
+  }
   if(roomState.phase==="lobby")renderLobby();
   Object.values(conns).forEach(c=>{if(c&&c.open){try{c.send({type:"room",state:clone(roomState)});}catch(e){}}});
 }
 function applyRoomState(st){
   const wasPhase=roomState?roomState.phase:null;
-  roomState=st;roomCode=st.roomCode;lobbySettings=clone(st.settings);
+  roomState=ensureRoomFields(st);roomCode=st.roomCode;lobbySettings=clone(st.settings);
   isHost=st.hostId===myId;
   /* 装備・オンライン状態をゲーム側プレイヤーへ反映 */
   if(matchStarted&&PLAYERS.length){
-    PLAYERS.forEach(p=>{const rp=st.players.find(x=>x.id===p.id);if(rp){p.deco=rp.deco;p.online=rp.online;p.name=rp.name;}});
+    PLAYERS.forEach(p=>{const rp=st.players.find(x=>x.id===p.id);if(rp){p.deco=rp.deco;p.online=rp.online;p.name=rp.name;p.left=!!rp.left;}});
     if(document.getElementById("screen-game").classList.contains("active"))renderPlayers();
   }
   if(st.phase==="lobby"){
-    matchStarted=false;cancelStartFx();stopTimer();tiebreak=null;exitAnswerReveal();
+    matchStarted=false;pendingSet=new Set();retiredSet=new Set();roundOver=false;
+    cancelStartFx();stopTimer();tiebreak=null;exitAnswerReveal();
     $("overlay").classList.remove("show");
     renderLobby();showScreen("screen-lobby");
   }else if(wasPhase==="lobby"||!matchStarted){
@@ -3054,7 +3110,12 @@ function hostAdvance(to,payload){
     const nominators=participants.slice().sort((a,b)=>bonusCount[b]-bonusCount[a]||Math.random()-.5);
     hostBroadcastAction({kind:"tiebreak",participants,themeTitle:theme.title,nominators,board:themeCandidates(theme)});
   }else if(to==="lobby"){
+    ensureRoomFields(roomState);
+    roomState.players=roomState.players.filter(p=>!p.left);
+    roomState.players.forEach(p=>{p.joiningNextRound=false;});
+    roomState.kickedIds=[];roomState.kickedNames=[];
     roomState.phase="lobby";roomState.coinAward=null;matchStarted=false;
+    pendingSet=new Set();retiredSet=new Set();roundOver=false;
     broadcastRoom();applyRoomState(clone(roomState));
   }else if(to==="again"){
     hostStartMatch();
@@ -3062,22 +3123,25 @@ function hostAdvance(to,payload){
 }
 function hostStartMatch(){
   if(!isHost||!roomState)return;
-  const n=roomState.players.length;
+  ensureRoomFields(roomState);
+  const active=roomState.players.filter(p=>!p.left);
+  const n=active.length;
   if(n<MIN_PLAYERS||n>MAX_PLAYERS)return;
-  if(roomState.players.some(p=>!p.online||p.gachaOpen))return;
+  if(active.some(p=>!p.online||p.gachaOpen))return;
   const games=roomState.settings.games;
   const pool=THEMES.filter(t=>!prevThemeTitles.has(t.title));
   const themes=shuffle(pool.length>=games+1?pool:THEMES).slice(0,games);
   prevThemeTitles=new Set(themes.map(t=>t.title));
   let specialDone=false;
   const specials=themes.map(()=>{const hit=!!(roomState.settings.special&&!specialDone&&Math.random()<.05);if(hit)specialDone=true;return hit;});
+  active.forEach(p=>{p.joiningNextRound=false;});
   roomState.phase="playing";roomState.coinAward=null;roomState.gameSeq++;
   broadcastRoom();
   hostBroadcastAction({kind:"start",payload:{
-    players:roomState.players.map(p=>({id:p.id,name:p.name,deco:p.deco,online:p.online})),
+    players:active.map(p=>({id:p.id,name:p.name,deco:p.deco,online:p.online})),
     settings:clone(roomState.settings),
     themeTitles:themes.map(t=>t.title),
-    initialOrder:shuffle(roomState.players.map((_,i)=>i)),
+    initialOrder:shuffle(active.map((_,i)=>i)),
     specialRounds:specials,boards:themes.map(t=>themeCandidates(t))}});
 }
 function applyAction(action,seq){
@@ -3092,38 +3156,90 @@ function applyAction(action,seq){
     tiebreak.positions[pIdx]=action.pos;tiebreak.nomIdx++;
     $("againBtn").style.display="";nominateNext();
   }
-  else if(action.kind==="nextRound"){exitAnswerReveal();$("overlay").classList.remove("show");round++;startRound();}
+  else if(action.kind==="nextRound"){exitAnswerReveal();$("overlay").classList.remove("show");if(roomState)roomState.players.forEach(p=>{p.joiningNextRound=false;});round++;startRound();}
+  else if(action.kind==="rejoin"){applyRejoin(action);}
+  else if(action.kind==="reconnect"){applyReconnect(action);}
   else if(action.kind==="tiebreak"){exitAnswerReveal();$("overlay").classList.remove("show");startTiebreak(action);}
   else if(action.kind==="result"){exitAnswerReveal();showResult(action.champion,action.note);}
   else if(action.kind==="retire"){applyRetire(action.idx);}
 }
 function applyRetire(idx){
-  retiredSet.add(idx);
-  const p=PLAYERS[idx];if(p)p.online=false;
-  if(!matchStarted||!alive.length){renderPlayers();return;}
-  const wasCurrent=alive.length&&curPlayer()===idx&&!introActive;
+  retiredSet.add(idx);pendingSet.delete(idx);
+  const p=PLAYERS[idx];if(p){p.online=false;p.left=true;}
+  if(!matchStarted){renderPlayers();return;}
+  if(tiebreak&&tiebreak.nomIdx<tiebreak.nominators.length
+     &&(tiebreak.participants.includes(idx)||tiebreak.nominators.includes(idx))){
+    /* 指名待ちで退室扱いになった人は指名・参加者から外して詰まらないようにする。
+       残りの指名位置は相対順を保って詰める（タイブレークのルール自体は変えない） */
+    const nomPos=tiebreak.nominators.indexOf(idx);
+    const wasCurrent=nomPos===tiebreak.nomIdx;
+    if(nomPos>=0&&nomPos<tiebreak.nomIdx)tiebreak.nomIdx--;
+    tiebreak.nominators=tiebreak.nominators.filter(i=>i!==idx);
+    tiebreak.participants=tiebreak.participants.filter(i=>i!==idx);
+    delete tiebreak.positions[idx];
+    Object.keys(tiebreak.positions)
+      .sort((a,b)=>tiebreak.positions[a]-tiebreak.positions[b])
+      .forEach((k,i)=>{tiebreak.positions[k]=i;});
+    renderPlayers();updateQuitBtn();
+    if(tiebreak.participants.length<=1){endTiebreak(tiebreak.participants.length?tiebreak.participants[0]:null,"last");return;}
+    if(wasCurrent||tiebreak.nomIdx>=tiebreak.nominators.length)nominateNext();
+    return;
+  }
+  if(roundOver||!alive.length){renderPlayers();updateQuitBtn();return;}
   const pos=alive.indexOf(idx);
   if(pos>=0&&!quitSet.has(idx)&&!deadSet.has(idx)){
     deadSet.add(idx);
+    const wasCurrent=curPlayer()===idx&&!introActive;
     if(wasCurrent){
       turnLive=false;stopTimer();busy=true;
       document.querySelectorAll(".cand").forEach(b=>b.disabled=true);
-      setTimeout(()=>{turnPos=alive.indexOf(idx);if(turnPos>=0)alive.splice(turnPos,1);
+      setTimeout(()=>{const at=alive.indexOf(idx);if(at>=0){alive.splice(at,1);turnPos=at;}
         if(afterRemoval())return;busy=false;nextTurn();},600);
     }else{
       alive.splice(pos,1);
-      if(afterRemoval())return;
+      if(pos<turnPos)turnPos--;
+      if(!alive.length||!introActive){if(afterRemoval())return;}
     }
   }
   renderPlayers();updateQuitBtn();
 }
+/* 退室扱い後の再入室: ポイント初期化で、次のゲームから参加（それまで観戦）。
+   席（PLAYERSの枠）が残っていればそこへ、なければ末尾に枠を足す */
+function applyRejoin(action){
+  let idx=action.idx;
+  if(action.append||idx>=PLAYERS.length){
+    idx=PLAYERS.length;
+    PLAYERS.push({id:action.pid,name:action.name,deco:action.deco||null,online:true,left:false,cpu:false,color:"#4361ee"});
+    totalScore.push(0);roundScore.push(0);bonusCount.push(0);answeredCount.push(0);
+    gamePts.forEach(g=>g.push(0));gameDobon.forEach(g=>g.push(false));
+    if(!initialOrder.includes(idx))initialOrder.push(idx);
+    if(tiebreak)tiebreak.score.push(0);
+  }else{
+    const p=PLAYERS[idx];if(!p)return;
+    p.id=action.pid;p.name=action.name;if(action.deco)p.deco=action.deco;p.online=true;p.left=false;
+    totalScore[idx]=0;roundScore[idx]=0;bonusCount[idx]=0;answeredCount[idx]=0;
+    gamePts.forEach(g=>{g[idx]=0;});gameDobon.forEach(g=>{g[idx]=false;});
+    Object.keys(openedBy).forEach(k=>{if(openedBy[k]===idx)delete openedBy[k];});
+  }
+  retiredSet.delete(idx);deadSet.delete(idx);quitSet.delete(idx);
+  if(matchStarted)pendingSet.add(idx);
+  if(myId===action.pid)myIdx=idx;
+  renderPlayers();updateQuitBtn();
+}
+/* 30秒以内の再接続: 席・ポイント・状態はそのまま。IDが変わった場合の付け替えだけ配信する */
+function applyReconnect(action){
+  const p=PLAYERS[action.idx];if(!p)return;
+  p.id=action.pid;p.name=action.name;if(action.deco)p.deco=action.deco;p.online=true;p.left=false;
+  if(myId===action.pid)myIdx=action.idx;
+  renderPlayers();
+}
 /* ---- スナップショット（再接続復帰用） ---- */
 function makeSnapshot(){
   return {roomState:clone(roomState),actionSeq,matchStarted,
-    settings,ROUNDS,PLAYERS:PLAYERS.map(p=>({id:p.id,name:p.name,deco:p.deco,online:p.online})),
+    settings,ROUNDS,PLAYERS:PLAYERS.map(p=>({id:p.id,name:p.name,deco:p.deco,online:p.online,left:!!p.left})),
     round,matchThemeTitles:matchThemes.map(t=>t.title),themeTitle:theme?theme.title:null,
     alive,roundOrder,used:[...used],opened:[...opened],turnPos,
-    quitSet:[...quitSet],deadSet:[...deadSet],retiredSet:[...retiredSet],
+    quitSet:[...quitSet],deadSet:[...deadSet],retiredSet:[...retiredSet],pendingSet:[...pendingSet],roundOver,
     openedBy,answeredCount,bonusDone,totalScore,roundScore,gamePts,gameDobon,bonusCount,
     initialOrder,isSpecial,specialUsed,specialRounds,matchBoards,tiebreakBoard,currentDecoys,candNames,
     tiebreak:tiebreak?{participants:tiebreak.participants,score:tiebreak.score,themeTitle:tiebreak.theme.title,nominators:tiebreak.nominators,positions:tiebreak.positions,nomIdx:tiebreak.nomIdx}:null,
@@ -3132,17 +3248,17 @@ function makeSnapshot(){
     result:document.getElementById("screen-result").classList.contains("active")?{title:$("resultTitle").textContent,sub:$("resultSub").textContent,table:$("resultTable").innerHTML}:null};
 }
 function applySnapshot(snap){
-  roomState=snap.roomState;roomCode=roomState.roomCode;lobbySettings=clone(roomState.settings);
+  roomState=ensureRoomFields(snap.roomState);roomCode=roomState.roomCode;lobbySettings=clone(roomState.settings);
   isHost=roomState.hostId===myId;lastActionSeq=snap.actionSeq||0;actionSeq=snap.actionSeq||0;
   matchStarted=!!snap.matchStarted;
   if(!matchStarted){renderLobby();showScreen("screen-lobby");return;}
   settings=snap.settings;ROUNDS=snap.ROUNDS;
-  PLAYERS=snap.PLAYERS.map(p=>({id:p.id,name:p.name,deco:p.deco,online:p.online,cpu:false,color:"#4361ee"}));
+  PLAYERS=snap.PLAYERS.map(p=>({id:p.id,name:p.name,deco:p.deco,online:p.online,left:!!p.left,cpu:false,color:"#4361ee"}));
   myIdx=Math.max(0,PLAYERS.findIndex(p=>p.id===myId));
   round=snap.round;matchThemes=snap.matchThemeTitles.map(t=>THEMES.find(x=>x.title===t)).filter(Boolean);
   theme=snap.themeTitle?THEMES.find(t=>t.title===snap.themeTitle):null;
   alive=snap.alive;roundOrder=snap.roundOrder;used=new Set(snap.used);opened=new Set(snap.opened);
-  turnPos=snap.turnPos;quitSet=new Set(snap.quitSet);deadSet=new Set(snap.deadSet);retiredSet=new Set(snap.retiredSet);
+  turnPos=snap.turnPos;quitSet=new Set(snap.quitSet);deadSet=new Set(snap.deadSet);retiredSet=new Set(snap.retiredSet);pendingSet=new Set(snap.pendingSet||[]);roundOver=!!snap.roundOver;
   openedBy=snap.openedBy;answeredCount=snap.answeredCount;bonusDone=snap.bonusDone;
   totalScore=snap.totalScore;roundScore=snap.roundScore;gamePts=snap.gamePts;gameDobon=snap.gameDobon;bonusCount=snap.bonusCount;
   initialOrder=snap.initialOrder;isSpecial=snap.isSpecial;specialUsed=snap.specialUsed;specialRounds=snap.specialRounds||[];matchBoards=snap.matchBoards||[];tiebreakBoard=snap.tiebreakBoard||null;
@@ -3214,6 +3330,7 @@ function peerErrorText(err){
   return t||"不明なエラー";
 }
 function cleanupPeer(){
+  clearDisconnectTimers();
   Object.values(conns).forEach(c=>{try{c.close();}catch(e){}});
   conns={};
   if(hostConn){try{hostConn.close();}catch(e){}hostConn=null;}
@@ -3298,7 +3415,7 @@ function connectToHost(callback){
       reconnecting=false;reconnectTries=0;hideReconnectBar();
       if(!matchStarted||data.state.phase==="lobby")applyRoomState(data.state);
       else{roomState=data.state;lobbySettings=clone(data.state.settings);
-        PLAYERS.forEach(p=>{const rp=data.state.players.find(x=>x.id===p.id);if(rp){p.deco=rp.deco;p.online=rp.online;}});
+        PLAYERS.forEach(p=>{const rp=data.state.players.find(x=>x.id===p.id);if(rp){p.deco=rp.deco;p.online=rp.online;p.name=rp.name;p.left=!!rp.left;}});
         renderPlayers();}
       finish(true);
     }else if(data.type==="snapshot"){
@@ -3349,63 +3466,120 @@ function hostAccept(conn){
 function handleJoin(conn,data){
   const pid=data.playerId,name=String(data.name||"").slice(0,12)||"ゲスト";
   if(!pid){try{conn.close();}catch(e){}return;}
-  let existing=playerById(pid);
-  if(!existing){
-    const offlineSame=roomState.players.find(p=>!p.online&&p.name===name);
-    if(offlineSame){
-      const oldId=offlineSame.id;offlineSame.id=pid;
-      const pl=PLAYERS.find(p=>p.id===oldId);if(pl)pl.id=pid;
-      existing=offlineSame;
-    }
+  ensureRoomFields(roomState);
+  const reject=msg=>{
+    try{conn.send({type:"joinError",message:msg});}catch(e){}
+    setTimeout(()=>{try{conn.close();}catch(e){}},300);
+  };
+  /* キックされた人は途中再入室できない（ロビーに戻れば入れる） */
+  if(roomState.phase!=="lobby"&&(roomState.kickedIds.includes(pid)||roomState.kickedNames.includes(name))){
+    reject("部屋から外されています。");return;
   }
+  let existing=playerById(pid);
+  if(!existing)existing=roomState.players.find(p=>(!p.online||p.left)&&p.name===name)||null;
   if(existing){
-    existing.online=true;existing.name=name;existing.gachaOpen=false;
+    const oldId=existing.id,wasLeft=!!existing.left;
+    if(wasLeft&&roomState.phase!=="lobby"
+       &&roomState.players.filter(p=>!p.left).length>=MAX_PLAYERS){
+      reject("部屋が満員です（最大"+MAX_PLAYERS+"人）。");return;
+    }
+    cancelDisconnectTimer(oldId);
+    if(conns[oldId]&&conns[oldId]!==conn){try{conns[oldId].close();}catch(e){}delete conns[oldId];}
+    existing.id=pid;existing.online=true;existing.name=name;existing.gachaOpen=false;existing.disconnectedAt=null;
     if(data.deco)existing.deco=data.deco;
     conn._playerId=pid;conns[pid]=conn;
+    if(wasLeft){
+      /* 退室扱い後の再入室はポイント初期化で次のゲームから参加 */
+      existing.left=false;existing.joiningNextRound=roomState.phase!=="lobby";
+      broadcastRoom();
+      if(matchStarted){
+        let idx=PLAYERS.findIndex(p=>p.id===oldId);
+        if(idx<0)idx=PLAYERS.findIndex((p,i)=>p.name===name&&retiredSet.has(i));
+        hostBroadcastAction({kind:"rejoin",idx:idx>=0?idx:PLAYERS.length,append:idx<0,pid:pid,name:name,deco:existing.deco});
+      }
+      try{conn.send({type:"snapshot",snapshot:makeSnapshot()});}catch(e){}
+      toast(name+(roomState.phase==="lobby"?"が再入室しました":"が再入室しました（次のゲームから参加）"));
+      return;
+    }
     broadcastRoom();
-    try{conn.send({type:"snapshot",snapshot:makeSnapshot()});}catch(e){}
+    if(matchStarted){
+      const idx=PLAYERS.findIndex(p=>p.id===oldId);
+      if(idx>=0)hostBroadcastAction({kind:"reconnect",idx:idx,pid:pid,name:name,deco:existing.deco});
+      try{conn.send({type:"snapshot",snapshot:makeSnapshot()});}catch(e){}
+    }
     toast(name+"が再接続しました");
     return;
   }
+  const rejoinIdx=roomState.rejoinable.findIndex(r=>r.id===pid||r.name===name);
   if(roomState.phase!=="lobby"){
-    try{conn.send({type:"joinError",message:"ゲームが始まっている部屋には入室できません。"});}catch(e){}
-    setTimeout(()=>{try{conn.close();}catch(e){}},300);return;
+    /* ロビーで退室扱いになった人だけ、開始後でも次のゲームから参加できる */
+    if(rejoinIdx<0){reject("ゲームが始まっている部屋には入室できません。");return;}
+    if(roomState.players.filter(p=>!p.left).length>=MAX_PLAYERS){
+      reject("部屋が満員です（最大"+MAX_PLAYERS+"人）。");return;
+    }
+    roomState.rejoinable.splice(rejoinIdx,1);
+    const np=newRoomPlayer(pid,name,data.deco);np.joiningNextRound=true;
+    roomState.players.push(np);
+    conn._playerId=pid;conns[pid]=conn;
+    broadcastRoom();
+    if(matchStarted)hostBroadcastAction({kind:"rejoin",idx:PLAYERS.length,append:true,pid:pid,name:name,deco:np.deco});
+    try{conn.send({type:"snapshot",snapshot:makeSnapshot()});}catch(e){}
+    toast(name+"が再入室しました（次のゲームから参加）");
+    return;
   }
-  if(roomState.players.length>=MAX_PLAYERS){
-    try{conn.send({type:"joinError",message:"部屋が満員です（最大6人）。"});}catch(e){}
-    setTimeout(()=>{try{conn.close();}catch(e){}},300);return;
+  if(roomState.players.filter(p=>!p.left).length>=MAX_PLAYERS){
+    reject("部屋が満員です（最大"+MAX_PLAYERS+"人）。");return;
   }
-  roomState.players.push({id:pid,name,deco:data.deco||null,online:true,gachaOpen:false});
+  if(rejoinIdx>=0)roomState.rejoinable.splice(rejoinIdx,1);
+  roomState.players.push(newRoomPlayer(pid,name,data.deco));
   conn._playerId=pid;conns[pid]=conn;
   broadcastRoom();
   toast(name+"が入室しました");
 }
 function handlePlayerGone(p,disconnected){
   if(!roomState)return;
+  ensureRoomFields(roomState);
   if(roomState.phase==="lobby"&&!disconnected){
+    cancelDisconnectTimer(p.id);
     roomState.players=roomState.players.filter(x=>x.id!==p.id);
     broadcastRoom();toast(p.name+"が退室しました");return;
   }
-  p.online=false;p.gachaOpen=false;
-  broadcastRoom();
-  toast(p.name+(disconnected?"の接続が切れました":"が退室しました"));
-  /* 自主退室は即リタイア。切断は再接続待ち（手番なら30秒タイマーでドボン扱い） */
-  if(!disconnected&&matchStarted){
-    const idx=PLAYERS.findIndex(x=>x.id===p.id);
-    if(idx>=0)hostBroadcastAction({kind:"retire",idx});
+  if(disconnected){
+    /* 切断即削除はしない。30秒は席・ポイント・状態を保持して復帰を待つ。
+       手番中でも回答タイマーはそのまま進む（時間切れは通常通りドボン扱い）。
+       30秒過ぎたら expireDisconnectedPlayer が退室扱いにする */
+    p.online=false;p.gachaOpen=false;
+    if(!p.left)p.disconnectedAt=Date.now();
+    broadcastRoom();
+    toast(p.name+"の接続が切れました");
+    if(!p.left)scheduleDisconnectExpiry(p.id);
+    return;
   }
+  /* 自主退室は即退室扱い。再入室はポイント初期化で次のゲームから参加できる */
+  cancelDisconnectTimer(p.id);
+  p.left=true;p.online=false;p.gachaOpen=false;p.disconnectedAt=null;p.joiningNextRound=false;
+  broadcastRoom();
+  toast(p.name+"が退室しました");
+  const idx=PLAYERS.findIndex(x=>x.id===p.id);
+  if(matchStarted&&idx>=0)hostBroadcastAction({kind:"retire",idx});
 }
 function kickPlayer(pid){
   if(!isHost||!roomState)return;
+  ensureRoomFields(roomState);
   const p=playerById(pid);
-  if(!p||p.online||pid===myId)return;
-  const idx=PLAYERS.findIndex(x=>x.id===pid);
+  if(!p||p.online||p.left||pid===myId)return; /* 切断中のみキック可能 */
+  cancelDisconnectTimer(pid);
   if(conns[pid]){try{conns[pid].send({type:"kicked"});}catch(e){}try{conns[pid].close();}catch(e){}delete conns[pid];}
   if(roomState.phase==="lobby"){
+    /* ロビーで外した人はロビーへ再入室できる。開始後の途中入室権は付かない */
     roomState.players=roomState.players.filter(x=>x.id!==pid);
     broadcastRoom();
   }else{
+    if(!roomState.kickedIds.includes(pid))roomState.kickedIds.push(pid);
+    if(!roomState.kickedNames.includes(p.name))roomState.kickedNames.push(p.name);
+    p.left=true;p.gachaOpen=false;p.disconnectedAt=null;p.joiningNextRound=false;
     broadcastRoom();
+    const idx=PLAYERS.findIndex(x=>x.id===pid);
     if(matchStarted&&idx>=0)hostBroadcastAction({kind:"retire",idx});
   }
   toast(p.name+"を部屋から外しました");
@@ -3423,11 +3597,13 @@ function handleHostGone(successorId){
 function becomeHost(){
   const oldPeer=peer;peer=null;hostConn=null;
   if(oldPeer){try{oldPeer.destroy();}catch(e){}}
+  ensureRoomFields(roomState);
   const oldHost=playerById(roomState.hostId);
-  if(oldHost)oldHost.online=false;
+  if(oldHost){oldHost.online=false;oldHost.gachaOpen=false;oldHost.disconnectedAt=Date.now();}
   roomState.hostId=myId;isHost=true;conns={};reconnecting=false;actionSeq=lastActionSeq;
-  /* 旧ホストはリタイア扱い（戻ってきたら再接続で復帰できる） */
-  const oldIdx=PLAYERS.findIndex(p=>oldHost&&p.id===oldHost.id);
+  /* 旧ホストも含め、切断中の人は30秒復帰を待つ（即リタイアにはしない）。
+     30秒過ぎたら退室扱いで、再入室はポイント初期化・次のゲームから参加 */
+  roomState.players.forEach(p=>{if(!p.online&&!p.left)scheduleDisconnectExpiry(p.id);});
   let attempts=0;
   (function tryHost(){
     attempts++;
@@ -3436,7 +3612,6 @@ function becomeHost(){
     peer.on("open",()=>{
       opened=true;hideReconnectBar();toast("ホストを引き継ぎました");
       broadcastRoom();
-      if(matchStarted&&oldIdx>=0&&!retiredSet.has(oldIdx))hostBroadcastAction({kind:"retire",idx:oldIdx});
       /* 手番タイマーを自分の時計で再開する */
       if(matchStarted&&alive.length&&!introActive&&!$("overlay").classList.contains("show")
          &&!(tiebreak&&tiebreak.nomIdx<tiebreak.nominators.length))nextTurn();
@@ -3490,13 +3665,15 @@ function showReconnectBar(msg,showRetry){
 function hideReconnectBar(){
   const bar=$("reconnectBar");if(bar){bar.className="";bar.innerHTML="";}
 }
-function notifyLeaving(){
+function notifyLeaving(voluntary){
   if(!roomState)return;
   if(isHost){
     const succ=successorOf();
     Object.values(conns).forEach(c=>{if(c&&c.open){
       try{c.send(succ?{type:"hostLeaving",successorId:succ}:{type:"roomClosed"});}catch(e){}}});
-  }else if(hostConn&&hostConn.open){
+  }else if(voluntary&&hostConn&&hostConn.open){
+    /* 自分で「ゲーム置き場へ」戻る場合だけ即退室扱い。
+       ブラウザを閉じる・再読み込みは切断として30秒の復帰猶予に回す */
     try{hostConn.send({type:"leave"});}catch(e){}
   }
 }
@@ -3505,7 +3682,7 @@ function presenceChanged(open){
   if(isHost){const p=playerById(myId);if(p){p.gachaOpen=open;p.deco=myDeco();broadcastRoom();}}
   else if(hostConn&&hostConn.open){try{hostConn.send({type:"gacha",open,deco:myDeco()});}catch(e){}}
 }
-window.addEventListener("pagehide",()=>notifyLeaving());
+window.addEventListener("pagehide",()=>{if(isHost)notifyLeaving(false);});
 /* ===== 初期化・イベント ===== */
 renderLogo(true);
 renderCatch(true);
@@ -3587,7 +3764,7 @@ HubAvatar.mountBar({game:"chickenranker",
   confirmUnload:true,
   isStarted:function(){return document.body.classList.contains("in-game");},
   onPresence:function(open){presenceChanged(open);},
-  onLeave:function(){notifyLeaving();}
+  onLeave:function(){notifyLeaving(true);}
 });
 </script>
 </body></html>
