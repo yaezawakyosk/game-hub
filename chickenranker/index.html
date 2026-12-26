@@ -1791,8 +1791,6 @@ body.my-turn[data-pattern="a"] #cands{
 #resultCoin:empty{display:none}
 </style></head><body data-pattern="a">
 <script>document.body.dataset.pattern="a";</script>
-  <button id="hubGacha" type="button">ガチャ</button>
-  <button id="hubHome" type="button">ゲーム置き場へ</button>
 </div>
 <div class="sound-wrap">
   <button id="btn-sound" class="sound-toggle" type="button" aria-pressed="true" aria-label="効果音をオフにする" title="効果音 ON">
@@ -2224,7 +2222,7 @@ function renderLobby(){
 let settings={order:"points",special:false,end:"immediate",games:5,quit:true};
 let round=0,matchThemes=[],theme=null,alive=[],roundOrder=[],used=new Set(),opened=new Set(),turnPos=0,busy=false;
 let quitSet=new Set(),deadSet=new Set(),retiredSet=new Set(),openedBy={},answeredCount=[],bonusDone=false;
-let specialRounds=[];
+let specialRounds=[];let matchBoards=[],tiebreakBoard=null;
 let peeked=new Set(),answerReveal=false,revealNextAction=null;
 let totalScore=[],roundScore=[],gamePts=[],gameDobon=[],bonusCount=[];
 let prevThemeTitles=new Set(),initialOrder=[];
@@ -2636,7 +2634,7 @@ function startMatch(payload){
   myIdx=Math.max(0,PLAYERS.findIndex(p=>p.id===myId));
   const n=PLAYERS.length;
   matchThemes=payload.themeTitles.map(t=>THEMES.find(x=>x.title===t)).filter(Boolean);
-  specialRounds=payload.specialRounds||[];
+  specialRounds=payload.specialRounds||[];matchBoards=payload.boards||[];tiebreakBoard=null;
   totalScore=Array(n).fill(0);bonusCount=Array(n).fill(0);
   gamePts=[];gameDobon=[];round=0;tiebreak=null;specialUsed=false;retiredSet=new Set();
   peeked=new Set();exitAnswerReveal();
@@ -2647,7 +2645,8 @@ function startMatch(payload){
 }
 function setupBoard(){
   openedBy={};peeked=new Set();exitAnswerReveal();
-  const {decoys,cands}=themeCandidates(theme);
+  const sharedBoard=tiebreak?tiebreakBoard:matchBoards[round];
+  const {decoys,cands}=sharedBoard||themeCandidates(theme);
   currentDecoys=decoys;candNames=cands;
   const titleParts=theme.title.split("（");
   const titleMain=titleParts.shift();
@@ -2902,6 +2901,7 @@ function startTiebreak(payload){
   const participants=payload.participants;
   theme=THEMES.find(t=>t.title===payload.themeTitle)||THEMES[0];
   matchThemes.push(theme);
+  tiebreakBoard=payload.board||null;
   tiebreak={participants:participants.slice(),score:Array(PLAYERS.length).fill(0),theme,nominators:payload.nominators.slice(),positions:{},nomIdx:0};
   isSpecial=false;
   used=new Set();opened=new Set();quitSet=new Set();deadSet=new Set();
@@ -3052,7 +3052,7 @@ function hostAdvance(to,payload){
     const pool=THEMES.filter(t=>!usedTitles.has(t.title));
     const theme=(pool.length?shuffle(pool):shuffle(THEMES))[0];
     const nominators=participants.slice().sort((a,b)=>bonusCount[b]-bonusCount[a]||Math.random()-.5);
-    hostBroadcastAction({kind:"tiebreak",participants,themeTitle:theme.title,nominators});
+    hostBroadcastAction({kind:"tiebreak",participants,themeTitle:theme.title,nominators,board:themeCandidates(theme)});
   }else if(to==="lobby"){
     roomState.phase="lobby";roomState.coinAward=null;matchStarted=false;
     broadcastRoom();applyRoomState(clone(roomState));
@@ -3078,7 +3078,7 @@ function hostStartMatch(){
     settings:clone(roomState.settings),
     themeTitles:themes.map(t=>t.title),
     initialOrder:shuffle(roomState.players.map((_,i)=>i)),
-    specialRounds:specials}});
+    specialRounds:specials,boards:themes.map(t=>themeCandidates(t))}});
 }
 function applyAction(action,seq){
   if(seq!=null){if(seq<=lastActionSeq)return;lastActionSeq=seq;}
@@ -3125,7 +3125,7 @@ function makeSnapshot(){
     alive,roundOrder,used:[...used],opened:[...opened],turnPos,
     quitSet:[...quitSet],deadSet:[...deadSet],retiredSet:[...retiredSet],
     openedBy,answeredCount,bonusDone,totalScore,roundScore,gamePts,gameDobon,bonusCount,
-    initialOrder,isSpecial,specialUsed,specialRounds,currentDecoys,candNames,
+    initialOrder,isSpecial,specialUsed,specialRounds,matchBoards,tiebreakBoard,currentDecoys,candNames,
     tiebreak:tiebreak?{participants:tiebreak.participants,score:tiebreak.score,themeTitle:tiebreak.theme.title,nominators:tiebreak.nominators,positions:tiebreak.positions,nomIdx:tiebreak.nomIdx}:null,
     screen:document.querySelector(".screen.active")?document.querySelector(".screen.active").id:"screen-lobby",
     overlay:$("overlay").classList.contains("show")?{title:$("ovTitle").textContent,sub:$("ovSub").innerHTML,againText:$("againBtn").textContent,againDisplay:$("againBtn").style.display}:null,
@@ -3145,7 +3145,7 @@ function applySnapshot(snap){
   turnPos=snap.turnPos;quitSet=new Set(snap.quitSet);deadSet=new Set(snap.deadSet);retiredSet=new Set(snap.retiredSet);
   openedBy=snap.openedBy;answeredCount=snap.answeredCount;bonusDone=snap.bonusDone;
   totalScore=snap.totalScore;roundScore=snap.roundScore;gamePts=snap.gamePts;gameDobon=snap.gameDobon;bonusCount=snap.bonusCount;
-  initialOrder=snap.initialOrder;isSpecial=snap.isSpecial;specialUsed=snap.specialUsed;specialRounds=snap.specialRounds||[];
+  initialOrder=snap.initialOrder;isSpecial=snap.isSpecial;specialUsed=snap.specialUsed;specialRounds=snap.specialRounds||[];matchBoards=snap.matchBoards||[];tiebreakBoard=snap.tiebreakBoard||null;
   currentDecoys=snap.currentDecoys;candNames=snap.candNames;
   tiebreak=snap.tiebreak?{participants:snap.tiebreak.participants,score:snap.tiebreak.score,
     theme:THEMES.find(t=>t.title===snap.tiebreak.themeTitle),nominators:snap.tiebreak.nominators,
@@ -3261,7 +3261,7 @@ function joinRoom(code,attempt){
   if((entryBusy&&!attempt)||!requireName())return;
   if(typeof Peer==="undefined"){$("home-error").textContent="通信ライブラリを読み込めませんでした。ネット接続を確認してね。";return;}
   roomCode=code;setEntryBusy(true);
-  peer=new Peer({debug:0});
+  peer=new Peer();
   let joined=false;
   const timeout=setTimeout(()=>{if(!joined){cleanupPeer();setEntryBusy(false);
     $("home-error").textContent="入室がタイムアウトしました。コードとホストの状態を確認してね。";}},15000);
@@ -3464,7 +3464,7 @@ function attemptReconnect(){
   reconnectTries++;
   if(reconnectTries>20){showReconnectBar("再接続できませんでした。",true);return;}
   if(!peer||peer.destroyed){
-    peer=new Peer({debug:0});
+    peer=new Peer();
     peer.on("open",()=>doReconnectConnect());
     peer.on("error",()=>scheduleReconnect());
   }else doReconnectConnect();
