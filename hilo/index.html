@@ -152,7 +152,6 @@
   }
   .pill:hover { border-color: rgba(255,217,94,.95); }
   .pill.selected { background: linear-gradient(180deg,#ffe27a,#f2c53d 55%,#c9971c); border-color: #ffe9a8; color: #2a1e00; box-shadow: inset 0 1px 0 #fff8d6, 0 0 14px rgba(242,197,61,.45), 0 5px 12px rgba(0,0,0,.35); }
-  .rule-note { font-size: 13px; line-height: 1.55; color: #d9e6d2; margin: 12px 2px 0; }
   .big-btn {
     font-family: inherit; width: 100%; min-height: 50px; margin-top: 16px;
     font-size: 17px; font-weight: 800; letter-spacing: .06em; color: #fff;
@@ -295,7 +294,24 @@
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
 <script src="../shared/hub-avatar.js?v=20261223c"></script>
-<style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保（ロゴを少し小さくして高さを相殺） */body{padding-top:66px}header{margin-bottom:6px}.logo{font-size:clamp(28px,7.5vw,48px)}</style>
+<style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保（ロゴを少し小さくして高さを相殺） */body{padding-top:66px}header{margin-bottom:6px}.logo{font-size:clamp(36px,10vw,62px)}.tagline{white-space:nowrap}@media(max-width:430px){.tagline{font-size:11px;letter-spacing:.04em;padding:3px 10px}}</style>
+<style>
+/* タイトル画面: 他ゲームの入室・ロビー骨格に寄せる（ロゴ・色はそのまま）。
+   ロゴとキャッチはカード枠の外、カード内は名前→点線区切り→設定→開始→遊び方 */
+.setup-card{padding:20px 22px 18px}
+.entry-self{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:800;font-size:16px}
+.setup-divider{border-top:2px dashed rgba(212,175,55,.4);margin:14px 0 12px}
+.setup-heading,.howto h2{font-size:18px;color:#f6e27a;margin:0 0 10px;letter-spacing:.06em}
+.setup-card .setting-label{margin-top:0}
+.setup-card .pill{min-height:44px;padding:8px 20px}
+#startBtn{background:linear-gradient(180deg,#4ade80,#22c55e 55%,#15803d);border-color:rgba(255,233,168,.65);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 5px 0 #14532d,0 10px 22px rgba(0,0,0,.4)}
+#startBtn:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 1px 0 #14532d,0 4px 12px rgba(0,0,0,.35)}
+.howto{border-top:2px dashed rgba(212,175,55,.4);margin-top:18px;padding-top:14px}
+.howto ol{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.howto li{display:flex;align-items:center;gap:11px;font-size:15.5px;font-weight:700;line-height:1.5}
+.howto .num{flex:0 0 auto;width:27px;height:27px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#ffe27a,#c9971c);color:#2a1e00;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.45)}
+@media(max-width:430px){.setup-card{padding:16px 14px}.howto li{font-size:14.5px}}
+</style>
 </head>
 <body>
 <button id="seBtn" aria-label="効果音のオン・オフ">
@@ -310,17 +326,22 @@
   <header>
     <div class="logo" aria-label="PokeHi-Lo"><span class="poke">Poke</span><span class="hi">Hi</span><span class="hyphen">-</span><span class="lo">Lo</span></div>
     <div class="tagline-wrap"><span class="tagline">どっちが高い？ ポケモン種族値クイズ</span></div>
-    <div id="hubSelf" style="display:flex;align-items:center;gap:8px;justify-content:center;margin-top:10px;font-weight:800"></div>
   </header>
 
-  <section id="setupScreen" class="card">
+  <section id="setupScreen" class="card setup-card">
+    <div id="hubSelf" class="entry-self"></div>
+    <div class="setup-divider"></div>
+    <h2 class="setup-heading">設定</h2>
     <div class="setting-label">問題数</div>
     <div class="pills" id="countPills"></div>
-    <p class="rule-note">
-      2匹のポケモンと種族値が出る<br>
-      高い方だと思うポケモンを選ぼう
-    </p>
     <button class="big-btn" id="startBtn">スタート</button>
+    <div class="howto">
+      <h2>遊び方</h2>
+      <ol>
+        <li><span class="num">1</span><span>2匹のポケモンと種族値が出る</span></li>
+        <li><span class="num">2</span><span>高い方だと思うポケモンを選ぼう</span></li>
+      </ol>
+    </div>
   </section>
 
   <section id="gameScreen" class="card hidden">

@@ -515,20 +515,30 @@
 <style>
 /* PokeTap card logo (match title screen) */
 .logo.poketap{filter:none;text-shadow:none;line-height:0;overflow:visible}
-.pt-card-logo{position:relative;display:block;width:min(252px,100%)}
-.pt-card-logo img{display:block;width:100%;height:auto}
-.pt-card-ball{position:absolute;left:15.8%;top:13.54%;width:14.3%;aspect-ratio:1;pointer-events:none}
+.pt-card-logo{position:relative;display:block;width:min(252px,100%);isolation:isolate}
+.pt-card-logo::before{content:"";position:absolute;inset:-38% -8%;z-index:0;border-radius:50%;opacity:0;pointer-events:none;background:repeating-conic-gradient(from -10deg at 50% 50%,rgba(255,214,64,.34) 0 7deg,transparent 7deg 18deg);-webkit-mask-image:radial-gradient(ellipse at center,#000 0 34%,transparent 68%);mask-image:radial-gradient(ellipse at center,#000 0 34%,transparent 68%)}
+.pt-card-logo::after{content:"";position:absolute;inset:-6% -4%;z-index:3;opacity:0;pointer-events:none;background:linear-gradient(105deg,transparent 44%,rgba(255,255,255,0) 47.5%,rgba(255,255,255,.55) 50%,rgba(255,223,107,.28) 52.5%,transparent 56%);-webkit-mask-image:radial-gradient(ellipse at center,#000 45%,transparent 72%);mask-image:radial-gradient(ellipse at center,#000 45%,transparent 72%)}
+.pt-card-logo img{position:relative;z-index:1;display:block;width:100%;height:auto}
+.pt-card-ball{position:absolute;z-index:2;left:15.8%;top:13.54%;width:14.3%;aspect-ratio:1;pointer-events:none}
 .pt-card-ball svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(2px 3px 0 rgba(25,70,190,.9)) drop-shadow(0 4px 6px rgba(0,0,0,.35));transform-origin:50% 55%}
 </style>
 
 <style>
 /* ===== タイルのタイトルアニメーション（ホバー／フォーカス時） ===== */
-/* PokeTap: ゲームページと同じロゴの出現（ptPop .55s）＋モンスターボールの揺れ
-   （タイルはホバー／フォーカス時だけ。キャッチコピーはタイルに入れない） */
-:is(.card:hover,.card:focus-visible) .pt-card-logo{animation:ptTilePop .55s cubic-bezier(.2,1.7,.4,1) both}
-@keyframes ptTilePop{from{opacity:0;transform:translateY(-.35em) scale(.6)}to{opacity:1;transform:none}}
-:is(.card:hover,.card:focus-visible) .pt-card-ball svg{animation:ptBallWiggle 1.7s ease-in-out infinite}
-@media(prefers-reduced-motion:reduce){.pt-card-logo,.pt-card-ball svg{animation:none!important}}
+/* PokeTap: ゲームページと同一のロゴ演出（2.35s。跳ねて着地→潰れて戻る→
+   放射バースト＋光の走査→ボールが回って収まり、最後にもう一跳ね。
+   タイルはホバー／フォーカス時だけ。キャッチコピーはタイルに入れない） */
+:is(.card:hover,.card:focus-visible) .pt-card-logo{animation:ptLogoIn 2.35s cubic-bezier(.2,1.35,.35,1) both}
+:is(.card:hover,.card:focus-visible) .pt-card-logo::before{animation:ptLogoBurst 2.35s ease-out both}
+:is(.card:hover,.card:focus-visible) .pt-card-logo::after{animation:ptLogoShine 2.35s ease-in-out both}
+:is(.card:hover,.card:focus-visible) .pt-card-logo img{animation:ptLogoGlow 2.35s ease-out both}
+:is(.card:hover,.card:focus-visible) .pt-card-ball svg{animation:ptBallIn 2.35s cubic-bezier(.2,1.35,.35,1) both,ptBallWiggle 1.7s ease-in-out 2.35s infinite}
+@media(prefers-reduced-motion:reduce){.pt-card-logo,.pt-card-logo::before,.pt-card-logo::after,.pt-card-logo img,.pt-card-ball svg{animation:none!important}}
+@keyframes ptLogoIn{0%{opacity:0;transform:translateY(16%) scale(.35) rotate(-8deg)}16%{opacity:1;transform:translateY(-4%) scale(1.14) rotate(2.5deg)}28%{opacity:1;transform:translateY(1.5%) scale(1.06,.9) rotate(-1.5deg)}40%{transform:translateY(-1.5%) scale(.97,1.04) rotate(1deg)}52%{transform:translateY(0) scale(1.035) rotate(-.5deg)}64%{transform:scale(1) rotate(0)}76%{transform:scale(1.025) rotate(.35deg)}88%{transform:scale(.995) rotate(0)}100%{opacity:1;transform:none}}
+@keyframes ptLogoGlow{0%,100%{filter:brightness(1) saturate(1)}16%{filter:brightness(1.28) saturate(1.25) drop-shadow(0 0 18px rgba(255,198,26,.75))}30%{filter:brightness(1.05) saturate(1.05)}42%{filter:brightness(1.18) saturate(1.15) drop-shadow(0 0 12px rgba(76,201,240,.65))}58%{filter:brightness(1) saturate(1)}76%{filter:brightness(1.14) saturate(1.12) drop-shadow(0 0 10px rgba(255,90,74,.55))}}
+@keyframes ptLogoBurst{0%{opacity:0;transform:scale(.45) rotate(-18deg)}16%{opacity:.95;transform:scale(1.05) rotate(0)}38%{opacity:.45;transform:scale(1.14) rotate(8deg)}65%{opacity:.16;transform:scale(1.2) rotate(13deg)}100%{opacity:0;transform:scale(1.25) rotate(16deg)}}
+@keyframes ptLogoShine{0%,42%{opacity:0;transform:translateX(-62%) skewX(-12deg)}50%{opacity:1}72%{opacity:1;transform:translateX(62%) skewX(-12deg)}82%,100%{opacity:0;transform:translateX(70%) skewX(-12deg)}}
+@keyframes ptBallIn{0%{opacity:0;transform:translateY(-55%) scale(.4) rotate(-160deg)}16%{opacity:1;transform:translateY(8%) scale(1.18) rotate(18deg)}28%{transform:translateY(-4%) scale(.9,1.08) rotate(-12deg)}40%{transform:translateY(2%) scale(1.08) rotate(8deg)}52%{transform:scale(1) rotate(0)}76%{transform:scale(1.12) rotate(-6deg)}88%,100%{opacity:1;transform:scale(1) rotate(0)}}
 @keyframes ptBallWiggle{0%,100%{transform:rotate(-15deg) translateY(1.5%) scale(1,1)}20%{transform:rotate(12deg) translateY(-3.5%) scale(1.02,.98)}40%{transform:rotate(-10deg) translateY(1%) scale(.99,1.01)}60%{transform:rotate(15deg) translateY(-3%) scale(1.02,.98)}80%{transform:rotate(-6deg) translateY(.5%) scale(1,1)}}
 /* PokeHunt: 触れるまでは完成形（本来の文字サイズ＋定位置の虫眼鏡と「？」）。
    ホバー／フォーカスで、虫眼鏡が左から右へ1ターンなぞり、
