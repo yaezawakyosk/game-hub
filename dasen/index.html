@@ -119,11 +119,7 @@
   .rules{margin-top:26px;border-top:2px dashed var(--line);padding-top:18px}
   .rules h2{margin:0;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:19px}
   .rules ol{margin:10px 0 0;padding-left:24px;line-height:1.85;font-size:15px;font-weight:700}
-  .mode-list{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
-  .mode-box{border:2px solid var(--line);border-radius:16px;padding:16px;background:#fbfcff}
-  .mode-box b{font-family:"M PLUS Rounded 1c",sans-serif;font-size:18px}
-  .mode-box p{margin:8px 0 0;color:var(--muted);font-size:14px;font-weight:700;line-height:1.65}
-  @media(max-width:720px){.entry-grid,.mode-list{grid-template-columns:1fr}}
+  @media(max-width:720px){.entry-grid{grid-template-columns:1fr}}
 
   /* ゲーム共通 */
   .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;color:#fff;padding:0 4px 10px}
@@ -155,7 +151,8 @@
   .phase-title-row .topic-chip{margin:0;flex:0 0 auto}
 
   /* ロビー設定 */
-  .mode-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0 22px}
+  .mode-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0 10px}
+  .mode-desc{margin:0 0 22px;color:var(--muted);font-size:14px;font-weight:700;line-height:1.65}
   .mode-card{text-align:left;border:3px solid var(--line);border-radius:18px;padding:18px;background:#fbfcff;min-height:0}
   .mode-card.selected{border-color:var(--green);background:#eafaf1;box-shadow:0 8px 20px rgba(31,157,99,.18)}
   .mode-card .num{font-size:12px;font-weight:900;letter-spacing:.14em;color:var(--green)}
@@ -347,7 +344,7 @@
   input[type="text"]{background:#0e1a33;color:var(--ink);border-color:var(--line)}
   input[type="text"]:focus{background:#0e1a33}
   input[type="text"]::placeholder{color:#5f6f96}
-  .entry-panel,.mode-box,.mode-card,.vote-btn,.pool,.score-row{background:#1b2c52}
+  .entry-panel,.mode-card,.vote-btn,.pool,.score-row{background:#1b2c52}
   .entry-panel.create{background:#123526;border-color:#1f9d63}
   .entry-panel.join{background:#14294f;border-color:#2f7de1}
   .mode-card.selected{background:#123526}
@@ -724,7 +721,6 @@
         <div class="entry-panel solo">
           <div class="solo-text">
             <h2 class="entry-title">1人で試す</h2>
-            <p class="entry-desc">CPU3人と一緒に、1人でも最後まで遊べます</p>
           </div>
           <button class="btn btn-yellow" id="btn-solo">1人で試す</button>
         </div>
@@ -738,11 +734,6 @@
           <li>9つのワードを1番〜9番に並べて打線を組む</li>
           <li>答え合わせで、他の人と一致した打順を見ていく</li>
         </ol>
-        <div class="mode-list">
-          <div class="mode-box"><b>ポイントマッチ</b><p>全員で打線を組み、一致した分だけポイント。誰かと完全に一致したら得点2倍。</p></div>
-          <div class="mode-box"><b>打順予想</b><p>監督役の1人が打線を組み、他の全員でその打順を予想する。監督と一致した打順ごとに2ポイント（パーフェクトは36ポイント）。監督は、予想者全員の一致数の合計×1ポイント。</p></div>
-          <div class="mode-box"><b>全員一致</b><p>全員の打線が完全に揃ったらクリア。ポイントなしの協力モード。</p></div>
-        </div>
       </div>
     </div>
   </section>
@@ -1982,9 +1973,11 @@ function lobbyHtml(state){
   html += '<label class="field-label">モード</label><div class="mode-cards">';
   MODES.forEach(function(m, i){
     html += '<button class="mode-card'+(state.mode===m.id?" selected":"")+'" data-mode="'+m.id+'"'
-      + (me.isHost?"":" disabled") + '><span class="num">MODE '+(i+1)+'</span><b>'+esc(m.name)+'</b><p>'+esc(m.desc)+'</p></button>';
+      + (me.isHost?"":" disabled") + '><span class="num">MODE '+(i+1)+'</span><b>'+esc(m.name)+'</b></button>';
   });
   html += '</div>';
+  var selMode = MODES.filter(function(m){ return m.id===state.mode; })[0];
+  if (selMode) html += '<p class="mode-desc">'+esc(selMode.desc)+'</p>';
   if (state.mode==="guess"){
     html += '<label class="field-label">監督の周回数（全員が監督になる回数）</label><div class="seg">';
     [1,2].forEach(function(v){
