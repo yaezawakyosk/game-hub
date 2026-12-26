@@ -488,6 +488,8 @@ window.HubAvatar = (function(){
       "#hubGameLogo[data-game=esiritori] .esi-pencil{opacity:1!important;transform:translate(312px,60px)!important}" +
       "#hubGameLogo[data-game=fivebomber] .game-title{width:800px!important}" +
       "#hubGameLogo[data-game=hilo] .logo{font-size:48px!important;margin:0!important}" +
+      "#hubGameLogo[data-game=chickenranker] .logo-svg{width:680px!important;height:auto!important;display:block}" +
+      "#hubGameLogo[data-game=chickenranker] .lt{font-family:\"BalooEmbed\",sans-serif;font-size:84px;font-weight:800}" +
       "#hubBarCoins{display:inline-flex;align-items:center;box-sizing:border-box;height:32px;min-height:32px;gap:6px;padding:0 12px;border-radius:999px;border:1px solid rgba(201,162,74,.55);font-weight:900;font-size:13px;line-height:1;color:#ffe08a;background:linear-gradient(#2c1650,#1a0c34);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 6px 18px rgba(0,0,0,.35);white-space:nowrap;font-variant-numeric:tabular-nums}" +
       "#hubBarCoins::before{content:\"\";flex:none;width:.85em;height:.85em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c4,#ffc83d 55%,#b87510);box-shadow:0 0 0 1px #7a4a00}" +
       "#hubBarCoins[hidden]{display:none}" +
@@ -542,7 +544,8 @@ window.HubAvatar = (function(){
       hitokotoba: { name: "ヒトコトバ",     sel: ".hero h1", wrapClass: "hero" },
       esiritori:  { name: "絵しりとり",     sel: ".esiri-logo" },
       fivebomber: { name: "ファイブボンバー", sel: ".game-title" },
-      hilo:       { name: "PokeHi-Lo",      sel: ".logo" }
+      hilo:       { name: "PokeHi-Lo",      sel: ".logo" },
+      chickenranker: { name: "ChickenRanker", sel: "#heroLogo .logo-svg" }
     };
     var seg = (location.pathname || "").split("/").filter(Boolean);
     var gameKey = opts.game || seg[seg.length - 1] || "";
