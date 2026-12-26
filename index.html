@@ -679,6 +679,20 @@ main{max-width:1340px}
   .logo.tasuketsu .tasu-wrap{font-size:28px}
   .logo.hilo{font-size:38px}
 }
+/* タイル調整：PokeHuntだけ他ロゴより小さく左に寄っていたため、
+   文字・虫眼鏡を等比で大きくしてカード中央に揃える。
+   Playは一回り小さく、説明文は大きくする（最長行がはみ出さない範囲） */
+.logo.poketen{--pten-size:41px;--pten-mag:77px;padding-right:68px;margin-inline:auto}
+.section .desc{font-size:15px;margin-bottom:18px}
+.section .play{padding:9px 30px;font-size:14px}
+@media(min-width:1101px) and (max-width:1300px){
+  .logo.poketen{--pten-size:37px;--pten-mag:71px;padding-right:68px}
+  .section .desc{font-size:14.5px}
+}
+@media(min-width:1101px) and (max-width:1200px){
+  .logo.poketen{--pten-size:33px;--pten-mag:63px;padding-right:62px}
+  .section .desc{font-size:13px}
+}
 </style>
 </head>
 <body>
