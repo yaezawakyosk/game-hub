@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- build 20261222a tile-hover-line-fix -->
+<!-- build 20261226l mid-width-tile-fit -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -211,6 +211,9 @@
      （タイミングはゲームページと同じ＝爆発して少し置いてからロゴ）。
      触れるまでは完成形、ホバー／フォーカスでだけ再生 */
   .logo.fivebomber{filter:none;text-shadow:none;line-height:0}
+  /* 本体 fivebomber/index.html の .logo-text（--font＝Hiragino/Noto/Yu Gothic、900）に合わせる。
+     指定が無いと .logo の Fredoka/M PLUS Rounded 700 を継承して本体と字形が変わる */
+  .fb-tile-logo .logo-text{font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;font-weight:900}
   .fb-tile-logo svg{display:block;width:100%;height:auto;overflow:visible;
     filter:drop-shadow(0 12px 20px rgba(0,0,0,.6)) drop-shadow(0 0 30px rgba(255,140,0,.38))}
   .fb-tile-logo .logo-word,.fb-tile-logo .logo-bomb-in,.fb-tile-logo .logo-star{transform-box:fill-box;transform-origin:center}
@@ -509,7 +512,7 @@
 </style>
 <link rel="stylesheet" href="shared/deco.css?v=20261223c">
 <script src="shared/deco.js?v=20261223c"></script>
-<script src="shared/hub-avatar.js?v=20261223c"></script>
+<script src="shared/hub-avatar.js?v=20261226l"></script>
 <script src="account.js?v=20261223c"></script>
 
 <style>
@@ -707,12 +710,55 @@ main{max-width:1340px}
   .logo.poketen{--pten-size:33px;--pten-mag:46px}
   .section .desc{font-size:13px}
 }
+/* 中間幅で説明文・タグ・固定ロゴが切れる帯の調整。
+   説明文は上の .section .desc{font-size:15px} が詳細度で
+   @media(max-width:560px){.desc{font-size:13.5px}} に勝つため、
+   ここでも .section .desc で指定し、最後に置いて上書きする。
+   1400px（4列・説明15px）／1280px（説明14.5px）／390px（説明15px）と
+   ロゴ欄73px・Play 103x43 はこの範囲に入らないので現状のまま。 */
+/* 4列になった直後（1101px付近）は内幅216pxで、説明13px・タグが数pxはみ出す */
+@media(min-width:1101px) and (max-width:1140px){
+  .section .card{padding-inline:14px}
+  .section .chip{padding:4px 6px}
+  .logo.kotoba{transform:scale(.86)}
+}
+/* 3列の狭い帯（901〜1015px）：内幅214〜252px */
+@media(min-width:901px) and (max-width:1015px){
+  .section .card{padding-inline:18px}
+  .section .desc{font-size:clamp(13px,1.45vw,14.5px)}
+  .section .chips{gap:4px}
+  .section .chip{font-size:10px;padding:4px 6px}
+  .logo.kotoba{transform:scale(.9);transform-origin:left center}
+  .logo.poketen{--pten-size:37px;--pten-mag:51px}
+  .logo.tasuketsu .tasu-wrap{font-size:28px}
+  .logo.hilo{font-size:38px}
+}
+/* 2列の狭い帯（621〜685px）：内幅226〜258px */
+@media(min-width:621px) and (max-width:685px){
+  .section .card{padding-inline:18px}
+  .section .desc{font-size:clamp(13.5px,2.2vw,15px)}
+  .section .chips{gap:4px}
+  .section .chip{font-size:10px;padding:4px 6px}
+  .logo.kotoba{transform:scale(.95);transform-origin:left center}
+}
+/* 1列でも狭い帯（〜350px。340px以下で説明文が切れ、341〜347pxも数pxはみ出す） */
+@media(max-width:350px){
+  .section .card{padding-inline:18px}
+  .section .desc{font-size:min(15px,4.35vw)}
+  .section .chips{gap:4px}
+  .section .chip{font-size:10px;padding:4px 6px}
+}
+@media(max-width:300px){
+  .logo.kotoba{transform:scale(.9);transform-origin:left center}
+  .logo.poketen{--pten-size:37px;--pten-mag:51px}
+  .logo.tasuketsu .tasu-wrap{font-size:28px}
+}
 </style>
 </head>
 <body>
 <!-- コインは左上固定。.hubbar の backdrop-filter が fixed の基準になるため、バーの外に置く（中に入れるとアイコン・名前に重なる） -->
 <span id="hubCoins" hidden title="所持コイン"></span>
-<div class="hubbar"><span class="self" id="hubSelf"></span><span id="hubAuth"></span><a class="gachabtn" href="gacha/?v=20261223c" id="gachaBtn">ガチャ</a></div>
+<div class="hubbar"><span class="self" id="hubSelf"></span><span id="hubAuth"></span><a class="gachabtn" href="gacha/?v=20261226l" id="gachaBtn">ガチャ</a></div>
 <div class="loginmodal" id="loginModal">
   <div class="loginbox">
     <h3>ログイン / アカウント作成</h3>
@@ -758,8 +804,8 @@ main{max-width:1340px}
   function cred(){ return { name: document.getElementById("loginName").value.trim(), pass: document.getElementById("loginPass").value }; }
   var authBusy=false;
   function syncAuthButtons(){
-    /* 名前・パスワードのどちらか未入力ならボタンを暗く無効化する */
-    var c=cred(), ready=!authBusy && c.name!=="" && c.pass!=="";
+    /* 名前未入力・パスワード6文字未満ならボタンを暗く無効化する */
+    var c=cred(), ready=!authBusy && c.name!=="" && c.pass.length>=6;
     ["doLogin","doSignup"].forEach(function(id){
       var b=document.getElementById(id);
       b.disabled=!ready;
@@ -842,7 +888,7 @@ main{max-width:1340px}
       <span class="play">Play</span>
       
     </a>
-    <a class="card" href="dasen/?v=20261223c">
+    <a class="card" href="dasen/?v=20261226l">
       <div class="chips"><span class="chip main">パーティー</span><span class="chip">オンライン協力</span><span class="chip">2〜6人</span></div>
       <div class="logo dasen"><div class="dasen-logo" id="dasenTileLogo"></div></div>
       
@@ -1130,7 +1176,7 @@ main{max-width:1340px}
       <p class="desc">みんなで1文字ずつヒントを出して<br>被ったら消える協力ワード当て！</p>
       <span class="play">Play</span>
     </a>
-    <a class="card esiritori-card" href="esiritori/?v=20261223c">
+    <a class="card esiritori-card" href="esiritori/?v=20261226l">
       <div class="chips"><span class="chip main">お絵描き</span><span class="chip">オンライン協力</span><span class="chip">3〜6人</span></div>
       <div class="logo esiritori" aria-label="絵しりとり"><svg viewBox="0 0 360 104" aria-hidden="true">
         <path class="esi-chain" pathLength="100" d="M18 84 C80 62 120 98 180 80 C232 64 272 74 312 60" fill="none" stroke="#17a2b8" stroke-width="5" stroke-linecap="round"/>
@@ -1303,7 +1349,7 @@ main{max-width:1340px}
   <section class="section">
     <h2 class="section-title">シングルプレイ</h2>
     <div class="grid">
-    <a class="card" href="hilo/?v=20261223c">
+    <a class="card" href="hilo/?v=20261226l">
       <div class="chips"><span class="chip main">クイズ</span><span class="chip">オフライン</span><span class="chip">1人</span></div>
       <div class="logo hilo" aria-label="PokeHi-Lo"><span class="y">Poke</span><span class="hi">Hi</span><span class="hyphen">-</span><span class="lo">Lo</span></div>
       <p class="desc">どっちの種族値が高い？<br>ポケモン2匹でハイロー勝負！</p>

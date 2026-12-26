@@ -202,6 +202,10 @@
     border-radius:999px;padding:3px 10px;transform:rotate(10deg);box-shadow:0 4px 10px rgba(239,62,74,.5)}
   .hint-card.flip{animation:cardFlip .45s both;animation-delay:var(--d,0ms)}
   @keyframes cardFlip{0%{opacity:0;transform:rotateX(85deg) scale(.92)}100%{opacity:1;transform:none}}
+  /* 被ったカードはめくり終わりも薄いまま（flipのfillでopacityが1に戻らないように） */
+  .hint-card.dup.flip{animation-name:cardFlipDup}
+  @keyframes cardFlipDup{0%{opacity:0;transform:rotateX(85deg) scale(.92)}100%{opacity:.55;transform:none}}
+  .lobby-notice{background:#ffe3e8;color:#b02a4a;border-radius:14px;padding:12px 16px;font-weight:900;line-height:1.6;margin:0 0 16px;text-align:center}
   .dup-line{text-align:center;font-weight:900;color:#d6336c;margin:6px 0;line-height:1.7;overflow-wrap:anywhere}
   .thinking{text-align:center;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:22px;margin:14px 0 4px}
   .thinking .dots::after{content:"";animation:dots 1.2s steps(4) infinite}
@@ -266,7 +270,7 @@
 </style>
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
-<script src="../shared/hub-avatar.js?v=20261223c"></script>
+<script src="../shared/hub-avatar.js?v=20261226l"></script>
 <script src="../account.js?v=20261223c"></script>
 <script src="../shared/coin-award.js?v=20261223c"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
@@ -912,7 +916,7 @@ function newPublicState(){
     phase:"lobby", genreId:"general", questionsSetting:10, hostId:null,
     players:[], round:0, totalRounds:0, correctCount:0,
     guesserId:null, guesserName:"", hintDoneIds:[], hintCards:[], hintRevealAt:0,
-    answerWord:"", suspenseAt:0, result:null, history:[], coinAward:null, solo:false
+    answerWord:"", suspenseAt:0, result:null, history:[], coinAward:null, solo:false, notice:""
   };
 }
 function successorId(state){
@@ -1039,6 +1043,7 @@ function hostKickPlayer(id, skipConfirm){
   var p = playerById(G, id);
   if (!p || p.isCpu) return;
   if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
+  p.gachaOpen = false;
   try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
   delete host.conns[id];
   var wasGuesser = G.guesserId === id;
@@ -1047,6 +1052,12 @@ function hostKickPlayer(id, skipConfirm){
   if (G.phase === "hint" && !wasGuesser){
     delete host.hints[id];
     G.hintDoneIds = G.hintDoneIds.filter(function(x){ return x !== id; });
+  }
+  if ((G.phase==="hint" || G.phase==="guess" || G.phase==="suspense" || G.phase==="result")
+      && connectedIds(G).length < MIN_PLAYERS){
+    /* 開始後に3人未満になったら詰まないようロビーへ戻す */
+    hostBackToLobby("人数が足りなくなったのでロビーに戻りました。");
+    return;
   }
   if (wasGuesser && (G.phase==="hint" || G.phase==="guess" || G.phase==="suspense")){
     /* 回答者がいなくなったラウンドは無効にして次へ */
@@ -1065,6 +1076,7 @@ function hostStartGame(){
   var ids = connectedIds(G);
   if (ids.length < MIN_PLAYERS) return;
   G.coinAward = null;
+  G.notice = "";
   host.guesserQueue = G.solo
     ? [me.id].concat(shuffle(ids.filter(function(id){ return id!==me.id; })))
     : shuffle(ids);
@@ -1155,12 +1167,14 @@ function hostNext(){
   G.round++;
   hostBeginRound();
 }
-function hostBackToLobby(){
+function hostBackToLobby(notice){
   if (!me.isHost) return;
   clearSuspenseTimer();
   clearCpuTimers();
   var players = G.players, genreId = G.genreId, questionsSetting = G.questionsSetting, solo = G.solo;
+  players.forEach(function(p){ if (!p.connected) p.gachaOpen = false; });
   G = newPublicState();
+  G.notice = notice || "";
   G.solo = !!solo;
   G.hostId = me.id;
   G.players = players; G.genreId = genreId; G.questionsSetting = questionsSetting;
@@ -1457,12 +1471,18 @@ function becomeHost(attempt){
     host.guesserQueue = me.backup.priv.guesserQueue || [];
     host.conns = {}; host.connPid = {};
     var old = playerById(G, G.hostId);
-    if (old) old.connected = false;
+    if (old){ old.connected = false; old.gachaOpen = false; }
     G.hostId = me.id;
     var self = playerById(G, me.id);
     if (self) self.connected = true;
     setupHostPeer(peer);
     showBanner("ホストが切断したため、あなたがホストを引き継ぎました。");
+    if ((G.phase==="hint" || G.phase==="guess" || G.phase==="suspense" || G.phase==="result")
+        && connectedIds(G).length < MIN_PLAYERS){
+      /* 引き継いだ時点で3人未満なら詰まないようロビーへ戻す */
+      hostBackToLobby("人数が足りなくなったのでロビーに戻りました。");
+      return;
+    }
     broadcast();
     if (G.phase === "suspense") scheduleSuspense();
     if (G.phase === "hint") hostCheckHintsDone();
@@ -1669,7 +1689,8 @@ function renderMembers(state){
   });
 }
 function lobbyHtml(state){
-  var html = '<h2 class="phase-title">メンバー（'+state.players.filter(function(p){return p.connected;}).length+'人）</h2>'
+  var html = (state.notice ? '<p class="lobby-notice">'+esc(state.notice)+'</p>' : '')
+    + '<h2 class="phase-title">メンバー（'+state.players.filter(function(p){return p.connected;}).length+'人）</h2>'
     + '<div class="member-list">'
     + state.players.map(function(p){
         var tag = "";
@@ -1758,12 +1779,19 @@ function hintCardsHtml(state, cards, animate){
   });
   html += '</div>';
   var seen = {};
+  var dupIndex = 0;
   cards.forEach(function(card){
     if (!card.duplicate) return;
     var names = [card.name].concat(card.duplicateWith).sort().join("・");
     if (seen[names]) return;
     seen[names] = true;
-    html += '<p class="dup-line">'+esc([card.name].concat(card.duplicateWith).join("と"))+'が被った！</p>';
+    /* 被った行は全カードがめくり終わってから出す（先バレ防止）。
+       再描画で再生し直さないよう、経過分だけ遅延を負にする */
+    var dupDelay = animate ? (cards.length - 1) * 340 + 450 + dupIndex * 150 - elapsed : 0;
+    dupIndex++;
+    html += '<p class="dup-line'+(animate ? " fade-later" : "")+'"'
+      + (animate ? ' style="--d:'+dupDelay+'ms"' : '')
+      + '>'+esc([card.name].concat(card.duplicateWith).join("と"))+'が被った！</p>';
   });
   return html;
 }

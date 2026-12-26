@@ -6,7 +6,7 @@
 <title>きせかえガチャ</title>
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
-<script src="../shared/hub-avatar.js?v=20261223c"></script>
+<script src="../shared/hub-avatar.js?v=20261226l"></script>
 <script src="../account.js?v=20261223c"></script>
 <script>/* ログイン中ユーザーのガチャ／装備データを展開（ユーザーごとに分離） */
 try{ if(window.GameHubAccount) GameHubAccount.activateLocalData(); }catch(e){}
@@ -16,12 +16,12 @@ try{ if(window.GameHubAccount) GameHubAccount.activateLocalData(); }catch(e){}
 :root{color-scheme:dark;--ink:#0e1030;--panel:#1a1d4a;--line:#3b3f7e;--text:#f3f1ff;--mute:#a9abd8;--gold:#ffd66b;--rose:#ff6fae;--disp:"Shippori Mincho B1",serif;--num:"Cinzel",serif}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--ink);color:var(--text);font:400 14px/1.7 "Zen Kaku Gothic New",sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent}
+html,body{overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .card{position:relative}.dupov{position:absolute;inset:0;background:rgba(5,5,20,.62);display:flex;align-items:center;justify-content:center;color:#ffe08a;font-weight:900;font-size:13px;white-space:nowrap;letter-spacing:-.02em;border-radius:inherit;text-shadow:0 1px 4px #000;pointer-events:none}
 </style>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
 <style id="gachaBg">
 /* ===== ゴージャス背景(動く光の筋 + 金のきらめき) =====
    .bg を消せば元の無地背景に戻ります */
@@ -67,6 +67,9 @@ body{background:radial-gradient(80% 60% at 50% 35%,#4a1a5e 0%,#220a3d 45%,#0a062
 @keyframes sweep{0%,30%{background-position:-150% 0,0 0,0 0}75%,100%{background-position:150% 0,0 0,0 0}}
 @keyframes pulse10{50%{filter:drop-shadow(0 0 18px #ffd45ecc)}}
 .app .pull:disabled{animation:none;filter:grayscale(.8)}
+/* 演出中は10連チケット・メニューも押せなくして暗くする（単発・10連と揃える） */
+#bTicket:disabled,.app .menu button:disabled{opacity:.45;filter:grayscale(.7);cursor:not-allowed}
+.app .menu button:disabled:hover{box-shadow:inset 0 1px 0 #ffffff22,0 3px 0 #0007}
 .app .pull em{top:-13px;right:8px;padding:2px 9px;border:1.5px solid #ffe08a;border-radius:7px;background:linear-gradient(#ff6b8a,#c81463);
   font:800 10.5px/1.4 "Shippori Mincho B1",serif;letter-spacing:.06em;color:#fff;transform:rotate(3deg);box-shadow:0 2px 0 #5a0030,0 0 10px #ff4fa088;text-shadow:none}
 /* 天井バー */
@@ -516,7 +519,7 @@ h1{font:800 clamp(30px,9vw,42px)/1.2 "M PLUS Rounded 1c",sans-serif;text-align:c
  <h1>きせかえガチャ</h1>
  <div class="crest"><i></i><span>DRESS UP COLLECTION</span><i></i></div>
  <div class="stage"><span id="totalBadge" style="position:absolute;top:6px;right:6px;z-index:2;background:linear-gradient(#3a1c66,#241040);border:1px solid #c9a24a99;border-radius:99px;padding:4px 14px;font-size:14.4px;font-weight:700;color:#ffe08a;box-shadow:inset 0 1px 0 #ffffff22,0 0 10px #0006;font-family:'Shippori Mincho B1',serif;letter-spacing:.08em">全300種</span><canvas id="machine" width="760" height="880" aria-label="星の球が入ったガチャマシン"></canvas></div>
- <div class="pity"><div><span>SSR以上確定まで</span><span>あと <b id="left">80</b> 回</span></div><div class="bar"><i id="pbar" style="width:0"></i></div></div>
+ <div class="pity"><div><span>SSR以上確定まで</span><span>あと <b id="left">70</b> 回</span></div><div class="bar"><i id="pbar" style="width:0"></i></div></div>
  <div class="pulls">
   <button class="pull one" id="b1"><em id="b1FreeBadge" hidden>毎日無料1回</em>単発<small>150 コイン</small></button>
   <button class="pull ten" id="b10"><em>SR以上1体確定</em>10連<small>1500 コイン</small></button>
@@ -1227,6 +1230,7 @@ function hud(skipPity){
  $("gems").textContent=S.gems.toString();if(!skipPity){$("shards").textContent=(S.shards||0).toString();$("left").textContent=Math.max(1,PITY-S.pity);$("pbar").style.width=Math.min(100,S.pity/PITY*100)+"%";}
  $("ticketRow").style.display=(S.tickets||0)>0?"block":"none";$("ticketN").textContent=(S.tickets||0).toString();$("mute").textContent=S.mute?"音 OFF":"音 ON";$("mute").setAttribute("aria-pressed",S.mute);
  $("b1").disabled=$("b10").disabled=busy;
+ $("bTicket").disabled=busy;document.querySelectorAll(".menu button").forEach(b=>b.disabled=busy);
  const freeAvail=S.lastFreeDate!==todayKey();const b1=$("b1");b1.classList.toggle("free",freeAvail);const fb=$("b1FreeBadge");if(fb)fb.hidden=!freeAvail;b1.querySelector("small").textContent=freeAvail?"無料":`${COST.toString()} コイン`;b1.setAttribute("aria-label",freeAvail?"単発（毎日無料1回）":"単発");
 }
 
@@ -1353,7 +1357,7 @@ function exListHTML(){
   return `<button ${owned?"":`data-ex="${id}"`} style="width:86px;height:140px;padding:6px 2px;border-radius:10px;background:rgba(255,255,255,.06);border:2px solid ${COL[e.rarity]};color:inherit;cursor:${owned?"default":"pointer"};opacity:${owned?.55:(ok?1:.45)};display:flex;flex-direction:column;align-items:center"><span style="display:flex;align-items:center;justify-content:center;height:56px">${thumb}</span><div style="font-size:10px;line-height:1.3;margin-top:2px;min-height:2.6em;display:flex;align-items:center;justify-content:center">${e.name}</div>${foot}</button>`}).join("")+'</div>';
 }
 function openExchange(){
- const tabs=Deco.SLOTS.map(s=>`<button data-exslot="${s}" style="flex:1;border-radius:99px;padding:6px 4px;font-size:13px;${s===exSlot?"background:var(--gold);color:#222":"background:rgba(255,255,255,.08);color:inherit"};border:none;cursor:pointer">${EX_LABEL[s]}</button>`).join("");
+ const tabs=Deco.SLOTS.map(s=>`<button data-exslot="${s}" style="flex:${EX_LABEL[s].length+1} 1 0;min-width:0;overflow:hidden;white-space:nowrap;border-radius:99px;padding:6px 1px;font-size:min(13px,2.6vw);letter-spacing:0;${s===exSlot?"background:var(--gold);color:#222":"background:rgba(255,255,255,.08);color:inherit"};border:none;cursor:pointer">${EX_LABEL[s]}</button>`).join("");
  open_(`かけら交換(所持かけら ${(S.shards||0)}個)`,`<div style="display:flex;gap:6px;margin-bottom:10px">${tabs}</div><div id="exBody">${exListHTML()}</div><p class="note">交換したいアイテムをタップしてください</p>`);
 }
 document.addEventListener("click",e=>{
@@ -1639,12 +1643,14 @@ function renderEquip(){
     reset.onclick = function(){ Deco.SLOTS.forEach(function(s){ Deco.setEquip(s, null); }); renderEquip(); };
     host.appendChild(reset);
     var tabs = document.createElement("div");
-    tabs.style.cssText = "display:flex;gap:6px;flex-wrap:nowrap;margin-top:12px";
+    tabs.style.cssText = "display:flex;gap:4px;flex-wrap:nowrap;margin-top:12px;max-width:100%";
     Deco.SLOTS.forEach(function(slot){
       var ids = Deco.ownedList(slot);
       var tb = document.createElement("button");
       tb.textContent = SLOT_LABEL[slot];
-      tb.style.cssText = "flex:1;border-radius:99px;padding:6px 4px;font-size:13px;white-space:nowrap;font-weight:800;background:" +
+      /* スマホ幅で横にはみ出さないよう、ラベルの文字数に比例させて縮め、
+         min-width:0 で中身より狭くできるようにする（nowrapのまま全ラベル表示） */
+      tb.style.cssText = "flex:" + (SLOT_LABEL[slot].length + 1) + " 1 0;min-width:0;overflow:hidden;border-radius:99px;padding:6px 1px;font-size:min(13px,2.6vw);letter-spacing:0;white-space:nowrap;font-weight:800;background:" +
         (activeSlot === slot ? "#ffd54a" : "rgba(255,255,255,.08)") + ";color:" +
         (activeSlot === slot ? "#2a1c00" : "inherit") + ";border:2px solid transparent;cursor:pointer";
       tb.onclick = function(){ activeSlot = slot; renderEquip(); };

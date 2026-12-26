@@ -30,11 +30,11 @@
   button:disabled{cursor:not-allowed;opacity:.45}
   [hidden]{display:none!important}
   /* ファウルライン（球場の白線）。コンテンツ(.wrap)の下に敷く */
-  body::before,body::after{content:"";position:fixed;bottom:-12vh;width:5px;height:62vh;
+  body::before,body::after{content:"";position:fixed;z-index:0;bottom:-12vh;width:5px;height:62vh;
     background:linear-gradient(180deg,rgba(255,253,244,0),rgba(255,253,244,.55));pointer-events:none}
   body::before{left:6vw;transform:rotate(24deg);transform-origin:bottom}
   body::after{right:6vw;transform:rotate(-24deg);transform-origin:bottom}
-  .wrap{max-width:920px;margin:0 auto;padding:12px 16px 24px;position:relative}
+  .wrap{max-width:920px;margin:0 auto;padding:12px 16px 24px;position:relative;z-index:1}
   .wrap:has(#screen-game:not([hidden])){max-width:1180px}
   .game-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
   .game-layout.no-side{grid-template-columns:minmax(0,1fr)}
@@ -181,6 +181,9 @@
     box-shadow:0 14px 30px rgba(31,157,99,.45);animation:decidePop .55s cubic-bezier(.2,1.6,.4,1) both}
   .vote-btn.decided .votes{color:#d9f6e6}
   .vote-btn.loser{opacity:.42}
+  /* 選択中は無効化（ゲスト表示・投票後）でも沈ませない */
+  .mode-card.selected:disabled,.seg button.selected:disabled,
+  .vote-btn.selected:disabled,.vote-btn.decided:disabled{opacity:1}
   .decide-stamp{position:absolute;top:-16px;right:-10px;background:var(--red);color:#fff;
     font-size:17px;font-weight:900;border-radius:999px;padding:6px 16px;transform:rotate(10deg);
     box-shadow:0 6px 14px rgba(239,62,74,.5);animation:stampIn .45s .25s cubic-bezier(.2,1.8,.4,1) both}
@@ -402,7 +405,7 @@
 </style>
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
-<script src="../shared/hub-avatar.js?v=20261223c"></script>
+<script src="../shared/hub-avatar.js?v=20261226l"></script>
 <script src="../account.js?v=20261223c"></script>
 <script src="../shared/coin-award.js?v=20261223c"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
@@ -727,7 +730,7 @@
       </div>
       <p class="error-text" id="home-error" hidden></p>
       <div class="rules">
-        <h2>あそびかた</h2>
+        <h2>遊び方</h2>
         <ol>
           <li>ジャンルをみんなで投票する</li>
           <li>そのジャンルのお題が出て、ワードがランダムに9つ選ばれる</li>
@@ -1494,7 +1497,7 @@ function clearCpuTimers(){
 }
 function startSolo(){
   var name = $("name-input").value.trim();
-  if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
+  if (!name){ showHomeError("名前を入力してください。"); flagNameInput(); return; }
   me.name = name;
   try { localStorage.setItem("dasen-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
   try { if (me.peer) me.peer.destroy(); } catch(e){}
@@ -1597,7 +1600,7 @@ function keepPeerConnected(peer){
 }
 function createRoom(){
   var name = $("name-input").value.trim();
-  if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
+  if (!name){ showHomeError("名前を入力してください。"); flagNameInput(); return; }
   me.name = name; me.solo = false;
   try { localStorage.setItem("dasen-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}
   showHomeError(createRetries > 0
@@ -1779,7 +1782,7 @@ function joinRoom(attempt){
   attempt = attempt || 0;
   var name = $("name-input").value.trim();
   var code = $("join-code").value.trim().toUpperCase();
-  if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
+  if (!name){ showHomeError("名前を入力してください。"); flagNameInput(); return; }
   if (code.length !== 6){ showHomeError("部屋コードは6文字です。"); return; }
   me.name = name; me.solo = false;
   try { localStorage.setItem("dasen-name", name); try { HubAvatar.setName(name); } catch(e){} } catch(e){}

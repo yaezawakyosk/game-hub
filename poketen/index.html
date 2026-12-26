@@ -518,7 +518,7 @@
 </style>
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
-<script src="../shared/hub-avatar.js?v=20261223c"></script>
+<script src="../shared/hub-avatar.js?v=20261226l"></script>
 <script src="../account.js?v=20261223c"></script>
 <script src="../shared/coin-award.js?v=20261223c"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
@@ -713,11 +713,21 @@ html,body{overflow-x:clip}
   border:2px solid rgba(255,255,255,.3);background:rgba(11,18,34,.65);font-weight:900;font-size:17px;
   animation:rouletteGlow .36s ease-in-out infinite alternate}
 .roulette-chip.winner{animation:rouletteWin .5s ease-out 2.35s both}
+/* ルーレット確定(2.35秒)まで当選者名・役割説明を出さない（先バレ防止） */
+.parent-reveal.roulette .pr-name{animation:pop-in .55s 2.35s both cubic-bezier(.2,1.6,.4,1)}
+.parent-reveal.roulette .pr-sub{animation:pop-in .4s 2.85s both}
 @keyframes rouletteGlow{from{border-color:rgba(255,255,255,.3);transform:scale(1)}
   to{border-color:#ffd23f;background:rgba(255,210,63,.28);transform:scale(1.08)}}
 @keyframes rouletteWin{from{border-color:rgba(255,255,255,.3);transform:scale(1)}
   to{border-color:#ffd23f;background:rgba(255,210,63,.4);transform:scale(1.18);box-shadow:0 0 26px rgba(255,210,63,.65)}}
-@media(prefers-reduced-motion:reduce){.roulette-chip{animation:none}.roulette-chip.winner{animation:none;border-color:#ffd23f;background:rgba(255,210,63,.4)}}
+@keyframes rouletteWinHold{from{border-color:rgba(255,255,255,.3);background:rgba(11,18,34,.65)}
+  to{border-color:#ffd23f;background:rgba(255,210,63,.4)}}
+@keyframes revealHold{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.roulette-chip{animation:none}
+  /* 動きを減らす設定でも確定(2.35秒)までは当選者を光らせない・名前を出さない */
+  .roulette-chip.winner{animation:rouletteWinHold .01s linear 2.35s both}
+  .parent-reveal.roulette .pr-name{animation:revealHold .01s linear 2.35s both}
+  .parent-reveal.roulette .pr-sub{animation:revealHold .01s linear 2.85s both}}
 </style>
 </head>
 <body>
@@ -2361,7 +2371,7 @@ function createRoom(attempt, netRetry){
       ? "通信サーバーから応答がありませんでした。"
       : "通信サーバーに接続できませんでした。";
     showHomeError("部屋の作成に失敗しました。" + detail +
-      "ネットワークを確認して、もう一度お試しください。何度も失敗する場合は、別のネットワークやブラウザでお試しください。（エラー種別: " + kind + "）",
+      "ネットワークを確認して、もう一度お試しください。何度も失敗する場合は、別のネットワークやブラウザでお試しください。",
       function(){ createRoom(0, 0); });
   }
 
@@ -2626,7 +2636,7 @@ function joinRoom(code, attempt){
     try { peer.destroy(); } catch(e){}
   }
   var timeout = setTimeout(function(){
-    failJoin("接続できませんでした。部屋コードとネットワークを確認して、もう一度お試しください。（エラー種別: timeout）");
+    failJoin("接続できませんでした。部屋コードとネットワークを確認して、もう一度お試しください。");
   }, 15000);
 
   peer.on("open", function(){
@@ -2661,7 +2671,7 @@ function joinRoom(code, attempt){
     } else if (type === "peer-unavailable"){
       failJoin("部屋コード「" + code + "」の部屋が見つかりません。コードを確認してください。");
     } else {
-      failJoin("接続に失敗しました。通信サーバーに接続できませんでした。もう一度お試しください。（エラー種別: " + type + "）");
+      failJoin("接続に失敗しました。通信サーバーに接続できませんでした。もう一度お試しください。");
     }
   });
   peer.on("disconnected", function(){
@@ -2676,7 +2686,7 @@ function joinRoom(code, attempt){
       setTimeout(function(){ joinRoom(code, attempt + 1); }, 2000);
     } else {
       setHomeButtonsEnabled(true);
-      showHomeError("通信サーバーとの接続が切れました。もう一度お試しください。（エラー種別: network）",
+      showHomeError("通信サーバーとの接続が切れました。もう一度お試しください。",
         function(){ joinRoom(code); });
     }
   });
@@ -2753,14 +2763,14 @@ $("btn-sound").addEventListener("click", function(){
   if (personalSound){ unlockAudio(); playTone(880, 0, 0.15); }
 });
 updateSoundButton();
-function confettiHtml(count){
+function confettiHtml(count, baseDelay){
   var html = '<div class="confetti" aria-hidden="true">';
   for (var i=0;i<count;i++){
     var left = (i * 37 + 13) % 100;
     var delay = ((i * 53) % 70) / 100;
     var dur = 1.6 + ((i * 29) % 90) / 100;
     html += '<i style="left:' + left + '%;background:' + CONFETTI_COLORS[i % CONFETTI_COLORS.length] +
-      ';animation-delay:' + delay + 's;animation-duration:' + dur + 's"></i>';
+      ';animation-delay:' + ((baseDelay || 0) + delay) + 's;animation-duration:' + dur + 's"></i>';
   }
   return html + '</div>';
 }
@@ -3067,7 +3077,7 @@ function phaseHtml(s){
 
   if (s.phase === "parentReveal"){
     var roulette = (s.rouletteCandidates || []).length >= 2;
-    var htmlR = '<div class="parent-reveal">' + confettiHtml(30) +
+    var htmlR = '<div class="parent-reveal' + (roulette ? " roulette" : "") + '">' + confettiHtml(30, roulette ? 2.35 : 0) +
       '<div class="pr-label">' + (roulette ? "親ルーレット…" : "親は…") + '</div>';
     if (roulette){
       htmlR += '<div class="roulette-chips">' + s.rouletteCandidates.map(function(id, i){

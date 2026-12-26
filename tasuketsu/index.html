@@ -812,10 +812,10 @@
     #screen-game .players.count-5 .p:nth-child(5){grid-column:2/span 2}
   }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261223c">
-<script src="../shared/deco.js?v=20261223c"></script>
-<script src="../shared/hub-avatar.js?v=20261223c"></script>
-<script src="../account.js?v=20261223c"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261226l">
+<script src="../shared/deco.js?v=20261226l"></script>
+<script src="../shared/hub-avatar.js?v=20261226l"></script>
+<script src="../account.js?v=20261226l"></script>
 </head>
 <body>
 <div class="sound-wrap"><button id="btn-sound" class="sound-toggle" type="button" aria-pressed="true" aria-label="効果音をオフにする" title="効果音 ON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
@@ -1280,8 +1280,8 @@ function drawPlayers(state){
     const pickW=[...pickText].reduce((a,c)=>a+(c.charCodeAt(0)<128?.55:1),0);
     const pickCls=pickW>13?" pick-xlong":pickW>9?" pick-long":"";
     return '<div class="'+cls+'">'
-      +paw(p.color,p.name)+'<div class="info"><div class="nm"><span class="nm-text">'+p.name+'</span><span class="sc">'+p.score+'点</span>'+gainHtml+'</div>'
-      +'<div class="pick'+pickCls+(pickDone?" done":"")+'">'+(pick||"&nbsp;")+"</div></div></div>";
+      +paw(p.color,p.name)+'<div class="info"><div class="nm"><span class="nm-text">'+esc(p.name)+'</span><span class="sc">'+p.score+'点</span>'+gainHtml+'</div>'
+      +'<div class="pick'+pickCls+(pickDone?" done":"")+'">'+(pick?esc(pick):"&nbsp;")+"</div></div></div>";
   }).join("");
 }
 let shownOpts=null;
@@ -1438,7 +1438,7 @@ function result(mine,timeout){
   gainedList=players.map((p,i)=>(soleTop&&!unanimous&&counts[picks[i]]===max)?1:0);
   players.forEach((p,i)=>{p.score+=gainedList[i]});
   drawPlayers("result");
-  const topNames=shownOpts.filter((o,i)=>counts[i]===max).map(o=>o.text).join("／");
+  const topNames=shownOpts.filter((o,i)=>counts[i]===max).map(o=>esc(o.text)).join("／");
   $("main").innerHTML='<div class="meta"><span>第'+(round+1)+' / '+settings.rounds+'ラウンド</span><span>結果</span></div>'
   +'<div class="q">'+esc(t[0])+'</div>'
   +'<p class="hint big'+(soleTop&&!unanimous?"":" bad")+'">'

@@ -7,8 +7,8 @@
 <link rel="icon" href="data:," />
 <title>ファイブボンバー</title>
 <!-- build:20261222d 1人プレイ削除済み（オンライン2人以上のみ） -->
-<script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261223c"></script>
+<script src="../shared/peerjs.min.js?v=20261226l"></script>
+<script src="../shared/room-peer.js?v=20261226l"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
@@ -999,6 +999,8 @@
     border-radius:999px; padding:9px 20px; font-weight:900; font-size:14.5px; opacity:0; pointer-events:none;
     transition:opacity .25s, transform .25s; max-width:92vw; text-align:center; }
   #toast.show{ opacity:1; transform:translate(-50%,0); }
+  /* ソロ開始時はロビーの部屋コード表示（topbar: 約62〜120px）と重ならないよう下へずらす */
+  #toast.below-code{ top:calc(132px + env(safe-area-inset-top,0px)); }
   #reconnectBar,#reconnectBarGame{ display:none; width:100%; max-width:720px; margin:10px auto 0; padding:10px 16px;
     border-radius:14px; background:rgba(80,10,30,.85); border:1.5px solid rgba(255,93,115,.7);
     color:#ffd7dd; font-weight:900; font-size:14.5px; text-align:center; }
@@ -1120,11 +1122,11 @@
   .answer-form input:disabled{ opacity:.55; }
   .submit-btn:disabled{ opacity:.5; cursor:not-allowed; }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261223c">
-<script src="../shared/deco.js?v=20261223c"></script>
-<script src="../shared/hub-avatar.js?v=20261223c"></script>
-<script src="../account.js?v=20261223c"></script>
-<script src="../shared/coin-award.js?v=20261223c"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261226l">
+<script src="../shared/deco.js?v=20261226l"></script>
+<script src="../shared/hub-avatar.js?v=20261226l"></script>
+<script src="../account.js?v=20261226l"></script>
+<script src="../shared/coin-award.js?v=20261226l"></script>
 </head>
 <body>
 <div class="stage-bg" aria-hidden="true">
@@ -4300,12 +4302,22 @@ function buildAnswerMap(q){
         forms.push(alias.slice(0, -1) + "座");
       forms.forEach(function(form){
         var key = normalize(form);
-        if(key && !(key in map)) map[key] = idx;
+        /* 同じ別名が複数の答えに付く場合（例: パールル→ハンテール／
+           パールル→サクラビス、ポリゴン2 の両側）は全部保持し、
+           判定側で未使用の答えへ届かせる。先勝ちにすると片方が
+           その別名では絶対に正解にならない。 */
+        if(key){
+          if(!map[key]) map[key] = [];
+          if(map[key].indexOf(idx) < 0) map[key].push(idx);
+        }
       });
     });
     /* display like 水素（H） also accept bare display without parenthesis note */
     var bare = normalize(ans[0].replace(/（.*?）/g,""));
-    if(bare && !(bare in map)) map[bare] = idx;
+    if(bare){
+      if(!map[bare]) map[bare] = [];
+      if(map[bare].indexOf(idx) < 0) map[bare].push(idx);
+    }
   });
   return map;
 }
@@ -6361,8 +6373,9 @@ function esc(s){
   });
 }
 var toastTimer = null;
-function toast(msg){
+function toast(msg, belowCode){
   var t = $("toast"); if(!t) return;
+  t.classList.toggle("below-code", !!belowCode);
   t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
@@ -6840,7 +6853,14 @@ function hostAnswer(pid, raw){
   if(!raw) return;
   var full = QUESTIONS[state.questionIndices[state.qIndex]];
   var map = buildAnswerMap(full);
-  var idx = map[normalize(raw)];
+  var candidates = map[normalize(raw)];
+  /* 別名衝突時は未使用の答えを優先（両方に届く）。全部使用済みなら
+     先頭を返して従来どおり dup 判定にする。 */
+  var idx = candidates
+    ? (candidates.filter(function(i){ return !state.usedIndices[i]; })[0] !== undefined
+        ? candidates.filter(function(i){ return !state.usedIndices[i]; })[0]
+        : candidates[0])
+    : undefined;
   state.answerSeq++;
   if(idx === undefined){
     state.lastAnswer = { seq:state.answerSeq, kind:"wrong", seat:state.seat, raw:raw, playerId:pid };
@@ -6991,7 +7011,7 @@ function startSolo(){
   setBusy(false);
   resetCopyBtn($("copy-code-btn"));
   broadcast();
-  toast("1人で試すモードだよ。5つの席を全部担当してね");
+  toast("1人で試すモードだよ。5つの席を全部担当してね", true);
 }
 function createRoom(){
   if(busy || !validateName() || !peerAvailable()) return;
