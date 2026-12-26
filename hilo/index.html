@@ -981,7 +981,7 @@ $("startBtn").addEventListener("click", function(){ seTap(); startGame(); });
 $("againBtn").addEventListener("click", function(){ seTap(); startGame(); });
 $("backBtn").addEventListener("click", function(){ seTap(); show("setupScreen"); });
 </script>
-<script>(function(){ function upd(){ var el=document.getElementById("hubSelf"); if(el) el.innerHTML = HubAvatar.selfHTML(40) + "<span>" + HubAvatar.myName().replace(/[<>&]/g,"") + "</span>"; } upd(); setInterval(upd,1000); })();</script>
+<script>(function(){ function upd(){ var el=document.getElementById("hubSelf"); if(!el) return; /* 1秒ごとにアイコンDOMを作り直すと装備アニメーションが毎回最初から再生され、ループが変に見える。名前・装備が変わったときだけ作り直す（hub-avatar.js の右上バーと同じ） */ var sig = HubAvatar.myName() + "|" + JSON.stringify(HubAvatar.myDeco() || {}); if(el.dataset.hubSig === sig) return; el.dataset.hubSig = sig; el.innerHTML = HubAvatar.selfHTML(40) + "<span>" + HubAvatar.myName().replace(/[<>&]/g,"") + "</span>"; } upd(); setInterval(upd,1000); })();</script>
 <script>
 HubAvatar.mountBar({ isStarted: function(){ var s = document.getElementById("gameScreen"); return !!(s && !s.classList.contains("hidden")); } });
 </script>
