@@ -2188,7 +2188,7 @@ function lobbyMembers(){return roomState?roomState.players.map(p=>({id:p.id,name
 function renderLobby(){
   const members=lobbyMembers();
   $("room-code-text").textContent=roomCode||"------";
-  $("lobby-count").textContent=members.length+"人 / 4〜6人";
+  $("lobby-count").textContent=members.length+"人 / 2〜6人";
   $("member-list").innerHTML=members.map(m=>{
     const st=!m.online?'<span class="m-status">接続切れ</span>':m.gachaOpen?'<span class="m-status">ガチャ中</span>':"";
     const kick=(isHost&&!m.online&&m.id!==myId)?`<button class="kick-btn" type="button" data-kick="${esc(m.id)}">キック</button>`:"";
@@ -2213,7 +2213,7 @@ function renderLobby(){
   const btn=$("btn-start"),err=$("lobby-error");
   const n=members.length,offline=members.some(m=>!m.online),gacha=members.some(m=>m.gachaOpen);
   if(!isHost){btn.disabled=true;btn.textContent="ホスト待ち…";err.textContent="";}
-  else if(n<4){btn.disabled=true;btn.textContent="4人必要です";err.textContent="4〜6人で開始できるよ（現在"+n+"人）。";}
+  else if(n<2){btn.disabled=true;btn.textContent="2人必要です";err.textContent="2〜6人で開始できるよ（現在"+n+"人）。";}
   else if(offline){btn.disabled=true;btn.textContent="ゲーム開始";err.textContent="切断中のプレイヤーがいるよ。再接続を待つか、キックしてね。";}
   else if(gacha){btn.disabled=true;btn.textContent="ガチャを開いている人がいます";err.textContent="";}
   else{btn.disabled=false;btn.textContent="ゲーム開始";err.textContent="";}
@@ -2963,7 +2963,7 @@ function endTiebreak(championIdx,kind){
    後継者も同じ状態を持っているため、ホスト移行は部屋コードの
    立て直しだけで済む。再接続者にはホストがスナップショットを送る。 */
 const PEER_PREFIX="chickenranker-v1-";
-const MAX_PLAYERS=6,MIN_PLAYERS=4;
+const MAX_PLAYERS=6,MIN_PLAYERS=2;
 const myId="p"+Math.random().toString(36).slice(2,10);
 let peer=null,hostConn=null,conns={},roomState=null;
 let entryBusy=false,reconnecting=false,reconnectTimer=null,reconnectTries=0;

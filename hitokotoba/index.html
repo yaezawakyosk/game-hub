@@ -714,6 +714,7 @@ var WORD_ALIASES = {
 var PLAYER_COLORS = ["#4361ee"]; /* ゲストアイコン色は青で統一 */
 var PEER_PREFIX = "hitokotoba-v1-";
 var MAX_PLAYERS = 6;
+var MIN_PLAYERS = 3;
 </script>
 <script>
 "use strict";
@@ -1062,7 +1063,7 @@ function hostStartGame(){
   if (!me.isHost || (G.phase!=="lobby" && G.phase!=="final")) return;
   if (G.players.some(function(p){ return p.gachaOpen; })) return;
   var ids = connectedIds(G);
-  if (ids.length < 2) return;
+  if (ids.length < MIN_PLAYERS) return;
   G.coinAward = null;
   host.guesserQueue = G.solo
     ? [me.id].concat(shuffle(ids.filter(function(id){ return id!==me.id; })))
@@ -1699,7 +1700,7 @@ function lobbyHtml(state){
   if (me.isHost){
     var n = connectedIds(state).length;
     html += '<button class="btn btn-green btn-block" id="btn-start" style="margin-top:22px;min-height:60px;font-size:19px"'
-      + (state.players.some(function(p){ return p.gachaOpen; }) ? ' disabled>ガチャを開いている人がいます' : (n<2 ? ' disabled>あと1人必要です（2人から開始できます）' : '>ゲーム開始（'+n+'人）')) + '</button>';
+      + (state.players.some(function(p){ return p.gachaOpen; }) ? ' disabled>ガチャを開いている人がいます' : (n<MIN_PLAYERS ? ' disabled>あと'+(MIN_PLAYERS-n)+'人必要です（'+MIN_PLAYERS+'人から開始できます）' : '>ゲーム開始（'+n+'人）')) + '</button>';
     if (!state.solo && state.players.length===1)
       html += '<button class="btn btn-yellow btn-block" id="btn-solo-lobby" style="margin-top:12px;min-height:52px">1人で試す（CPUを追加）</button>';
   } else {
