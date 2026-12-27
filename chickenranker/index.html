@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChickenRanker | ゲーム置き場</title>
 <script src="../shared/peerjs.min.js?v=20261226l"></script>
-<script src="../shared/room-peer.js?v=20261227a"></script>
+<script src="../shared/room-peer.js?v=20261227b"></script>
 <link rel="stylesheet" href="../shared/deco.css?v=20261226l">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -2238,6 +2238,7 @@ let introActive=false,startFxSeq=0,startFxTimers=[],startFxInterval=null,startFx
    減算だと、配信の遅れ分だけ演出・手番開始・締切がずれる。
    アクションの適用時刻は少し未来に置いて配信の遅れを吸収する。 */
 const SYNC_LEAD_MS=700;
+function syncLeadMs(){try{if(window.HubClock&&HubClock.leadMs)return HubClock.leadMs(SYNC_LEAD_MS)}catch(e){}return SYNC_LEAD_MS}
 let turnBeginAt=0,turnDeadlineAt=0,introBeginAt=0,introEndsAt=0,introKind="",busyUntilAt=0;
 let hostActionLock=false,hostPendingAction=null,transitionTimer=null,transitionSeq=0;
 function hostNow(){
@@ -3135,7 +3136,7 @@ function hostBroadcastAction(action){
   /* 適用時刻を少し未来に置き、全員が beginAt に同時に適用する。
      再入室・再接続の付け替えだけは即時（スナップショットとの順序維持）。 */
   const immediate=(action.kind==="rejoin"||action.kind==="reconnect");
-  action.beginAt=Date.now()+(immediate?0:SYNC_LEAD_MS);
+  action.beginAt=Date.now()+(immediate?0:syncLeadMs());
   action.clockHostId=myId;
   if(LOCKED_ACTION_KINDS.includes(action.kind)){
     hostActionLock=true;

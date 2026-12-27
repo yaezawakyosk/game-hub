@@ -8,7 +8,7 @@
 <title>ファイブボンバー</title>
 <!-- build:20261222d 1人プレイ削除済み（オンライン2人以上のみ） -->
 <script src="../shared/peerjs.min.js?v=20261226l"></script>
-<script src="../shared/room-peer.js?v=20261227a"></script>
+<script src="../shared/room-peer.js?v=20261227b"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
@@ -6438,7 +6438,7 @@ function resetClockSync(){
 /* 順番発表・問題表示・クリア演出をホスト時刻で少し先に置き、
    全端末が同じ瞬間に切り替えるためのリード。1人プレイは待たせない。 */
 var PHASE_LEAD_MS = 800;
-function phaseLeadMs(){ return soloMode ? 0 : PHASE_LEAD_MS; }
+function phaseLeadMs(){ if (soloMode) return 0; try { if (window.HubClock && HubClock.leadMs) return HubClock.leadMs(PHASE_LEAD_MS); } catch(e){} return PHASE_LEAD_MS; }
 
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function esc(s){

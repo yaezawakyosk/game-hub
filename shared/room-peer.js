@@ -28,6 +28,12 @@
  *   conn.peerNow()      … 推定した相手側の現在時刻（ms、未推定なら Date.now()）
  *   conn.clockRtt()     … 直近サンプルの往復時間（ms）
  *   conn.syncClock()    … 追加のpingを送って推定を更新する
+ *   conn.syncLeadMs(cap) / peer.syncLeadMs(cap) / HubClock.leadMs(cap)
+ *     … 同時開始までに必要な待ち時間（ms）。接続ごとの直近RTTの
+ *       悪い側（90パーセンタイル）から、配信が届くまでの片道＋
+ *       描画の余裕を見積もる。速い部屋では短く（下限120ms）、
+ *       遅い相手がいる部屋ではその分だけ長くする（上限は cap）。
+ *       サンプルが無い／古い接続は cap まで待つ（従来動作）。
  *   peer.hostNow(conn) / peer.clockOffset(conn) … 上記のラッパー
  *   window.HubClock.sample(t0,t1,t2,t3) / HubClock.createEstimator()
  *     … ゲーム側で独自にpingする場合の純粋な計算ヘルパー
@@ -105,6 +111,22 @@
       best: function(){ return bestOf(samples); },
       offset: function(){ return applied; },
       rtt: function(){ var b = this.best(); return b ? b.rtt : null; },
+      /* 同時開始のリード見積もり。直近サンプルのRTTの90パーセンタイル
+         （揺れの悪い側）を基準に、片道ぶん（RTT/2）へ揺れと描画の
+         余裕を足す。最小RTTだけで決めると、たまに遅れる配信で
+         開始を見逃す端末が出るため悪い側で見る。 */
+      leadMs: function(cap){
+        cap = (typeof cap === "number" && isFinite(cap) && cap > 0) ? cap : 700;
+        var now = Date.now();
+        var recent = samples.filter(function(smp){ return now - smp.at <= 20000; })
+                            .map(function(smp){ return smp.rtt; })
+                            .sort(function(a, b){ return a - b; });
+        if (!recent.length) return cap; /* 未測定・古い推定は従来どおり待つ */
+        var p90 = recent[Math.max(0, Math.ceil(recent.length * 0.9) - 1)];
+        var need = 90 + p90 * 0.75;
+        need = Math.ceil(need / 10) * 10;
+        return Math.max(Math.min(120, cap), Math.min(cap, need));
+      },
       now: function(){ return Date.now() + (applied == null ? 0 : applied); },
       reset: function(){ samples = []; applied = null; }
     };
@@ -113,7 +135,23 @@
     sample: clockSample,
     createEstimator: createClockEstimator,
     offsetOf: function(conn){ return (conn && conn.clockOffset) ? conn.clockOffset() : null; },
-    nowOn: function(conn){ return (conn && conn.peerNow) ? conn.peerNow() : Date.now(); }
+    nowOn: function(conn){ return (conn && conn.peerNow) ? conn.peerNow() : Date.now(); },
+    /* 開いている全接続の中で一番遅い相手に合わせたリード。
+       相手がいなければ待つ必要がないので 0。 */
+    leadMs: function(cap){
+      cap = (typeof cap === "number" && isFinite(cap) && cap > 0) ? cap : 700;
+      var lead = 0, found = false;
+      (typeof livePeers !== "undefined" ? livePeers : []).slice().forEach(function(peer){
+        if (!peer || peer.destroyed || !peer._allConns) return;
+        peer._allConns.forEach(function(conn){
+          if (!conn || conn._closed || !conn.open) return;
+          found = true;
+          var need = conn.syncLeadMs ? conn.syncLeadMs(cap) : cap;
+          if (need > lead) lead = need;
+        });
+      });
+      return found ? lead : 0;
+    }
   };
 
   /* ================= Supabase Realtime（Phoenix）最小クライアント ================= */
@@ -339,7 +377,7 @@
     this._triedReal = false;
     this._triedLocal = false;
     this._pingSeen = false;     /* PeerJS経路で相手のpingを受けたか（旧版互換の判定用） */
-    this._clock = createClockEstimator(8); /* 相手との時計オフセット推定 */
+    this._clock = createClockEstimator(16); /* 相手との時計オフセット推定 */
     this._clockBurstTimers = [];
     this._iceTimer = null;
     this._localPost = null;     /* ローカル: 相手チャンネルへの送信専用 */
@@ -381,6 +419,7 @@
   /* 相手（ホスト）との時計オフセット推定。未推定なら null。 */
   Conn.prototype.clockOffset = function(){ return this._clock.offset(); };
   Conn.prototype.clockRtt = function(){ return this._clock.rtt(); };
+  Conn.prototype.syncLeadMs = function(cap){ return this._clock.leadMs(cap); };
   /* 推定した相手側の現在時刻。ホスト基準の開始時刻・締切判定に使う。
      未推定の間は自分の時刻を返す（従来動作）。 */
   Conn.prototype.peerNow = function(){ return this._clock.now(); };
@@ -935,6 +974,19 @@
   RoomPeer.prototype.syncClock = function(conn){
     var c = this._clockConn(conn);
     return c ? c.syncClock() : null;
+  };
+  /* この部屋の全接続に合わせた同時開始リード（上限 cap）。
+     相手がいなければ 0。 */
+  RoomPeer.prototype.syncLeadMs = function(cap){
+    cap = (typeof cap === "number" && isFinite(cap) && cap > 0) ? cap : 700;
+    var lead = 0, found = false;
+    this._allConns.forEach(function(conn){
+      if (!conn || conn._closed || !conn.open) return;
+      found = true;
+      var need = conn.syncLeadMs(cap);
+      if (need > lead) lead = need;
+    });
+    return found ? lead : 0;
   };
 
   /* --- ゲスト側: ホストへ接続 --- */

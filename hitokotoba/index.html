@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261227a"></script>
+<script src="../shared/room-peer.js?v=20261227b"></script>
 <style>
   *{box-sizing:border-box}
   :root{--navy:#43304d;--ink:#43304d;--line:#f0d7e4;--muted:#8a6d84;
@@ -747,7 +747,7 @@ function hostNow(){
   try { if (me.hostConn.peerNow) return me.hostConn.peerNow(); } catch(e){}
   return Date.now();
 }
-function syncLeadMs(){ return (me.solo || (G && G.solo)) ? 0 : SYNC_LEAD_MS; }
+function syncLeadMs(){ if (me.solo || (G && G.solo)) return 0; try { if (window.HubClock && HubClock.leadMs) return HubClock.leadMs(SYNC_LEAD_MS); } catch(e){} return SYNC_LEAD_MS; }
 /* ホストだけが持つ非公開情報（お題・ヒントの中身・正誤） */
 var host = { conns:{}, connPid:{}, topic:"", hints:{}, answerWord:"", pendingCorrect:false,
              usedWords:{}, guesserQueue:[], suspenseTimer:null, cpuTimers:{},

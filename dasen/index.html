@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261227a"></script>
+<script src="../shared/room-peer.js?v=20261227b"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -1027,7 +1027,7 @@ function hostNowMs(){
    画面を切り替えるためのリード。配信遅延がこれ未満なら受信時刻の
    差は見た目に出ない。1人プレイは相手がいないので待たせない。 */
 var PHASE_LEAD_MS = 700;
-function phaseLeadMs(){ return (G && G.solo) ? 0 : PHASE_LEAD_MS; }
+function phaseLeadMs(){ if (G && G.solo) return 0; try { if (window.HubClock && HubClock.leadMs) return HubClock.leadMs(PHASE_LEAD_MS); } catch(e){} return PHASE_LEAD_MS; }
 function stampPhaseAt(){
   if (G) G.phaseAt = Date.now() + phaseLeadMs();
   return G ? G.phaseAt : 0;
@@ -1410,7 +1410,7 @@ function hostReveal(){
   }
   /* 開始時刻はホスト時計で少し先に置き、全員が同じ段からめくり始める */
   G.reveal = { orders:orders, roundScores:roundScores, perfectIds:perfectIds, matchRows:matchRows, clear:clear,
-               startedAt:Date.now() + (G.solo ? 0 : REVEAL_START_LEAD_MS) };
+               startedAt:Date.now() + (G.solo ? 0 : phaseLeadMs()) };
   G.phase = "reveal";
   G.phaseAt = G.reveal.startedAt; /* 発表画面自体もめくり開始と同時に出す */
   broadcast();

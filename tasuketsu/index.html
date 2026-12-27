@@ -845,7 +845,7 @@
 <script src="../shared/hub-avatar.js?v=20261226l"></script>
 <script src="../account.js?v=20261227a"></script>
 <script src="../shared/peerjs.min.js?v=20261226l"></script>
-<script src="../shared/room-peer.js?v=20261227a"></script>
+<script src="../shared/room-peer.js?v=20261227b"></script>
 <script src="../shared/coin-award.js?v=20261226l"></script>
 </head>
 <body>
@@ -1673,6 +1673,7 @@ function broadcastState(){
    待つ（ホスト自身も待つ）。発表ステップは間隔520msより短い
    リードにして、キューで順番に適用する。 */
 const PICK_LEAD_MS=800, REVEAL_LEAD_MS=450, END_LEAD_MS=600;
+function leadMs(cap){try{if(window.HubClock&&HubClock.leadMs)return HubClock.leadMs(cap)}catch(e){}return cap}
 let pendingStates=[], pendingStateTimer=null;
 function clearPendingStates(){
   pendingStates=[];
@@ -1914,7 +1915,7 @@ function startHostRound(r,delayDeadline){
   else{
     /* お題表示＝選択開始を少し未来に置き、制限時間はそこから数える。
        受信が遅い端末も同じ瞬間に見て、同じ持ち時間で選べる。 */
-    g.beginAt=Date.now()+PICK_LEAD_MS;
+    g.beginAt=Date.now()+leadMs(PICK_LEAD_MS);
     g.deadlineAt=g.beginAt+g.time*1000;
     g.showAt=g.beginAt;
   }
@@ -1953,7 +1954,7 @@ function checkPickCompletion(){
 function startReveal(){
   if(!isHost||!hostGame||hostGame.phase!=="pick")return;
   hostGame.phase="reveal";hostGame.revealed=[];hostGame.deadlineAt=null;hostGame.notice=null;
-  hostGame.showAt=Date.now()+REVEAL_LEAD_MS;
+  hostGame.showAt=Date.now()+leadMs(REVEAL_LEAD_MS);
   broadcastState();
   scheduleRevealStep(650);
 }
@@ -1967,7 +1968,7 @@ function revealStep(){
   if(idx<hostGame.roundPlayerIds.length){
     const id=hostGame.roundPlayerIds[idx];
     hostGame.revealed.push({id,pick:hostGame.picks[id]!=null?hostGame.picks[id]:null});
-    hostGame.showAt=Date.now()+REVEAL_LEAD_MS; /* めくる瞬間を全員同時に */
+    hostGame.showAt=Date.now()+leadMs(REVEAL_LEAD_MS); /* めくる瞬間を全員同時に */
     broadcastState();
     scheduleRevealStep(idx+1>=hostGame.roundPlayerIds.length?650:520);
   }else finishHostRound();
@@ -1981,7 +1982,7 @@ function finishHostRound(){
     const p=playerById(id);if(p&&!p.left)p.score=(p.score||0)+(r.gainedMap[id]||0);
   });
   hostGame.phase="result";
-  hostGame.showAt=Date.now()+REVEAL_LEAD_MS;
+  hostGame.showAt=Date.now()+leadMs(REVEAL_LEAD_MS);
   broadcastState();
 }
 function hostNext(){
@@ -1991,7 +1992,7 @@ function hostNext(){
 }
 function hostEnd(notice){
   if(!isHost||!hostGame)return;
-  hostGame.phase="end";roomState.phase="end";hostGame.showAt=Date.now()+END_LEAD_MS;
+  hostGame.phase="end";roomState.phase="end";hostGame.showAt=Date.now()+leadMs(END_LEAD_MS);
   if(notice)hostGame.notice=notice;
   if(!roomState.coinAward&&window.HubCoins)roomState.coinAward=HubCoins.makeAward("tasuketsu");
   broadcastState();
