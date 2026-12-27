@@ -8,7 +8,7 @@
 <title>ファイブボンバー</title>
 <!-- build:20261222d 1人プレイ削除済み（オンライン2人以上のみ） -->
 <script src="../shared/peerjs.min.js?v=20261226l"></script>
-<script src="../shared/room-peer.js?v=20261226l"></script>
+<script src="../shared/room-peer.js?v=20261227a"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
@@ -1125,7 +1125,7 @@
 <link rel="stylesheet" href="../shared/deco.css?v=20261226l">
 <script src="../shared/deco.js?v=20261226l"></script>
 <script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261226l"></script>
+<script src="../account.js?v=20261227a"></script>
 <script src="../shared/coin-award.js?v=20261226l"></script>
 </head>
 <body>
@@ -4737,7 +4737,7 @@ var G = {
   gameOverGuardTimer:0, gameOverReturnTimer:0,
   panelActive:false, panelGuardTimer:0,
   lobby:"scr-host", /* lobby the current run was started from */
-  beginAt:0, deadlineAt:0, boomAt:0, boomTimer:0, boomFiredKey:"",
+  beginAt:0, deadlineAt:0, boomAt:0, showAt:0, boomTimer:0, boomFiredKey:"",
   syncKey:"", appliedAnswerSeq:0
 };
 window.__fbState = G;
@@ -5391,15 +5391,25 @@ function timerLoop(){
      and some webviews hand rAF a timestamp on a different clock,
      which would end the question instantly. */
   var now = performance.now();
-  var remain = (G.deadline - now)/1000;
+  /* 残り時間は毎フレーム deadlineAt - hostNow() で出す。開始時に
+     performance.now() へ写し取ると、その後の時計推定の補正が
+     反映されず、端末ごとに締切・爆発がずれていく。 */
+  var remain = G.deadlineAt ? (G.deadlineAt - hostNow())/1000
+                             : (G.deadline - now)/1000;
   if(remain <= 0){ try{ drawTimer(0,0); }catch(e){}
     G.accepting = false; input.disabled = true; submitBtn.disabled = true;
-    if(isHost){ hostTimeout(); return; }
-    /* 爆発は全員 boomAt（ホスト時刻）にそろえる。ホストの phase=boom
+    /* クリア同期が表示待ち（showAt）中なら爆発させない */
+    if(viewState && viewState.phase !== "question") return;
+    /* 爆発は全員 boomAt（ホスト時刻）にそろえる。ホストも同じで、
+       deadlineAt ではまだ爆発させず、締切前に送信された答えが
+       boomAt までに届けば受け付ける猶予にする。ホストの phase=boom
        同期が遅れても boomAt でローカルに爆発し、後から来た同期は
        onTimeout のガードで二重再生しない。直前にクリア同期が来れば
        onClear が止めるので、ここではまだ爆発しない。 */
-    if(hostNow() >= (G.boomAt || G.deadlineAt + BOOM_DELAY_MS)){ onTimeout(); return; }
+    if(hostNow() >= (G.boomAt || G.deadlineAt + BOOM_DELAY_MS)){
+      if(isHost) hostTimeout(); else onTimeout();
+      return;
+    }
     G.raf = requestAnimationFrame(timerLoop);
     return; }
   try{ drawTimer(remain/G.timeLimit, remain); }catch(e){}
@@ -5421,6 +5431,21 @@ function timerLoop(){
   G.raf = requestAnimationFrame(timerLoop);
 }
 
+/* 爆発タイマーを boomAt（ホスト時刻）に張る。rAF が止まる
+   バックグラウンドタブでも、phase=boom 同期の到着を待たずに
+   同じ瞬間に爆発する。発火時に時計推定が補正されていたら
+   残り分だけ張り直す。クリア同期が先に来れば onClear が消す。 */
+function scheduleBoomTimer(){
+  clearTimeout(G.boomTimer);
+  if(!G.boomAt) return;
+  var wait = G.boomAt - hostNow();
+  if(wait <= 0) return; /* 既に過ぎていれば timerLoop / 同期側で処理 */
+  G.boomTimer = setTimeout(function(){
+    if(!viewState || viewState.phase !== "question") return;
+    if(hostNow() < G.boomAt - 20){ scheduleBoomTimer(); return; }
+    if(isHost) hostTimeout(); else onTimeout();
+  }, wait);
+}
 function stopTimer(){
   G.playing = false;
   cancelAnimationFrame(G.raf);
@@ -5659,6 +5684,7 @@ function setupQuestion(){
   G._beginQuestion = beginQuestion;
   /* ホストが決めた開始時刻 beginAt に全員そろえる。再接続で途中から
      入った場合は全文表示して残り時間からそのまま始める。 */
+  scheduleBoomTimer();
   var msToBegin = G.beginAt - hostNow();
   if(msToBegin <= 0){
     renderQText(qEl, qChars, qChars.length, true);
@@ -5667,15 +5693,22 @@ function setupQuestion(){
     G.revealTimer = setTimeout(beginQuestion, 30);
     return;
   }
-  var shown = 0;
+  /* 1文字ごとの表示時刻をホスト時刻（showAt 起点）で決める。
+     受信時刻起点の setTimeout 連鎖だと、配信遅延とタイマーの
+     ドリフトの分だけ問題文の見え方が端末ごとにずれる。 */
+  var typeStartAt = (G.showAt || (G.beginAt - questionTypeMs(G.q))) + 340;
   var perChar = reducedMotion ? 0
     : Math.max(28, Math.min(55, Math.round(1300 / Math.max(1, qChars.length))));
+  var shown = 0;
   var typeStep = function(){
     if(reducedMotion){
       shown = qChars.length;
-    } else {
-      shown++;
-      if(qChars[shown - 1].ch !== " ") SFX.typeTick();
+    }else{
+      var elapsed = hostNow() - typeStartAt;
+      var target = Math.max(0, Math.min(qChars.length,
+        Math.floor(elapsed / perChar) + 1));
+      if(target > shown && qChars[target - 1].ch !== " ") SFX.typeTick();
+      shown = target;
     }
     if(shown >= qChars.length){
       renderQText(qEl, qChars, qChars.length, true);
@@ -5685,9 +5718,11 @@ function setupQuestion(){
       return;
     }
     renderQText(qEl, qChars, shown);
-    G.typeTimer = setTimeout(typeStep, perChar);
+    G.typeTimer = setTimeout(typeStep,
+      Math.max(0, typeStartAt + shown * perChar - hostNow()));
   };
-  G.typeTimer = setTimeout(typeStep, reducedMotion ? 60 : 340);
+  G.typeTimer = setTimeout(typeStep,
+    reducedMotion ? 60 : Math.max(0, typeStartAt - hostNow()));
 }
 
 function onCorrect(display){
@@ -6283,7 +6318,7 @@ function submitAnswer(fromButton){
     return;
   }
   input.value = "";
-  sendAction({ kind:"answer", raw:raw }); /* 判定結果は lastAnswer 同期で返る */
+  sendAction({ kind:"answer", raw:raw, sentAt:hostNow() }); /* 判定結果は lastAnswer 同期で返る */
 }
 input.addEventListener("keydown", function(e){
   if(e.key!=="Enter") return;
@@ -6369,39 +6404,41 @@ var lastEventSeen = -1;
    爆発は deadlineAt + BOOM_DELAY_MS = boomAt に全員そろえる（締切直前の
    正解同期が届く猶予も兼ねる）。 */
 var BOOM_DELAY_MS = 200;
-var hostClockOffset = 0;    /* 推定した (ホスト時刻 - 自端末時刻) ms */
+var hostClockOffset = 0;    /* shared推定が無い間の仮推定 (ホスト時刻 - 自端末時刻) ms */
 var hostClockSynced = false;
 var timeSyncTimer = null;
-function hostNow(){ return Date.now() + (isHost ? 0 : hostClockOffset); }
-function applyClockOffset(sample, weight){
-  var prev = hostClockOffset;
-  hostClockOffset = hostClockSynced ? prev + (sample - prev) * weight : sample;
-  hostClockSynced = true;
-  if(Math.abs(hostClockOffset - prev) < 5) return;
-  if(viewState && viewState.phase === "question"){
-    if(G.playing){
-      G.deadline = performance.now() + Math.max(0, G.deadlineAt - hostNow());
-    }else if(G._beginQuestion){
-      clearTimeout(G.revealTimer);
-      G.revealTimer = setTimeout(G._beginQuestion, Math.max(0, G.beginAt - hostNow()));
+/* ホスト時刻の推定は shared/room-peer.js の peerNow()（死活pingの
+   往復から最小RTTサンプルで推定）を正とする。以前の独自ping＋
+   指数平滑は、サンプルごとの揺れでオフセットが動き続け、
+   カウントダウンと爆発時刻が端末ごとに少しずつずれる原因だった
+   （sharedの死活pingとも二重だった）。推定がまだ無い間だけ、
+   受信した hostSentAt からの仮推定で補う。 */
+function hostNow(){
+  if(isHost) return Date.now();
+  try{
+    if(hostConn && hostConn.clockOffset){
+      var o = hostConn.clockOffset();
+      if(typeof o === "number" && isFinite(o)) return Date.now() + o;
     }
-  }
+  }catch(e){}
+  return Date.now() + hostClockOffset;
 }
 function requestTimeSync(){
-  if(isHost || !hostConn || !hostConn.open) return;
-  try{ hostConn.send({ type:"timeSync", t0:Date.now() }); }catch(e){}
+  /* shared側へ追加pingを頼んで推定を更新する（独自pingは送らない） */
+  if(isHost || !hostConn) return;
+  if(hostConn.syncClock){ try{ hostConn.syncClock(); }catch(e){} }
 }
-function startTimeSync(){
-  stopTimeSync();
-  requestTimeSync();
-  timeSyncTimer = setInterval(requestTimeSync, 4000);
-}
+function startTimeSync(){ requestTimeSync(); }
 function stopTimeSync(){
   if(timeSyncTimer){ clearInterval(timeSyncTimer); timeSyncTimer = null; }
 }
 function resetClockSync(){
   hostClockOffset = 0; hostClockSynced = false; stopTimeSync();
 }
+/* 順番発表・問題表示・クリア演出をホスト時刻で少し先に置き、
+   全端末が同じ瞬間に切り替えるためのリード。1人プレイは待たせない。 */
+var PHASE_LEAD_MS = 800;
+function phaseLeadMs(){ return soloMode ? 0 : PHASE_LEAD_MS; }
 
 function clone(o){ return JSON.parse(JSON.stringify(o)); }
 function esc(s){
@@ -6436,7 +6473,7 @@ function newLobbyState(code, hostPlayer){
     gameSeq:0, seatPlayerIds:[], order:[0,1,2,3,4], fixedOrder:null,
     questionIndices:[], current:null, qIndex:0, seat:0,
     usedIndices:{}, given:[], clears:0, results:[],
-    beginAt:0, deadlineAt:0, boomAt:0, hostSentAt:0, remainingAtEnd:0,
+    beginAt:0, deadlineAt:0, boomAt:0, showAt:0, orderAt:0, hostSentAt:0, remainingAtEnd:0,
     answerSeq:0, lastAnswer:null, coinAward:null,
     eventId:0, lastEvent:{ id:0, kind:"info", text:"" }
   };
@@ -6682,8 +6719,35 @@ function lightweightGameSetup(st){
   fillGivenPlates();
   updateSeatPlayers(st);
 }
+var pendingSyncTimer = null, pendingSyncState = null;
 function syncFromState(st){
   if(!st) return;
+  /* ホストが決めた表示時刻（showAt / orderAt）までは前の画面のまま
+     待つ。ホスト自身も同じだけ待つので、順番発表・問題表示・
+     クリア演出の開始が全員そろう。待っている間に新しい状態が
+     来たら最新で置き換える。boom は従来どおり boomAt で爆発を
+     そろえるのでここでは待たせない。 */
+  var showAt = st.phase === "order" ? (st.orderAt || 0)
+             : (st.phase === "question" || st.phase === "panel" || st.phase === "final")
+               ? (st.showAt || 0) : 0;
+  var syncKeyNow = st.gameSeq + ":" + st.phase + ":" + st.qIndex;
+  if(showAt && syncKeyNow !== G.syncKey){
+    var waitMs = showAt - hostNow();
+    if(waitMs > 20 && waitMs < 4000){
+      pendingSyncState = st;
+      G.accepting = false; /* 表示待ち中は入力を受け付けない */
+      if(st.phase === "panel") stopTimer(); /* クリア確定で時計を止める */
+      clearTimeout(pendingSyncTimer);
+      pendingSyncTimer = setTimeout(function(){
+        pendingSyncTimer = null;
+        var pending = pendingSyncState; pendingSyncState = null;
+        if(pending) syncFromState(pending);
+      }, waitMs);
+      viewState = st;
+      return;
+    }
+  }
+  if(pendingSyncTimer){ clearTimeout(pendingSyncTimer); pendingSyncTimer = null; pendingSyncState = null; }
   viewState = st;
   G.timeLimit = st.settings.timeLimit;
   G.qCount = st.settings.qCount;
@@ -6745,7 +6809,7 @@ function syncFromState(st){
     return;
   }
   if(st.phase === "question"){
-    G.beginAt = st.beginAt; G.deadlineAt = st.deadlineAt;
+    G.beginAt = st.beginAt; G.deadlineAt = st.deadlineAt; G.showAt = st.showAt || 0;
     G.boomAt = st.boomAt || st.deadlineAt + BOOM_DELAY_MS;
     if(phaseChanged){
       requestTimeSync();
@@ -6758,7 +6822,8 @@ function syncFromState(st){
       measureFuse();
       setupQuestion();
     }else{
-      if(G.playing) G.deadline = performance.now() + Math.max(0, G.deadlineAt - hostNow());
+      /* 残り時間は timerLoop が deadlineAt - hostNow() で毎フレーム
+         出すので、ここで締切を写し直す必要はない */
       G.seat = st.seat;
       updateSeats(); syncAnswerInput();
     }
@@ -6830,7 +6895,10 @@ function syncFromState(st){
 function scheduleHostTimeout(){
   clearTimeout(hostTimeoutTimer);
   if(!isHost || !state || state.phase !== "question") return;
-  var ms = Math.max(0, state.deadlineAt - Date.now());
+  /* 締切ではなく boomAt で確定させる。締切前に送信された答えが
+     通信遅延で deadlineAt を過ぎて届いても、boomAt までなら
+     受け付ける（全員の爆発は boomAt でそろう）。 */
+  var ms = Math.max(0, (state.boomAt || state.deadlineAt + BOOM_DELAY_MS) - Date.now());
   hostTimeoutTimer = setTimeout(hostTimeout, ms);
 }
 function hostStartGame(){
@@ -6854,6 +6922,7 @@ function hostStartGame(){
   state.seat = 0; state.given = []; state.usedIndices = {};
   state.current = null; state.coinAward = null; state.lastAnswer = null;
   state.phase = "order";
+  state.orderAt = Date.now() + phaseLeadMs(); /* 順番発表の開始を全員同時に */
   pushEvent("start", "ゲーム開始！");
   broadcast();
 }
@@ -6878,16 +6947,23 @@ function beginQuestionState(){
   }
   state.current = { cat:full.cat, q:qText };
   state.seat = 0; state.given = []; state.usedIndices = {};
-  state.beginAt = Date.now() + questionTypeMs(full);
+  state.showAt = Date.now() + phaseLeadMs(); /* 問題表示の開始を全員同時に */
+  state.beginAt = state.showAt + questionTypeMs(full);
   state.deadlineAt = state.beginAt + state.settings.timeLimit * 1000;
   state.boomAt = state.deadlineAt + BOOM_DELAY_MS;
   state.phase = "question";
   scheduleHostTimeout();
 }
-function hostAnswer(pid, raw){
+function hostAnswer(pid, raw, sentAt){
   if(!isHost || !state || state.phase !== "question") return;
   var now = Date.now();
-  if(now < state.beginAt || now >= state.deadlineAt) return;
+  /* 締切判定は送信時刻（ホスト時刻換算）で行う。締切前に押した
+     答えは boomAt までに届けば受け付け、締切後に押した答えは
+     受け付けない。時計推定の誤差ぶん開始直後は少し許容する。 */
+  var sent = (typeof sentAt === "number" && isFinite(sentAt) && sentAt <= now + 250)
+    ? sentAt : now;
+  if(sent < state.beginAt - 300 || sent >= state.deadlineAt) return;
+  if(now >= (state.boomAt || state.deadlineAt + BOOM_DELAY_MS)) return;
   if(currentPlayerId(state) !== pid) return;
   raw = String(raw || "").trim().slice(0, 40);
   if(!raw) return;
@@ -6914,7 +6990,8 @@ function hostAnswer(pid, raw){
     state.seat++;
     if(state.seat >= stateNeed(state)){
       clearTimeout(hostTimeoutTimer);
-      state.remainingAtEnd = Math.max(0, (state.deadlineAt - now) / 1000);
+      state.showAt = Date.now() + phaseLeadMs(); /* クリア演出の開始を全員同時に */
+      state.remainingAtEnd = Math.max(0, (state.deadlineAt - Math.min(now, state.deadlineAt)) / 1000);
       state.clears++;
       state.results.push({ q:state.current, given:state.given.slice(), cleared:true,
         examples:[], examplesMore:0 });
@@ -6925,7 +7002,7 @@ function hostAnswer(pid, raw){
 }
 function hostTimeout(){
   if(!isHost || !state || state.phase !== "question") return;
-  if(Date.now() < state.deadlineAt){ scheduleHostTimeout(); return; }
+  if(Date.now() < (state.boomAt || state.deadlineAt + BOOM_DELAY_MS)){ scheduleHostTimeout(); return; }
   clearTimeout(hostTimeoutTimer);
   var full = QUESTIONS[state.questionIndices[state.qIndex]];
   var ex = otherExamples(full, state.usedIndices);
@@ -6941,6 +7018,7 @@ function hostNext(){
   state.qIndex++;
   if(state.qIndex >= state.settings.qCount){
     state.phase = "final";
+    state.showAt = Date.now() + phaseLeadMs();
     pushEvent("info", "最終結果！");
   }else if(state.settings.orderMode === "fixed"){
     activatePendingPlayers();
@@ -6951,6 +7029,7 @@ function hostNext(){
     state.order = shuffle([0,1,2,3,4]);
     state.seat = 0; state.given = []; state.current = null;
     state.phase = "order";
+    state.orderAt = Date.now() + phaseLeadMs();
   }
   broadcast();
 }
@@ -6966,7 +7045,7 @@ function hostReturnLobby(){
 }
 function handleHostAction(pid, action){
   if(!action) return;
-  if(action.kind === "answer") hostAnswer(pid, action.raw);
+  if(action.kind === "answer") hostAnswer(pid, action.raw, action.sentAt);
 }
 function sendAction(action){
   if(isHost){ handleHostAction(myId, action); return true; }
@@ -7018,6 +7097,7 @@ function backToEntry(msg){
   $("host-code").style.letterSpacing = "";
   clearTimeout(reconnectTimer); clearTimeout(hostTimeoutTimer);
   G.syncKey = ""; G.appliedAnswerSeq = 0; lastEventSeen = -1;
+  clearTimeout(pendingSyncTimer); pendingSyncTimer = null; pendingSyncState = null;
   stopTimer();
   $("overlay").classList.remove("on"); G.panelActive = false;
   var go = $("gameover");
@@ -7133,14 +7213,15 @@ function connectToHost(callback){
   });
   conn.on("data", function(data){
     if(!data) return;
-    if(data.type === "timeSync"){
+    if(data.type === "timeSync") {
+      /* 旧版ホスト／旧版shared向けのフォールバック。shared の
+         peerNow 推定がある間はそちらを正とし、ここでは触らない。 */
       var t1 = Date.now();
       var rtt = t1 - data.t0;
-      if(rtt >= 0 && rtt < 1000 && data.hostNow){
-        /* 往復の半分を片道とみなしてホスト時刻を推定。RTTが小さい
-           サンプルほど重く反映し、カウントダウンの揺れを抑える */
-        var sample = (data.hostNow + rtt / 2) - t1;
-        applyClockOffset(sample, rtt < 100 ? 0.5 : 0.25);
+      if(rtt >= 0 && rtt < 1000 && data.hostNow
+         && !(hostConn && hostConn.clockOffset && hostConn.clockOffset() != null)){
+        hostClockOffset = (data.hostNow + rtt / 2) - t1;
+        hostClockSynced = true;
       }
     }else if(data.type === "state"){
       if(!hostClockSynced && data.state && data.state.hostSentAt){
@@ -7338,6 +7419,9 @@ function becomeHost(){
   if(state.beginAt) state.beginAt += clockShift;
   if(state.deadlineAt) state.deadlineAt += clockShift;
   if(state.boomAt) state.boomAt += clockShift;
+  if(state.showAt) state.showAt += clockShift;
+  if(state.orderAt) state.orderAt += clockShift;
+  clearTimeout(pendingSyncTimer); pendingSyncTimer = null; pendingSyncState = null;
   resetClockSync();
   var oldHost = playerById(state, state.hostId);
   if(oldHost) oldHost.online = false;

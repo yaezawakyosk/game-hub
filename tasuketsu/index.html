@@ -843,9 +843,9 @@
 <link rel="stylesheet" href="../shared/deco.css?v=20261226l">
 <script src="../shared/deco.js?v=20261226l"></script>
 <script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261226l"></script>
+<script src="../account.js?v=20261227a"></script>
 <script src="../shared/peerjs.min.js?v=20261226l"></script>
-<script src="../shared/room-peer.js?v=20261226l"></script>
+<script src="../shared/room-peer.js?v=20261227a"></script>
 <script src="../shared/coin-award.js?v=20261226l"></script>
 </head>
 <body>
@@ -1529,12 +1529,13 @@ function nextSoloRound(){
   +'<div class="q q-pick">'+esc(t[0])+'</div>'
   +'<div class="opts">'+shownOpts.map((o,i)=>'<button class="opt" onclick="chooseSolo('+i+')">'+esc(o.text)+"</button>").join("")+"</div>";
   clearInterval(timer);
-  timer=setInterval(()=>{left-=0.2;
+  const soloDeadline=performance.now()+settings.time*1000;
+  timer=setInterval(()=>{left=(soloDeadline-performance.now())/1000;
     const bar=$("bar"),sec=$("sec");if(!bar){clearInterval(timer);return}
     bar.style.width=Math.max(0,left/settings.time*100)+"%";sec.textContent=Math.ceil(Math.max(0,left))+"秒";
     if(left<=5)$("barWrap").classList.add("low");
     if(left<=5&&left>0&&Math.ceil(left)!==lastTick){lastTick=Math.ceil(left);se("tick")}
-    if(left<=0){clearInterval(timer);chooseSolo(Math.floor(Math.random()*4),true)}},200);
+    if(left<=0){clearInterval(timer);chooseSolo(Math.floor(Math.random()*4),true)}},50);
 }
 function chooseSolo(mine,timeout){
   if(phase!=="pick")return;phase="reveal";syncHub();clearInterval(timer);se(timeout?"timeout":"pick");
@@ -1667,7 +1668,46 @@ function broadcastState(){
   Object.values(conns).forEach(c=>{if(c&&c.open){try{c.send(msg)}catch(e){}}});
   applyOnlineState(clone(roomState),clone(game));
 }
+/* 開始・発表をホスト時刻で少し先に置き、全端末が同じ瞬間に
+   切り替えるためのリード。受信が早い端末は showAt まで前の画面で
+   待つ（ホスト自身も待つ）。発表ステップは間隔520msより短い
+   リードにして、キューで順番に適用する。 */
+const PICK_LEAD_MS=800, REVEAL_LEAD_MS=450, END_LEAD_MS=600;
+let pendingStates=[], pendingStateTimer=null;
+function clearPendingStates(){
+  pendingStates=[];
+  if(pendingStateTimer){clearTimeout(pendingStateTimer);pendingStateTimer=null}
+}
 function applyOnlineState(room,game){
+  if(game&&game.showAt&&game.phase!=="lobby"){
+    const wait=game.showAt-hostNowMs();
+    if(wait>20&&wait<4000){ /* 推定が大きく外れたら待たずに適用 */
+      /* 同じ showAt の更新（ガチャ開閉等）は最新で置き換え、
+         違う showAt（発表の次ステップ）は順番に積む */
+      const idx=pendingStates.findIndex(x=>x.game&&x.game.showAt===game.showAt&&x.game.phase===game.phase&&x.game.epoch===game.epoch);
+      if(idx>=0)pendingStates[idx]={room,game};
+      else pendingStates.push({room,game});
+      pendingStates.sort((a,b)=>a.game.showAt-b.game.showAt);
+      schedulePendingStates();
+      return;
+    }
+  }
+  if(!game||game.phase==="lobby")clearPendingStates();
+  applyOnlineStateNow(room,game);
+}
+function schedulePendingStates(){
+  if(pendingStateTimer||!pendingStates.length)return;
+  const wait=Math.max(0,pendingStates[0].game.showAt-hostNowMs());
+  pendingStateTimer=setTimeout(()=>{
+    pendingStateTimer=null;
+    while(pendingStates.length&&pendingStates[0].game.showAt-hostNowMs()<=20){
+      const next=pendingStates.shift();
+      applyOnlineStateNow(next.room,next.game);
+    }
+    schedulePendingStates();
+  },wait);
+}
+function applyOnlineStateNow(room,game){
   const prevEpoch=publicGame?publicGame.epoch:null;
   const prevPhase=publicGame?publicGame.phase:null;
   const prevRevealed=publicGame&&publicGame.revealed?publicGame.revealed.length:0;
@@ -1797,20 +1837,21 @@ function updateCountdown(){
   if(!publicGame.deadlineAt){sec.textContent=publicGame.time+"秒";bar.style.width="100%";return}
   const remain=Math.max(0,(publicGame.deadlineAt-hostNowMs())/1000);
   sec.textContent=Math.ceil(remain)+"秒";
-  bar.style.width=Math.max(0,remain/publicGame.time*100)+"%";
+  bar.style.width=Math.min(100,Math.max(0,remain/publicGame.time*100))+"%";
   const wrap=$("barWrap");if(wrap)wrap.classList.toggle("low",remain<=5);
   if(remain<=5&&remain>0&&Math.ceil(remain)!==lastTick){lastTick=Math.ceil(remain);se("tick")}
 }
-function startCountdown(){stopCountdown();countdownTimer=setInterval(updateCountdown,200);updateCountdown()}
+function startCountdown(){stopCountdown();countdownTimer=setInterval(updateCountdown,50);updateCountdown()}
 function stopCountdown(){if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null}}
 function onlineChoose(i){
   const g=publicGame;if(!g||g.phase!=="pick"||myPick!=null)return;
+  if(g.beginAt&&hostNowMs()<g.beginAt)return; /* 開始時刻までは選べない */
   if(!(g.roundPlayerIds||[]).includes(myId))return;
   myPick=i;se("pick");
   renderOnlineGame(); /* 自分の選択だけ印を付けて固定（他人の選択は出さない） */
-  if(isHost)handleHostPick(myId,{pick:i,epoch:g.epoch,round:g.round});
+  if(isHost)handleHostPick(myId,{pick:i,epoch:g.epoch,round:g.round,sentAt:hostNowMs()});
   else if(hostConn&&hostConn.open){
-    try{hostConn.send({type:"pick",pick:i,epoch:g.epoch,round:g.round})}catch(e){}
+    try{hostConn.send({type:"pick",pick:i,epoch:g.epoch,round:g.round,sentAt:hostNowMs()})}catch(e){}
   }else toast("ホストに接続できていません。再接続を待ってね");
 }
 /* ===== ホスト側の進行 ===== */
@@ -1849,7 +1890,7 @@ function hostStartMatch(){
     order:shuffle(TOPICS.map((_,i)=>i)).slice(0,ONLINE_ROUNDS),usedTopicIdxs:[],
     topicIdx:null,question:"",options:[],roundPlayerIds:[],picks:{},pickedIds:[],
     revealed:[],counts:null,gained:null,unanimous:false,soleTop:false,
-    deadlineAt:null,notice:null,nextNotice:null};
+    beginAt:null,deadlineAt:null,showAt:0,notice:null,nextNotice:null};
   startHostRound(0,false);
 }
 function startHostRound(r,delayDeadline){
@@ -1869,7 +1910,14 @@ function startHostRound(r,delayDeadline){
   g.picks={};g.pickedIds=[];g.revealed=[];g.counts=null;g.gained=null;
   g.unanimous=false;g.soleTop=false;g.phase="pick";g.epoch++;
   g.notice=g.nextNotice||null;g.nextNotice=null;
-  g.deadlineAt=delayDeadline?null:Date.now()+g.time*1000;
+  if(delayDeadline){g.beginAt=null;g.deadlineAt=null;g.showAt=0}
+  else{
+    /* お題表示＝選択開始を少し未来に置き、制限時間はそこから数える。
+       受信が遅い端末も同じ瞬間に見て、同じ持ち時間で選べる。 */
+    g.beginAt=Date.now()+PICK_LEAD_MS;
+    g.deadlineAt=g.beginAt+g.time*1000;
+    g.showAt=g.beginAt;
+  }
   broadcastState();
 }
 function handleHostPick(pid,data){
@@ -1879,6 +1927,13 @@ function handleHostPick(pid,data){
   if(!p||p.left||!hostGame.roundPlayerIds.includes(pid))return;
   const pick=data.pick;
   if(!Number.isInteger(pick)||pick<0||pick>3)return;
+  /* 締切判定はホスト時刻基準。締切前に押して通信で遅れた選択は
+     hostTick の猶予（締切+400ms）内なら受け付け、締切後の選択は
+     受け付けない。開始前の選択も受け付けない。 */
+  const now=Date.now();
+  if(hostGame.beginAt&&now<hostGame.beginAt-300)return;
+  const sentAt=(typeof data.sentAt==="number"&&isFinite(data.sentAt)&&data.sentAt<=now+250)?data.sentAt:now;
+  if(hostGame.deadlineAt&&(sentAt>hostGame.deadlineAt||now>hostGame.deadlineAt+400))return;
   if(hostGame.picks[pid]!=null)return;
   hostGame.picks[pid]=pick;
   if(!hostGame.pickedIds.includes(pid))hostGame.pickedIds.push(pid);
@@ -1898,6 +1953,7 @@ function checkPickCompletion(){
 function startReveal(){
   if(!isHost||!hostGame||hostGame.phase!=="pick")return;
   hostGame.phase="reveal";hostGame.revealed=[];hostGame.deadlineAt=null;hostGame.notice=null;
+  hostGame.showAt=Date.now()+REVEAL_LEAD_MS;
   broadcastState();
   scheduleRevealStep(650);
 }
@@ -1911,6 +1967,7 @@ function revealStep(){
   if(idx<hostGame.roundPlayerIds.length){
     const id=hostGame.roundPlayerIds[idx];
     hostGame.revealed.push({id,pick:hostGame.picks[id]!=null?hostGame.picks[id]:null});
+    hostGame.showAt=Date.now()+REVEAL_LEAD_MS; /* めくる瞬間を全員同時に */
     broadcastState();
     scheduleRevealStep(idx+1>=hostGame.roundPlayerIds.length?650:520);
   }else finishHostRound();
@@ -1924,6 +1981,7 @@ function finishHostRound(){
     const p=playerById(id);if(p&&!p.left)p.score=(p.score||0)+(r.gainedMap[id]||0);
   });
   hostGame.phase="result";
+  hostGame.showAt=Date.now()+REVEAL_LEAD_MS;
   broadcastState();
 }
 function hostNext(){
@@ -1933,7 +1991,7 @@ function hostNext(){
 }
 function hostEnd(notice){
   if(!isHost||!hostGame)return;
-  hostGame.phase="end";roomState.phase="end";
+  hostGame.phase="end";roomState.phase="end";hostGame.showAt=Date.now()+END_LEAD_MS;
   if(notice)hostGame.notice=notice;
   if(!roomState.coinAward&&window.HubCoins)roomState.coinAward=HubCoins.makeAward("tasuketsu");
   broadcastState();
@@ -1944,6 +2002,7 @@ function hostReturnLobby(){
   roomState.players.forEach(p=>{p.score=0;p.left=false;p.joiningNextRound=false});
   roomState.phase="lobby";roomState.coinAward=null;
   hostGame=null;publicGame=null;
+  clearPendingStates();
   broadcastState();
 }
 /* ===== 入室・通信 ===== */
@@ -1955,7 +2014,7 @@ function peerErrorText(err){
   return t||"不明なエラー";
 }
 function cleanupPeer(){
-  stopHostTick();clearTimeout(revealTimer);stopCountdown();
+  stopHostTick();clearTimeout(revealTimer);stopCountdown();clearPendingStates();
   Object.values(conns).forEach(c=>{try{c.close()}catch(e){}});
   conns={};
   if(hostConn){try{hostConn.close()}catch(e){}hostConn=null}
@@ -2038,7 +2097,8 @@ function connectToHost(callback){
   let done=false;
   const connTimeout=setTimeout(()=>{if(!done){try{conn.close()}catch(e){}finish(false,"ホストに接続できませんでした。コードを確認してね。")}},8000);
   function finish(ok,msg){if(!done){done=true;clearTimeout(connTimeout);callback(ok,msg)}}
-  conn.on("open",()=>{try{conn.send({type:"join",playerId:myId,name:myName,deco:myDeco()})}catch(e){}});
+  conn.on("open",()=>{try{conn.send({type:"join",playerId:myId,name:myName,deco:myDeco()})}catch(e){}
+    if(conn.syncClock){try{conn.syncClock()}catch(e){}}});
   conn.on("data",data=>{
     if(!data)return;
     if(data.type==="state"){
@@ -2176,7 +2236,7 @@ function becomeHost(){
   if(oldPeer){try{oldPeer.destroy()}catch(e){}}
   const oldHost=playerById(roomState.hostId);
   if(oldHost){oldHost.online=false;oldHost.gachaOpen=false;oldHost.disconnectedAt=Date.now()}
-  roomState.hostId=myId;isHost=true;conns={};reconnecting=false;
+  roomState.hostId=myId;isHost=true;conns={};reconnecting=false;clearPendingStates();
   clearTimeout(reconnectTimer);clearTimeout(revealTimer);
   if(roomState.phase==="lobby"||!publicGame){
     hostGame=null;
@@ -2191,7 +2251,7 @@ function becomeHost(){
     if(hostGame.phase==="pick"){
       /* 未発表の選択は旧ホストだけが持っていたため、同じお題で選び直し */
       hostGame.picks={};hostGame.pickedIds=[];hostGame.revealed=[];
-      hostGame.deadlineAt=null;hostGame.epoch++;
+      hostGame.beginAt=null;hostGame.deadlineAt=null;hostGame.showAt=0;hostGame.epoch++;
       hostGame.notice="ホストが切断したため、もう一度選んでください";
       applyOnlineState(clone(roomState),publicGameFromHost());
     }else if(hostGame.phase==="reveal"&&hostGame.revealed.length<hostGame.roundPlayerIds.length){
@@ -2202,6 +2262,7 @@ function becomeHost(){
     }else if(hostGame.phase==="reveal"){
       finishHostRound(); /* 全員分発表済みなら結果を確定できる */
     }else{
+      hostGame.showAt=0; /* 旧ホスト時刻の showAt は使わない */
       applyOnlineState(clone(roomState),publicGameFromHost());
     }
   }
@@ -2215,8 +2276,12 @@ function becomeHost(){
     let opened=false;
     peer.on("open",()=>{
       if(opened)return;opened=true;hideReconnectBar();
-      if(hostGame&&hostGame.phase==="pick"&&!hostGame.deadlineAt)
-        hostGame.deadlineAt=Date.now()+hostGame.time*1000;
+      if(hostGame&&hostGame.phase==="pick"&&!hostGame.deadlineAt){
+        /* 再接続してくる全員がそろうよう、開始を少し先に置く */
+        hostGame.beginAt=Date.now()+1800;
+        hostGame.deadlineAt=hostGame.beginAt+hostGame.time*1000;
+        hostGame.showAt=hostGame.beginAt;
+      }
       broadcastState();
     });
     peer.on("connection",conn=>hostAccept(conn));

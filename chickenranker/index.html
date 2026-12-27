@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChickenRanker | ゲーム置き場</title>
 <script src="../shared/peerjs.min.js?v=20261226l"></script>
-<script src="../shared/room-peer.js?v=20261226l"></script>
+<script src="../shared/room-peer.js?v=20261227a"></script>
 <link rel="stylesheet" href="../shared/deco.css?v=20261226l">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -2230,6 +2230,27 @@ let prevThemeTitles=new Set(),initialOrder=[];
 let isSpecial=false,specialUsed=false,currentDecoys=[],candNames=[];
 let tiebreak=null,timerId=null,timerLeft=TURN_SECONDS,lastTickSec=-1;
 let introActive=false,startFxSeq=0,startFxTimers=[],startFxInterval=null,startFxStage="",turnSeq=0,turnLive=false;
+/* ===== ホスト時刻基準の同期 =====
+   開始演出・回答タイマー・判定後の待ちは、ホストが決めた絶対時刻
+   （beginAt / turnDeadlineAt など、ホストの時計）で全員そろえる。
+   ゲストは room-peer.js の peerNow()（ping/pong推定）でホスト時刻に
+   換算してから比べる。受信時刻起点の setTimeout や timerLeft の
+   減算だと、配信の遅れ分だけ演出・手番開始・締切がずれる。
+   アクションの適用時刻は少し未来に置いて配信の遅れを吸収する。 */
+const SYNC_LEAD_MS=700;
+let turnBeginAt=0,turnDeadlineAt=0,introBeginAt=0,introEndsAt=0,introKind="",busyUntilAt=0;
+let hostActionLock=false,hostPendingAction=null,transitionTimer=null,transitionSeq=0;
+function hostNow(){
+  if(isHost||!hostConn)return Date.now();
+  try{if(hostConn.peerNow)return hostConn.peerNow();}catch(e){}
+  return Date.now();
+}
+function scheduleAt(abs,fn){return setTimeout(fn,Math.max(0,(abs||hostNow())-hostNow()));}
+function scheduleTransition(abs,fn){
+  if(transitionTimer)clearTimeout(transitionTimer);
+  const seq=++transitionSeq;
+  transitionTimer=scheduleAt(abs,()=>{if(seq===transitionSeq){transitionTimer=null;fn();}});
+}
 let seOn=true,volume=.8,audio=null;
 const mult=()=>isSpecial?2:1;
 const penalty=()=>isSpecial?10:5;
@@ -2378,15 +2399,21 @@ function renderTimer(){
   el.style.setProperty("--tw",Math.max(0,timerLeft/TURN_SECONDS*100)+"%");
 }
 function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
-function startTimer(){
-  stopTimer();timerLeft=TURN_SECONDS;lastTickSec=-1;renderTimer();
-  timerId=setInterval(()=>{
-    timerLeft-=.1;
+/* 残り時間は締切（turnDeadlineAt、ホスト時刻）から毎回計算する。
+   減算方式だと開始のずれ・タブのタイマー間引きで締切がずれる。 */
+function startTimer(deadlineAt){
+  stopTimer();
+  turnDeadlineAt=deadlineAt||turnDeadlineAt||(hostNow()+TURN_SECONDS*1000);
+  lastTickSec=-1;
+  const tick=()=>{
+    timerLeft=Math.max(0,(turnDeadlineAt-hostNow())/1000);
     const sec=Math.ceil(timerLeft);
     if(sec<=5&&sec>=1&&sec!==lastTickSec){lastTickSec=sec;sTick();}
     renderTimer();
     if(timerLeft<=0){stopTimer();onTimeout();}
-  },100);
+  };
+  tick();
+  if(timerLeft>0)timerId=setInterval(tick,100);
 }
 let justOpened=null;
 function renderBoard(){
@@ -2480,6 +2507,8 @@ function clearStartFxTimers(){
   if(startFxInterval){clearInterval(startFxInterval);startFxInterval=null;}
 }
 function cancelStartFx(){
+  if(transitionTimer){clearTimeout(transitionTimer);transitionTimer=null;}
+  transitionSeq++;busyUntilAt=0;
   turnLive=false;
   document.body.classList.remove("has-turn","my-turn");
   startFxSeq++;
@@ -2492,6 +2521,13 @@ function cancelStartFx(){
 }
 function startFxLater(seq,ms,fn){
   const id=setTimeout(()=>{if(seq===startFxSeq)fn();},ms);
+  startFxTimers.push(id);
+  return id;
+}
+/* 演出の段階は開始時刻（introBeginAt）からの絶対時刻で予約する。
+   遅れて届いた端末でも確定・終了の瞬間がそろう。 */
+function startFxAt(seq,abs,fn){
+  const id=scheduleAt(abs,()=>{if(seq===startFxSeq)fn();});
   startFxTimers.push(id);
   return id;
 }
@@ -2509,29 +2545,37 @@ function setStartFxOrder(order,showPoints){
   el.setAttribute("aria-label","回答順: "+order.map((pIdx,i)=>`${i+1}番 ${PLAYERS[pIdx].name}`).join("、"));
   el.innerHTML=startFxOrderHTML(order,showPoints);
 }
-function finishStartFx(seq,done,keepCover){
+function finishStartFx(seq,done,keepCover,endAt){
   const fx=$("startFx");
+  const doneAt=endAt||(hostNow()+(startFxReduced()?30:270));
   if(keepCover){
     /* 次の演出（第1ゲーム発表）へ直行する場合はカバーを外さない。
        箱だけフェードさせ、盤面を描き替えてから次の箱を出す。 */
     startFxStage="swap";
     fx.classList.add("swapping");
-    startFxLater(seq,startFxReduced()?30:270,()=>done());
+    startFxAt(seq,doneAt,()=>done());
     return;
   }
   startFxStage="fade";
   fx.classList.remove("show");
-  startFxLater(seq,startFxReduced()?30:270,()=>{
+  startFxAt(seq,doneAt,()=>{
     fx.setAttribute("aria-hidden","true");
     fx.classList.remove("mode-match","mode-round","shuffling","settled","show-theme","show-special","show-order");
     startFxStage="";
     done();
   });
 }
-function playMatchIntro(done){
+function seededRng(seed){
+  let a=(seed>>>0)||1;
+  return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+}
+function playMatchIntro(done,beginAt){
   cancelStartFx();
   const seq=++startFxSeq;
-  introActive=true;busy=true;
+  introActive=true;busy=true;introKind="match";
+  introBeginAt=beginAt||hostNow();
+  introEndsAt=introBeginAt+(startFxReduced()?970:4870);
+  turnBeginAt=introEndsAt;
   const fx=$("startFx");
   fx.className="show mode-match shuffling no-anim";
   fx.setAttribute("aria-hidden","false");
@@ -2545,20 +2589,21 @@ function playMatchIntro(done){
   note.textContent=settings.order==="points"
     ?"最初の順番はランダム。2ゲーム目からは、ポイントが少ない人から"
     :"最初の順番はランダム。あとは開始位置をずらして回す";
-  setStartFxOrder(shuffle(initialOrder),false);
+  setStartFxOrder(shuffle(initialOrder,seededRng(introBeginAt)),false);
   void fx.offsetWidth;fx.classList.remove("no-anim");
   startFxStage="shuffle";
   if(startFxReduced()){
-    startFxLater(seq,250,()=>settleMatchIntro(seq,done));
+    startFxAt(seq,introBeginAt+250,()=>settleMatchIntro(seq,done));
     return;
   }
   let ticks=0;
   startFxInterval=setInterval(()=>{
     if(seq!==startFxSeq)return;
-    setStartFxOrder(shuffle(initialOrder),false);
-    if(++ticks%2===0)beep(660,0,.035,"triangle",.025);
+    /* シャッフルの見え方も開始時刻シードで全員そろえる */
+    setStartFxOrder(shuffle(initialOrder,seededRng(introBeginAt+(++ticks))),false);
+    if(ticks%2===0)beep(660,0,.035,"triangle",.025);
   },120);
-  startFxLater(seq,2160,()=>settleMatchIntro(seq,done));
+  startFxAt(seq,introBeginAt+2160,()=>settleMatchIntro(seq,done));
 }
 function settleMatchIntro(seq,done){
   if(startFxInterval){clearInterval(startFxInterval);startFxInterval=null;}
@@ -2570,12 +2615,13 @@ function settleMatchIntro(seq,done){
   setStartFxOrder(initialOrder,false);
   startFxStage="order-decided";
   beep(784,0,.12,"triangle",.07);beep(1046,.11,.18,"triangle",.07);
-  startFxLater(seq,startFxReduced()?450:2440,()=>finishStartFx(seq,done,true));
+  startFxAt(seq,introEndsAt-270,()=>finishStartFx(seq,done,true,introEndsAt));
 }
-function playRoundIntro(done){
+function playRoundIntro(done,beginAt){
   cancelStartFx();
   const seq=++startFxSeq;
-  introActive=true;busy=true;
+  introActive=true;busy=true;introKind="round";
+  introBeginAt=beginAt||hostNow();
   const fx=$("startFx");
   /* no-animで初期状態へ即リセット。付けないと順番決めのアイコンが
      フェードアウトしながらお題発表ウィンドウ内に一瞬残る */
@@ -2604,13 +2650,15 @@ function playRoundIntro(done){
   startFxStage="round";
   beep(587,0,.1,"triangle",.055);
   const reduced=startFxReduced();
-  startFxLater(seq,reduced?260:1360,()=>{
+  introEndsAt=introBeginAt+(reduced?(isSpecial?1600:1050):(isSpecial?7600:5640))+270;
+  turnBeginAt=introEndsAt;
+  startFxAt(seq,introBeginAt+(reduced?260:1360),()=>{
     fx.classList.add("show-theme");
     startFxStage="theme";
     beep(740,0,.1,"triangle",.055);
   });
   if(isSpecial){
-    startFxLater(seq,reduced?560:2960,()=>{
+    startFxAt(seq,introBeginAt+(reduced?560:2960),()=>{
       fx.classList.add("show-special");
       $("startFxSpecial").setAttribute("aria-hidden","false");
       $("startFxKicker").textContent="★特殊ゲーム★";
@@ -2619,15 +2667,15 @@ function playRoundIntro(done){
       beep(1568,.58,.5,"triangle",.09);
     });
   }
-  startFxLater(seq,reduced?(isSpecial?1050:560):(isSpecial?5160:3160),()=>{
+  startFxAt(seq,introBeginAt+(reduced?(isSpecial?1050:560):(isSpecial?5160:3160)),()=>{
     setStartFxOrder(roundOrder,showPoints);
     fx.classList.add("show-order");
     startFxStage="answer-order";
     beep(880,0,.11,"triangle",.06);
   });
-  startFxLater(seq,reduced?(isSpecial?1600:1050):(isSpecial?7600:5640),()=>finishStartFx(seq,done));
+  startFxAt(seq,introEndsAt-270,()=>finishStartFx(seq,done,false,introEndsAt));
 }
-function startMatch(payload){
+function startMatch(payload,beginAt){
   cancelStartFx();
   settings={order:payload.settings.order,special:payload.settings.special,end:payload.settings.end,quit:payload.settings.quit!==false,games:[5,10,15].includes(+payload.settings.games)?+payload.settings.games:5};
   ROUNDS=settings.games;
@@ -2642,7 +2690,7 @@ function startMatch(payload){
   initialOrder=payload.initialOrder.slice();
   $("overlay").classList.remove("show");
   showScreen("screen-game");
-  playMatchIntro(()=>startRound());
+  playMatchIntro(()=>startRound(introEndsAt),beginAt);
 }
 function setupBoard(){
   openedBy={};peeked=new Set();exitAnswerReveal();
@@ -2665,7 +2713,7 @@ function setupBoard(){
   });
   renderBoard();fitAll();
 }
-function startRound(){
+function startRound(beginAt){
   /* 再入室者はこのゲームから参加する（観戦は前ゲームまで） */
   pendingSet=new Set();roundOver=false;
   theme=matchThemes[round];
@@ -2683,12 +2731,20 @@ function startRound(){
   renderPlayers();updateQuitBtn();
   playRoundIntro(()=>{
     introActive=false;busy=false;
-    nextTurn();
-  });
+    nextTurn(turnBeginAt);
+  },beginAt);
 }
 function curPlayer(){return alive[turnPos%alive.length];}
-function nextTurn(){
-  if(!alive.length||introActive)return;
+function nextTurn(beginAt){
+  if(!alive.length||introActive||roundOver)return;
+  if(beginAt&&beginAt>hostNow()){
+    busy=true;busyUntilAt=beginAt;turnBeginAt=beginAt;
+    scheduleTransition(beginAt,()=>{busy=false;nextTurn(turnBeginAt);});
+    return;
+  }
+  turnBeginAt=beginAt||hostNow();
+  turnDeadlineAt=turnBeginAt+TURN_SECONDS*1000;
+  busyUntilAt=0;
   turnLive=true;turnSeq++;
   renderPlayers();fitAll();
   const solo=alive.length===1;
@@ -2697,9 +2753,16 @@ function nextTurn(){
     :(solo&&settings.end==="solo"&&curPlayer()===myIdx?"最後の1人"
       :solo&&answeredCount[curPlayer()]<1&&curPlayer()===myIdx?"最終回答":"回答時間");
   document.querySelectorAll(".cand").forEach(b=>{if(!used.has(candNames[+b.dataset.i]))b.disabled=curPlayer()!==myIdx;});
-  updateQuitBtn();startTimer();
+  updateQuitBtn();startTimer(turnDeadlineAt);
 }
-function playerPick(btn){if(introActive||busy||!alive.length||curPlayer()!==myIdx)return;sendAction({kind:"pick",name:candNames[+btn.dataset.i]});}
+function playerPick(btn){
+  if(introActive||busy||!alive.length||curPlayer()!==myIdx)return;
+  /* 適用時刻（beginAt）まで少し待つので、押した反応として候補を止める。
+     二重送信はホスト側のロックでも弾く。 */
+  document.querySelectorAll(".cand").forEach(b=>b.disabled=true);
+  $("quitBtn").disabled=true;
+  sendAction({kind:"pick",name:candNames[+btn.dataset.i]});
+}
 function afterRemoval(){
   if(tiebreak){
     if(alive.length===1){endTiebreak(alive[0],"last");return true;}
@@ -2712,7 +2775,7 @@ function afterRemoval(){
   }
   return false;
 }
-function doQuit(pIdx){
+function doQuit(pIdx,beginAt){
   if(tiebreak||!settings.quit)return;
   turnLive=false;
   stopTimer();
@@ -2721,14 +2784,15 @@ function doQuit(pIdx){
   setEventMsg("");
   document.querySelectorAll(".cand").forEach(b=>b.disabled=true);
   renderPlayers();updateQuitBtn();
-  setTimeout(()=>{
+  busyUntilAt=(beginAt||hostNow())+900;turnBeginAt=busyUntilAt;
+  scheduleTransition(busyUntilAt,()=>{
     turnPos=alive.indexOf(pIdx);
     alive.splice(turnPos,1);
     if(afterRemoval())return;
-    busy=false;nextTurn();
-  },900);
+    busy=false;nextTurn(turnBeginAt);
+  });
 }
-function applyDobon(pIdx,label){
+function applyDobon(pIdx,label,beginAt){
   turnLive=false;
   stopTimer();
   if(!tiebreak){
@@ -2739,27 +2803,29 @@ function applyDobon(pIdx,label){
   setEventMsg("");
   busy=true;renderPlayers(pIdx,tiebreak?null:-penalty());updateQuitBtn();
   document.querySelectorAll(".cand").forEach(b=>b.disabled=true);
-  dobonFx(pIdx);
-  setTimeout(()=>{
+  dobonFx(pIdx,beginAt);
+  busyUntilAt=(beginAt||hostNow())+1500;turnBeginAt=busyUntilAt;
+  scheduleTransition(busyUntilAt,()=>{
     deadSet.add(pIdx);
     turnPos=alive.indexOf(pIdx);
     if(turnPos>=0)alive.splice(turnPos,1);
     if(afterRemoval())return;
-    busy=false;nextTurn();
-  },1500);
+    busy=false;nextTurn(turnBeginAt);
+  });
 }
 function onTimeout(){
-  if(!alive.length||introActive||busy)return;
+  if(!alive.length||introActive||busy||hostActionLock)return;
   if(isHost)hostBroadcastAction({kind:"timeout"});
 }
-function applyTimeout(){
+function applyTimeout(beginAt){
   if(!alive.length)return;
   const pIdx=curPlayer(),p=PLAYERS[pIdx];
   answeredCount[pIdx]++;
   sDobon();
-  applyDobon(pIdx,`${p.name}は時間切れ！ドボン扱い${tiebreak?"":" −"+penalty()+"pt"}`);
+  applyDobon(pIdx,`${p.name}は時間切れ！ドボン扱い${tiebreak?"":" −"+penalty()+"pt"}`,beginAt);
 }
-function doPick(name){
+function doPick(name,beginAt){
+  beginAt=beginAt||hostNow();
   if(!alive.length||PLAYERS[curPlayer()]==null)return;
   turnLive=false;
   stopTimer();
@@ -2772,51 +2838,54 @@ function doPick(name){
     const rank=rankOf(theme,rankIdx);
     opened.add(name);openedBy[name]=pIdx;justOpened=name;if(btn)btn.classList.add("hit");sHit(rank-1);
     const pts=rank*(tiebreak?1:mult());
-    showHitFx(rank,name,pts);
+    showHitFx(rank,name,pts,beginAt);
     if(tiebreak)tiebreak.score[pIdx]+=pts;
     else{roundScore[pIdx]+=pts;totalScore[pIdx]+=pts;}
     setEventMsg("");
     renderBoard();renderPlayers(pIdx,pts);justOpened=null;
     if(opened.size>=theme.top.length){
       busy=true;document.querySelectorAll(".cand").forEach(b=>b.disabled=true);updateQuitBtn();
-      setTimeout(()=>{
+      busyUntilAt=beginAt+1000;
+      scheduleTransition(busyUntilAt,()=>{
         if(tiebreak){
           const best=Math.max(...alive.map(i=>tiebreak.score[i]));
           const winners=alive.filter(i=>tiebreak.score[i]===best);
           if(winners.length===1)endTiebreak(winners[0],"clear");
           else if(isHost)requestAdvance("tiebreak",{participants:winners,again:true});
         }else endRound("clear",alive.slice());
-      },1000);
+      });
       return;
     }
     if(!tiebreak&&alive.length===1&&settings.end==="immediate"){
       busy=true;document.querySelectorAll(".cand").forEach(b=>b.disabled=true);updateQuitBtn();
-      setTimeout(()=>endRound("last",alive.slice()),1000);
+      busyUntilAt=beginAt+1000;
+      scheduleTransition(busyUntilAt,()=>endRound("last",alive.slice()));
       return;
     }
   }else{
     if(btn){btn.classList.add("bad");btn.insertAdjacentHTML("beforeend",`<span class="badName" style="background:${p.color}">${esc(p.name)}</span>`);}sDobon();
-    applyDobon(pIdx,`${p.name}「${name}」→ TOP10にない！ドボン！${tiebreak?"":" −"+penalty()+"pt"}`);
+    applyDobon(pIdx,`${p.name}「${name}」→ TOP10にない！ドボン！${tiebreak?"":" −"+penalty()+"pt"}`,beginAt);
     return;
   }
   turnPos++;busy=true;renderPlayers();updateQuitBtn();
-  setTimeout(()=>{busy=false;nextTurn();},1150);
+  busyUntilAt=beginAt+1150;turnBeginAt=busyUntilAt;
+  scheduleTransition(busyUntilAt,()=>{busy=false;nextTurn(turnBeginAt);});
 }
-function showHitFx(rank,name,pts){
+function showHitFx(rank,name,pts,beginAt){
   const fx=$("hitFx");
   fx.querySelector(".hr").textContent=rank+"位！";
   fx.querySelector(".hn").textContent=name;
   fx.querySelector(".hp").textContent="+"+(pts!=null?pts:rank)+"pt";
   fx.classList.remove("show");void fx.offsetWidth;fx.classList.add("show");
-  setTimeout(()=>fx.classList.remove("show"),1180);
+  scheduleAt((beginAt||hostNow())+1180,()=>fx.classList.remove("show"));
 }
-function dobonFx(pIdx){
+function dobonFx(pIdx,beginAt){
   const fx=$("dobonFx");
   fx.classList.remove("show");void fx.offsetWidth;
   fx.classList.add("show");
   const card=$("pl"+pIdx);
   if(card)card.classList.add("sinking");
-  setTimeout(()=>fx.classList.remove("show"),1550);
+  scheduleAt((beginAt||hostNow())+1550,()=>fx.classList.remove("show"));
 }
 function standings(){
   return PLAYERS.map((p,i)=>({idx:i,name:p.name,total:totalScore[i],round:roundScore[i]}))
@@ -2901,7 +2970,7 @@ function endRound(kind,survivors){
   }
 }
 /* タイブレーク: 指名順=生存ボーナス回数順（特殊含む）。同数はランダム */
-function startTiebreak(payload){
+function startTiebreak(payload,beginAt){
   roundOver=false;
   cancelStartFx();
   const participants=payload.participants;
@@ -2915,15 +2984,15 @@ function startTiebreak(payload){
   $("roundInfo").textContent="タイブレーク";
   setupBoard();renderPlayers();updateQuitBtn();
   document.querySelectorAll(".cand").forEach(b=>b.disabled=true);
-  nominateNext();
+  nominateNext(beginAt);
 }
-function nominateNext(){
+function nominateNext(beginAt){
   const tb=tiebreak;
   if(tb.nomIdx>=tb.nominators.length){
     alive=tb.participants.slice().sort((a,b)=>tb.positions[a]-tb.positions[b]);roundOrder=alive.slice();
     turnPos=0;busy=false;
     $("overlay").classList.remove("show");
-    nextTurn();
+    nextTurn(beginAt||hostNow());
     return;
   }
   const pIdx=tb.nominators[tb.nomIdx];
@@ -3059,9 +3128,23 @@ function applyRoomState(st){
   }
 }
 /* ---- アクション配信 ---- */
+const LOCKED_ACTION_KINDS=["start","pick","quit","timeout","nominate","nextRound","tiebreak","result","retire"];
 function hostBroadcastAction(action){
   if(!isHost)return;
   actionSeq++;
+  /* 適用時刻を少し未来に置き、全員が beginAt に同時に適用する。
+     再入室・再接続の付け替えだけは即時（スナップショットとの順序維持）。 */
+  const immediate=(action.kind==="rejoin"||action.kind==="reconnect");
+  action.beginAt=Date.now()+(immediate?0:SYNC_LEAD_MS);
+  action.clockHostId=myId;
+  if(LOCKED_ACTION_KINDS.includes(action.kind)){
+    hostActionLock=true;
+    hostPendingAction={action:clone(action),seq:actionSeq};
+  }
+  if(action.kind==="pick"||action.kind==="quit"||action.kind==="timeout")
+    document.querySelectorAll(".cand").forEach(b=>b.disabled=true);
+  if(action.kind==="nextRound"||action.kind==="tiebreak"||action.kind==="result")
+    $("againBtn").disabled=true;
   const msg={type:"action",seq:actionSeq,action};
   Object.values(conns).forEach(c=>{if(c&&c.open){try{c.send(msg);}catch(e){}}});
   applyAction(action,actionSeq);
@@ -3075,14 +3158,16 @@ function handleHostAction(pid,action){
   if(!isHost||!roomState||!action)return;
   const idx=PLAYERS.findIndex(p=>p.id===pid);
   if(action.kind==="pick"){
-    if(!matchStarted||introActive||busy||!alive.length||curPlayer()!==idx)return;
+    if(hostActionLock||!matchStarted||introActive||busy||!alive.length||curPlayer()!==idx)return;
+    if(turnDeadlineAt&&Date.now()>=turnDeadlineAt)return; /* 締切はホスト時刻で判定 */
     if(used.has(action.name)||!candNames.includes(action.name))return;
     hostBroadcastAction({kind:"pick",name:action.name});
   }else if(action.kind==="quit"){
-    if(!matchStarted||tiebreak||!settings.quit||busy||!alive.length||curPlayer()!==idx||answeredCount[idx]<1)return;
+    if(hostActionLock||!matchStarted||tiebreak||!settings.quit||busy||!alive.length||curPlayer()!==idx||answeredCount[idx]<1)return;
+    if(turnDeadlineAt&&Date.now()>=turnDeadlineAt)return;
     hostBroadcastAction({kind:"quit"});
   }else if(action.kind==="nominate"){
-    if(!tiebreak||tiebreak.nominators[tiebreak.nomIdx]!==idx)return;
+    if(hostActionLock||!tiebreak||tiebreak.nominators[tiebreak.nomIdx]!==idx)return;
     const taken=new Set(Object.values(tiebreak.positions));
     if(taken.has(action.pos)||action.pos<0||action.pos>=tiebreak.participants.length)return;
     hostBroadcastAction({kind:"nominate",pos:action.pos});
@@ -3096,7 +3181,7 @@ function requestAdvance(to,payload){
   else toast("ホスト待ち…");
 }
 function hostAdvance(to,payload){
-  if(!isHost||!roomState)return;
+  if(!isHost||!roomState||hostActionLock)return;
   if(to==="nextRound"){hostBroadcastAction({kind:"nextRound"});}
   else if(to==="result"){
     if(!roomState.coinAward&&window.HubCoins)roomState.coinAward=HubCoins.makeAward("chickenranker");
@@ -3122,7 +3207,7 @@ function hostAdvance(to,payload){
   }
 }
 function hostStartMatch(){
-  if(!isHost||!roomState)return;
+  if(!isHost||!roomState||hostActionLock)return;
   ensureRoomFields(roomState);
   const active=roomState.players.filter(p=>!p.left);
   const n=active.length;
@@ -3137,6 +3222,7 @@ function hostStartMatch(){
   active.forEach(p=>{p.joiningNextRound=false;});
   roomState.phase="playing";roomState.coinAward=null;roomState.gameSeq++;
   broadcastRoom();
+  $("btn-start").disabled=true;$("btn-start").textContent="ゲーム開始中…";
   hostBroadcastAction({kind:"start",payload:{
     players:active.map(p=>({id:p.id,name:p.name,deco:p.deco,online:p.online})),
     settings:clone(roomState.settings),
@@ -3146,24 +3232,37 @@ function hostStartMatch(){
 }
 function applyAction(action,seq){
   if(seq!=null){if(seq<=lastActionSeq)return;lastActionSeq=seq;}
-  if(action.kind==="start"){matchStarted=true;startMatch(action.payload);}
-  else if(action.kind==="pick"){if(alive.length)doPick(action.name);}
-  else if(action.kind==="quit"){if(alive.length)doQuit(curPlayer());}
-  else if(action.kind==="timeout"){applyTimeout();}
+  /* beginAt（ホスト時刻）まで待ってから適用する。遅れて届いた場合は
+     開始時刻を基準に演出・締切を計算するので、終了の瞬間はそろう。 */
+  scheduleAt(action.beginAt||hostNow(),()=>executeAction(action,seq));
+}
+function executeAction(action,seq){
+  let beginAt=action.beginAt||hostNow();
+  /* ホスト移行をまたいだアクションは旧ホストの時計の時刻なので、
+     実行時点（本来の適用時刻）を新ホストの時計で取り直す。 */
+  if(action.clockHostId&&roomState&&action.clockHostId!==roomState.hostId)beginAt=hostNow();
+  if(LOCKED_ACTION_KINDS.includes(action.kind)){
+    hostActionLock=false;
+    if(hostPendingAction&&hostPendingAction.seq===seq)hostPendingAction=null;
+  }
+  if(action.kind==="start"){matchStarted=true;startMatch(action.payload,beginAt);}
+  else if(action.kind==="pick"){if(alive.length)doPick(action.name,beginAt);}
+  else if(action.kind==="quit"){if(alive.length)doQuit(curPlayer(),beginAt);}
+  else if(action.kind==="timeout"){applyTimeout(beginAt);}
   else if(action.kind==="nominate"){
     if(!tiebreak)return;
     const pIdx=tiebreak.nominators[tiebreak.nomIdx];
     tiebreak.positions[pIdx]=action.pos;tiebreak.nomIdx++;
-    $("againBtn").style.display="";nominateNext();
+    $("againBtn").style.display="";nominateNext(beginAt);
   }
-  else if(action.kind==="nextRound"){exitAnswerReveal();$("overlay").classList.remove("show");if(roomState)roomState.players.forEach(p=>{p.joiningNextRound=false;});round++;startRound();}
+  else if(action.kind==="nextRound"){exitAnswerReveal();$("overlay").classList.remove("show");if(roomState)roomState.players.forEach(p=>{p.joiningNextRound=false;});round++;startRound(beginAt);}
   else if(action.kind==="rejoin"){applyRejoin(action);}
   else if(action.kind==="reconnect"){applyReconnect(action);}
-  else if(action.kind==="tiebreak"){exitAnswerReveal();$("overlay").classList.remove("show");startTiebreak(action);}
+  else if(action.kind==="tiebreak"){exitAnswerReveal();$("overlay").classList.remove("show");startTiebreak(action,beginAt);}
   else if(action.kind==="result"){exitAnswerReveal();showResult(action.champion,action.note);}
-  else if(action.kind==="retire"){applyRetire(action.idx);}
+  else if(action.kind==="retire"){applyRetire(action.idx,beginAt);}
 }
-function applyRetire(idx){
+function applyRetire(idx,beginAt){
   retiredSet.add(idx);pendingSet.delete(idx);
   const p=PLAYERS[idx];if(p){p.online=false;p.left=true;}
   if(!matchStarted){renderPlayers();return;}
@@ -3182,7 +3281,7 @@ function applyRetire(idx){
       .forEach((k,i)=>{tiebreak.positions[k]=i;});
     renderPlayers();updateQuitBtn();
     if(tiebreak.participants.length<=1){endTiebreak(tiebreak.participants.length?tiebreak.participants[0]:null,"last");return;}
-    if(wasCurrent||tiebreak.nomIdx>=tiebreak.nominators.length)nominateNext();
+    if(wasCurrent||tiebreak.nomIdx>=tiebreak.nominators.length)nominateNext(beginAt||hostNow());
     return;
   }
   if(roundOver||!alive.length){renderPlayers();updateQuitBtn();return;}
@@ -3193,8 +3292,9 @@ function applyRetire(idx){
     if(wasCurrent){
       turnLive=false;stopTimer();busy=true;
       document.querySelectorAll(".cand").forEach(b=>b.disabled=true);
-      setTimeout(()=>{const at=alive.indexOf(idx);if(at>=0){alive.splice(at,1);turnPos=at;}
-        if(afterRemoval())return;busy=false;nextTurn();},600);
+      busyUntilAt=(beginAt||hostNow())+600;turnBeginAt=busyUntilAt;
+      scheduleTransition(busyUntilAt,()=>{const at=alive.indexOf(idx);if(at>=0){alive.splice(at,1);turnPos=at;}
+        if(afterRemoval())return;busy=false;nextTurn(turnBeginAt);});
     }else{
       alive.splice(pos,1);
       if(pos<turnPos)turnPos--;
@@ -3245,9 +3345,22 @@ function makeSnapshot(){
     tiebreak:tiebreak?{participants:tiebreak.participants,score:tiebreak.score,themeTitle:tiebreak.theme.title,nominators:tiebreak.nominators,positions:tiebreak.positions,nomIdx:tiebreak.nomIdx}:null,
     screen:document.querySelector(".screen.active")?document.querySelector(".screen.active").id:"screen-lobby",
     overlay:$("overlay").classList.contains("show")?{title:$("ovTitle").textContent,sub:$("ovSub").innerHTML,againText:$("againBtn").textContent,againDisplay:$("againBtn").style.display}:null,
-    result:document.getElementById("screen-result").classList.contains("active")?{title:$("resultTitle").textContent,sub:$("resultSub").textContent,table:$("resultTable").innerHTML}:null};
+    result:document.getElementById("screen-result").classList.contains("active")?{title:$("resultTitle").textContent,sub:$("resultSub").textContent,table:$("resultTable").innerHTML}:null,
+    /* 時刻同期の引き継ぎ: 締切・演出終了・適用待ちアクション（ホスト時刻） */
+    sync:{turnBeginAt,turnDeadlineAt,introBeginAt,introEndsAt,introKind,busyUntilAt,
+      introActive,busy,timerLeft},
+    pendingAction:hostPendingAction?clone(hostPendingAction):null};
 }
 function applySnapshot(snap){
+  applySnapshotInner(snap);
+  /* スナップショット作成時点で適用待ちだったアクションは、
+     本来の適用時刻（beginAt）にここでも適用する（取りこぼし防止）。 */
+  if(snap.pendingAction&&snap.pendingAction.action){
+    const pa=snap.pendingAction;
+    scheduleAt(pa.action.beginAt||hostNow(),()=>executeAction(pa.action,pa.seq));
+  }
+}
+function applySnapshotInner(snap){
   roomState=ensureRoomFields(snap.roomState);roomCode=roomState.roomCode;lobbySettings=clone(roomState.settings);
   isHost=roomState.hostId===myId;lastActionSeq=snap.actionSeq||0;actionSeq=snap.actionSeq||0;
   matchStarted=!!snap.matchStarted;
@@ -3266,7 +3379,12 @@ function applySnapshot(snap){
   tiebreak=snap.tiebreak?{participants:snap.tiebreak.participants,score:snap.tiebreak.score,
     theme:THEMES.find(t=>t.title===snap.tiebreak.themeTitle),nominators:snap.tiebreak.nominators,
     positions:snap.tiebreak.positions,nomIdx:snap.tiebreak.nomIdx}:null;
-  cancelStartFx();introActive=false;busy=false;exitAnswerReveal();
+  cancelStartFx();exitAnswerReveal();
+  const sync=snap.sync||{};
+  turnBeginAt=sync.turnBeginAt||0;turnDeadlineAt=sync.turnDeadlineAt||0;
+  introBeginAt=sync.introBeginAt||0;introEndsAt=sync.introEndsAt||0;introKind=sync.introKind||"";
+  busyUntilAt=sync.busyUntilAt||0;introActive=!!sync.introActive;busy=!!sync.busy;
+  if(sync.timerLeft!=null)timerLeft=sync.timerLeft;
   if(snap.result){
     $("resultTitle").textContent=snap.result.title;$("resultSub").textContent=snap.result.sub;
     $("resultTable").innerHTML=snap.result.table;
@@ -3295,8 +3413,32 @@ function applySnapshot(snap){
     $("overlay").classList.add("show");
     return;
   }
-  if(tiebreak&&tiebreak.nomIdx<tiebreak.nominators.length){nominateNext();return;}
-  if(alive.length)nextTurn();
+  if(tiebreak&&tiebreak.nomIdx<tiebreak.nominators.length){nominateNext(hostNow());return;}
+  if(introActive&&introEndsAt>hostNow()){
+    /* 演出中に復帰: お題・順番を先に見せず、不透明カバーで終了時刻まで待つ */
+    busy=true;
+    const fx=$("startFx");
+    fx.className="show mode-round no-anim";fx.setAttribute("aria-hidden","false");
+    $("startFxKicker").textContent=introKind==="match"?"試合開始":`全${ROUNDS}ゲーム`;
+    $("startFxTitle").textContent=introKind==="match"?"回答順を決めよう":`第${round+1}ゲーム`;
+    $("startFxTheme").innerHTML="";$("startFxOrder").innerHTML="";
+    $("startFxOrderLabel").textContent="";$("startFxNote").textContent="";$("startFxNote").className="";
+    renderPlayers();updateQuitBtn();
+    scheduleTransition(introEndsAt,()=>{
+      fx.classList.remove("show");fx.setAttribute("aria-hidden","true");
+      introActive=false;busy=false;nextTurn(turnBeginAt||introEndsAt);
+    });
+    return;
+  }
+  introActive=false;
+  if(busy&&busyUntilAt>hostNow()){
+    /* 判定後の待ち時間に復帰: 次の手番開始時刻まで待つ */
+    renderTimer();renderPlayers();updateQuitBtn();
+    scheduleTransition(busyUntilAt,()=>{busy=false;nextTurn(turnBeginAt||busyUntilAt);});
+    return;
+  }
+  busy=false;
+  if(alive.length)nextTurn(turnBeginAt||hostNow()); /* 締切は元のまま引き継ぐ */
 }
 /* スナップショット復帰後のホスト進行（通常は移行直後の新ホスト用） */
 function hostAdvanceFromOverlay(){
@@ -3595,6 +3737,14 @@ function handleHostGone(successorId){
   else startReconnect();
 }
 function becomeHost(){
+  /* 旧ホストの時計で決めた締切・演出時刻を、新ホスト（自分）の時計へ換算する */
+  let clockDelta=0;
+  try{if(hostConn&&hostConn.peerNow)clockDelta=Date.now()-hostConn.peerNow();}catch(e){}
+  if(turnBeginAt)turnBeginAt+=clockDelta;
+  if(turnDeadlineAt)turnDeadlineAt+=clockDelta;
+  if(introBeginAt)introBeginAt+=clockDelta;
+  if(introEndsAt)introEndsAt+=clockDelta;
+  if(busyUntilAt)busyUntilAt+=clockDelta;
   const oldPeer=peer;peer=null;hostConn=null;
   if(oldPeer){try{oldPeer.destroy();}catch(e){}}
   ensureRoomFields(roomState);
@@ -3612,9 +3762,10 @@ function becomeHost(){
     peer.on("open",()=>{
       opened=true;hideReconnectBar();toast("ホストを引き継ぎました");
       broadcastRoom();
-      /* 手番タイマーを自分の時計で再開する */
-      if(matchStarted&&alive.length&&!introActive&&!$("overlay").classList.contains("show")
-         &&!(tiebreak&&tiebreak.nomIdx<tiebreak.nominators.length))nextTurn();
+      /* 締切は引き継いだまま（換算済み）タイマーを再開する。
+         演出中・判定後の待ち時間中は、予約済みの遷移がそのまま進む。 */
+      if(matchStarted&&alive.length&&!introActive&&!busy&&!$("overlay").classList.contains("show")
+         &&!(tiebreak&&tiebreak.nomIdx<tiebreak.nominators.length))nextTurn(turnBeginAt||hostNow());
     });
     peer.on("connection",conn=>hostAccept(conn));
     peer.on("error",err=>{
@@ -3755,7 +3906,7 @@ $("volRange").addEventListener("input",e=>{
 </script>
 <script src="../shared/deco.js?v=20261226l"></script>
 <script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261226l"></script>
+<script src="../account.js?v=20261227a"></script>
 <script src="../shared/coin-award.js?v=20261226l"></script>
 <script>
 HubAvatar.applyLoginName("my-name");

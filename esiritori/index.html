@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261223c"></script>
+<script src="../shared/room-peer.js?v=20261227a"></script>
 <style>
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -426,7 +426,7 @@
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
 <script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261223c"></script>
+<script src="../account.js?v=20261227a"></script>
 <script src="../shared/coin-award.js?v=20261223c"></script>
 <style>
   /* 右上共通バー（アイコン・ガチャ・ゲーム置き場へ）とスピーカーに重ならないよう上部に余白を確保 */
@@ -1246,7 +1246,23 @@ var lastSoundEvent = -1;
    ゲストは受信した hostNow から差を推定して残り時間を出す（端末の時計ずれ対策） */
 var clockOffsetMs = 0;
 var clockOffsetKnown = false;
-function hostNowMs(){ return Date.now() + (isHost ? 0 : clockOffsetMs); }
+function hostNowMs(){
+  if(isHost) return Date.now();
+  /* ホスト時刻の推定は shared/room-peer.js の peerNow()（死活pingの
+     往復から最小RTTサンプルで推定）を正とする。推定がまだ無い間
+     だけ、受信した hostNow からの従来の仮推定で補う。 */
+  try{
+    if(hostConn && hostConn.clockOffset){
+      var o = hostConn.clockOffset();
+      if(typeof o === "number" && isFinite(o)) return Date.now() + o;
+    }
+  }catch(e){}
+  return Date.now() + clockOffsetMs;
+}
+/* 番の開始・発表をホスト時刻で少し先に置き、全端末が同じ瞬間に
+   切り替えるためのリード。1人プレイは待たせない。 */
+var TURN_LEAD_MS = 800, REVEAL_LEAD_MS = 600, STEP_LEAD_MS = 450;
+function leadMs(ms){ return soloMode ? 0 : ms; }
 function noteHostNow(hostNow){
   if(isHost || typeof hostNow !== "number" || !isFinite(hostNow)) return;
   /* サンプル = 真の差 − 通信遅延。遅延が小さいほど大きい値になるので最大値を残す */
@@ -1337,7 +1353,7 @@ function myDeco(){
 function newLobbyState(code, hostPlayer){
   return {
     phase:"lobby", roomCode:code, hostId:hostPlayer.id, successorId:null,
-    players:[hostPlayer], laps:1, firstMode:"prompt", timeLimit:0, turnDeadline:null, hostNow:null,
+    players:[hostPlayer], laps:1, firstMode:"prompt", timeLimit:0, turnDeadline:null, turnBeginAt:null, phaseAt:0, hostNow:null,
     prompt:null, entries:[], currentIndex:0,
     revealStep:0, verdict:null, coinAward:null,
     eventId:0, lastEvent:{id:0,kind:"info",text:""}
@@ -1359,8 +1375,14 @@ function isFreeStart(st){ return !!st && st.firstMode==="free"; }
 function revealStartStep(st){ return isFreeStart(st)?1:0; }
 function revealStartText(st){ return isFreeStart(st)?"結果発表だよ。まずは最初の絵から。":"結果発表だよ。まずはお題から。"; }
 function setTurnDeadline(){
+  /* 番の開始は少し未来の turnBeginAt に置き、制限時間はそこから
+     数える。描き手が受信遅延の分だけ持ち時間を失わないし、
+     全員の残り時間表示も同じ期限にそろう。 */
+  var begin = Date.now() + leadMs(TURN_LEAD_MS);
+  state.turnBeginAt = state.phase==="drawing" ? begin : null;
+  state.phaseAt = state.phase==="drawing" ? begin : state.phaseAt;
   state.turnDeadline=(state.phase==="drawing" && Number(state.timeLimit)>0)
-    ? Date.now()+Number(state.timeLimit)*1000 : null;
+    ? begin+Number(state.timeLimit)*1000 : null;
 }
 function successorOf(st){
   for(var i=0;i<st.players.length;i++){
@@ -1495,7 +1517,8 @@ function advanceEntry(){
   if(state.currentIndex>=state.entries.length){
     state.phase="reveal";
     state.revealStep=revealStartStep(state);
-    state.turnDeadline=null;
+    state.turnDeadline=null; state.turnBeginAt=null;
+    state.phaseAt=Date.now()+leadMs(REVEAL_LEAD_MS); /* 発表開始を全員同時に */
     return true;
   }
   setTurnDeadline();
@@ -1505,6 +1528,7 @@ function applySubmit(playerId, action){
   if(!isHost || !state || state.phase!=="drawing") return;
   var entry=currentEntry(state);
   if(!entry || entry.playerId!==playerId || entry.done) return;
+  if(state.turnBeginAt && Date.now()<state.turnBeginAt-50) return; /* 開始前 */
   var image=action && action.image;
   if(typeof image!=="string" || image.length>3000000 ||
      !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(image)) return;
@@ -1552,8 +1576,10 @@ function applyTimeoutSkip(playerId){
 }
 function revealNext(){
   if(!isHost || !state || state.phase!=="reveal") return;
+  if(state.phaseAt && Date.now()<state.phaseAt-20) return; /* 表示待ち中の連打で飛ばさない */
   if(state.revealStep>=state.entries.length*2) return;
   state.revealStep++;
+  state.phaseAt=Date.now()+leadMs(STEP_LEAD_MS); /* めくる瞬間を全員同時に */
   var i=Math.ceil(state.revealStep/2)-1;
   pushEvent("reveal",(i+1)+"枚目の"+(state.revealStep%2===1?"絵":"言葉")+"だよ。");
   broadcast();
@@ -1563,6 +1589,7 @@ function decideVerdict(){
   if(state.revealStep<state.entries.length*2) return;
   state.verdict=computeVerdict(state);
   state.phase="finished";
+  state.phaseAt=Date.now()+leadMs(REVEAL_LEAD_MS); /* 結果表示を全員同時に */
   pushEvent(state.verdict, state.verdict==="success"?"しりとり成功！":"しりとり失敗…");
   broadcast();
 }
@@ -1573,7 +1600,7 @@ function returnLobby(){
     if(!p.online && !p.isCpu) scheduleDisconnectExpiry(p.id);
   });
   state.phase="lobby";
-  state.entries=[]; state.prompt=null; state.turnDeadline=null;
+  state.entries=[]; state.prompt=null; state.turnDeadline=null; state.turnBeginAt=null; state.phaseAt=0;
   state.currentIndex=0;
   state.revealStep=0;
   state.verdict=null;
@@ -1766,6 +1793,7 @@ function backToEntry(msg){
   clearTimeout(reconnectTimer);
   confirmLeave=false; confirmSubmit=false;
   submitPending=false; clearTimeout(submitTimer);
+  clearTimeout(pendingRenderTimer); pendingRenderTimer=null; pendingRenderAt=0;
   drawTurnKey=""; contextKey=""; lockedWord="";
   if(typeof endDoodleStroke==="function") endDoodleStroke();
   document.body.classList.remove("drawing-mode");
@@ -1873,6 +1901,7 @@ function connectToHost(callback){
   function finish(ok,msg){ if(!done){ done=true; clearTimeout(connTimeout); callback(ok,msg); } }
   conn.on("open",function(){
     try{ conn.send({type:"join",playerId:myId,name:myName,deco:myDeco()}); }catch(e){}
+    if(conn.syncClock){ try{ conn.syncClock(); }catch(e){} } /* ホスト時刻推定を早める */
   });
   conn.on("data",function(data){
     if(!data) return;
@@ -2043,10 +2072,11 @@ function kickPlayer(pid){
     });
     state.currentIndex-=removedBeforeCurrent;
     if(state.players.length<3){
-      state.phase="lobby"; state.entries=[]; state.prompt=null; state.turnDeadline=null; state.currentIndex=0; state.verdict=null;
+      state.phase="lobby"; state.entries=[]; state.prompt=null; state.turnDeadline=null; state.turnBeginAt=null; state.phaseAt=0; state.currentIndex=0; state.verdict=null;
       pushEvent("info","人数が足りなくなったのでロビーに戻りました。");
     }else if(state.currentIndex>=state.entries.length){
-      state.phase="reveal"; state.revealStep=revealStartStep(state); state.turnDeadline=null;
+      state.phase="reveal"; state.revealStep=revealStartStep(state); state.turnDeadline=null; state.turnBeginAt=null;
+      state.phaseAt=Date.now()+leadMs(REVEAL_LEAD_MS);
       pushEvent("reveal","全員分が終わった！ "+revealStartText(state));
     }else if(curBefore && curBefore.playerId===pid && !curBefore.done){
       setTurnDeadline();
@@ -2054,7 +2084,7 @@ function kickPlayer(pid){
       pushEvent("info","次は"+(next?next.name:"")+"の番。");
     }
   }else if(state.phase!=="lobby" && state.players.length<3){
-    state.phase="lobby"; state.entries=[]; state.prompt=null; state.turnDeadline=null; state.currentIndex=0; state.verdict=null;
+    state.phase="lobby"; state.entries=[]; state.prompt=null; state.turnDeadline=null; state.turnBeginAt=null; state.phaseAt=0; state.currentIndex=0; state.verdict=null;
     pushEvent("info","人数が足りなくなったのでロビーに戻りました。");
   }
   broadcast();
@@ -2075,6 +2105,12 @@ function becomeHost(){
   if(oldPeer){ try{oldPeer.destroy();}catch(e){} }
   state=clone(backupState);
   backupState=null;
+  /* turnDeadline 等は旧ホストの時計基準なので、新ホスト（自分）の
+     時計へ換算する（換算しないと残り時間が時計の差だけずれる） */
+  var clockShift=hostNowMs()-Date.now();
+  if(state.turnDeadline) state.turnDeadline-=clockShift;
+  if(state.turnBeginAt) state.turnBeginAt-=clockShift;
+  if(state.phaseAt) state.phaseAt-=clockShift;
   rejoinableIds=backupRejoinableIds||{};
   backupRejoinableIds=null;
   disconnectTimers={};
@@ -2733,8 +2769,8 @@ function formatRemain(ms){
 function tickTimer(){
   var chip=$("timerChip");
   var st=viewState;
-  var active=!!(st && st.phase==="drawing" && st.turnDeadline);
   var now=hostNowMs(); /* 期限はホスト時刻基準なので、ゲストは推定したホスト時刻で比べる */
+  var active=!!(st && st.phase==="drawing" && st.turnDeadline && !(st.phaseAt && now<st.phaseAt));
   if(chip){
     chip.classList.toggle("hidden",!active);
     if(active){
@@ -2899,9 +2935,26 @@ function renderFinished(st){
     +"</div>";
   $("finishedPanel").innerHTML=html;
 }
+var pendingRenderTimer=null, pendingRenderAt=0;
 function render(){
   var st=viewState;
   if(!st) return;
+  /* ホストが決めた開始時刻（phaseAt）までは前の画面のまま待つ。
+     ホスト自身も同じだけ待つので、番の開始・発表の瞬間がそろう。 */
+  if(st.phaseAt && st.phase!=="lobby"){
+    var waitMs=st.phaseAt-hostNowMs();
+    if(waitMs>20 && waitMs<4000){ /* 推定が大きく外れたら待たずに描く */
+      if(pendingRenderAt!==st.phaseAt){
+        pendingRenderAt=st.phaseAt;
+        clearTimeout(pendingRenderTimer);
+        pendingRenderTimer=setTimeout(function(){
+          pendingRenderTimer=null; pendingRenderAt=0; render();
+        },waitMs);
+      }
+      return;
+    }
+  }
+  if(pendingRenderTimer){ clearTimeout(pendingRenderTimer); pendingRenderTimer=null; pendingRenderAt=0; }
   $("roomCodeText").textContent=roomCode;
   var inLobby=st.phase==="lobby";
   $("roomPill").textContent=inLobby?"ロビー":(st.phase==="drawing"?"ゲーム中":"結果発表");

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261223c"></script>
+<script src="../shared/room-peer.js?v=20261227a"></script>
 <style>
   *{box-sizing:border-box}
   :root{--navy:#43304d;--ink:#43304d;--line:#f0d7e4;--muted:#8a6d84;
@@ -271,7 +271,7 @@
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
 <script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261223c"></script>
+<script src="../account.js?v=20261227a"></script>
 <script src="../shared/coin-award.js?v=20261223c"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>
@@ -731,7 +731,23 @@ try {
     localStorage.setItem("hitokotoba-player-id", me.id);
   }
 } catch(e){ me.id = "p-" + Math.random().toString(36).slice(2,12); }
-var ui = { hintDraft:"", answerDraft:"", draftKey:"", lastPhaseKey:"", unlockTimer:null, unlockKey:"" };
+var ui = { hintDraft:"", answerDraft:"", draftKey:"", lastPhaseKey:"", unlockTimer:null, unlockKey:"",
+           syncTimer:null, syncKey:"", renderedPhase:"" };
+/* ===== ホスト時刻基準の同期 =====
+   フェーズ開始・めくり・サスペンスは、ホストが決めた絶対時刻
+   （beginAt / hintRevealAt / suspenseAt、ホストの時計）で全員そろえる。
+   ゲストは room-peer.js の peerNow()（ping/pong推定）でホスト時刻に
+   換算してから比べる。受信時刻や自分の Date.now() で比べると、
+   時計のずれ分だけめくりが進んだ状態で見えたり（先バレ）、
+   回答欄の解放がずれたりする。開始時刻は少し未来に置き、
+   配信の遅れを吸収して同時開始にする（1人プレイは待ちなし）。 */
+var SYNC_LEAD_MS = 700;
+function hostNow(){
+  if (me.isHost || !me.hostConn) return Date.now();
+  try { if (me.hostConn.peerNow) return me.hostConn.peerNow(); } catch(e){}
+  return Date.now();
+}
+function syncLeadMs(){ return (me.solo || (G && G.solo)) ? 0 : SYNC_LEAD_MS; }
 /* ホストだけが持つ非公開情報（お題・ヒントの中身・正誤） */
 var host = { conns:{}, connPid:{}, topic:"", hints:{}, answerWord:"", pendingCorrect:false,
              usedWords:{}, guesserQueue:[], suspenseTimer:null, cpuTimers:{},
@@ -940,7 +956,7 @@ function newPublicState(){
     phase:"lobby", genreId:"general", questionsSetting:10, hostId:null,
     players:[], round:0, totalRounds:0, correctCount:0,
     guesserId:null, guesserName:"", hintDoneIds:[], hintCards:[], hintRevealAt:0,
-    answerWord:"", suspenseAt:0, result:null, history:[], coinAward:null, solo:false, notice:""
+    answerWord:"", suspenseAt:0, beginAt:0, result:null, history:[], coinAward:null, solo:false, notice:""
   };
 }
 function successorId(state){
@@ -1088,7 +1104,7 @@ function hostKickPlayer(id, skipConfirm){
   if (wasGuesser && (G.phase==="hint" || G.phase==="guess" || G.phase==="suspense")){
     /* 回答者がいなくなったラウンドは無効にして次へ */
     clearSuspenseTimer();
-    if (G.round >= G.totalRounds){ G.phase = "final"; broadcast(); return; }
+    if (G.round >= G.totalRounds){ G.phase = "final"; G.beginAt = Date.now() + syncLeadMs(); broadcast(); return; }
     G.round++;
     hostBeginRound();
     return;
@@ -1143,6 +1159,7 @@ function hostBeginRound(){
   G.hintRevealAt = 0;
   G.answerWord = "";
   G.suspenseAt = 0;
+  G.beginAt = Date.now() + syncLeadMs(); /* お題表示の同時開始時刻（ホスト時刻） */
   G.result = null;
   broadcast();
 }
@@ -1178,7 +1195,8 @@ function hostCheckHintsDone(){
     };
   });
   G.phase = "guess";
-  G.hintRevealAt = Date.now();
+  G.beginAt = 0;
+  G.hintRevealAt = Date.now() + syncLeadMs(); /* めくり開始の絶対時刻（ホスト時刻） */
   broadcast();
 }
 function hostShowResult(){
@@ -1194,11 +1212,12 @@ function hostShowResult(){
   G.history.push({ topic:host.topic, answer:host.answerWord, correct:correct,
                    guesserName:G.guesserName });
   G.phase = "result";
+  G.beginAt = Date.now() + syncLeadMs(); /* 結果表示の同時開始時刻（ホスト時刻） */
   broadcast();
 }
 function hostNext(){
   if (!me.isHost || G.phase !== "result") return;
-  if (G.round >= G.totalRounds){ G.phase = "final"; broadcast(); return; }
+  if (G.round >= G.totalRounds){ G.phase = "final"; G.beginAt = Date.now() + syncLeadMs(); broadcast(); return; }
   G.round++;
   hostBeginRound();
 }
@@ -1230,7 +1249,8 @@ function hostHandleAction(pid, msg){
     if ([5,10,15,20].indexOf(msg.value) >= 0){ G.questionsSetting = msg.value; broadcast(); }
   }
   else if (msg.type==="start" && pid===me.id){ hostStartGame(); }
-  else if (msg.type==="hint" && G.phase==="hint" && pid!==G.guesserId && playerById(G,pid)
+  else if (msg.type==="hint" && G.phase==="hint" && Date.now() >= (G.beginAt || 0)
+      && pid!==G.guesserId && playerById(G,pid)
       && !playerById(G,pid).pendingJoin){
     if (host.hints[pid]) return;
     var ch = String(msg.char == null ? "" : msg.char).trim();
@@ -1240,14 +1260,16 @@ function hostHandleAction(pid, msg){
     broadcast();
     hostCheckHintsDone();
   }
-  else if (msg.type==="answer" && G.phase==="guess" && pid===G.guesserId){
+  else if (msg.type==="answer" && G.phase==="guess" && pid===G.guesserId
+      && Date.now() >= G.hintRevealAt + G.hintCards.length * 340 + 250){
     var ans = String(msg.word == null ? "" : msg.word).trim().slice(0,30);
     if (!ans) return;
     host.answerWord = ans;
     host.pendingCorrect = isCorrectAnswer(ans, host.topic);
     G.answerWord = ans;
     G.phase = "suspense";
-    G.suspenseAt = Date.now();
+    G.suspenseAt = Date.now() + syncLeadMs(); /* サスペンス開始の絶対時刻（ホスト時刻） */
+    G.beginAt = G.suspenseAt;
     broadcast();
     scheduleSuspense();
   }
@@ -1508,7 +1530,14 @@ function becomeHost(attempt){
     me.peer = peer;
     me.isHost = true;
     me.migrating = false;
-    G = me.backup.state;
+    G = JSON.parse(JSON.stringify(me.backup.state));
+    /* 旧ホストの時計で決めた開始時刻を、新ホスト（自分）の時計へ換算する。
+       換算しないと時計のずれ分だけ開始・終了がずれる。 */
+    var clockDelta = 0;
+    try { if (me.hostConn && me.hostConn.peerNow) clockDelta = Date.now() - me.hostConn.peerNow(); } catch(e){}
+    ["beginAt", "hintRevealAt", "suspenseAt"].forEach(function(k){
+      if (G[k]) G[k] += clockDelta;
+    });
     host.topic = me.backup.priv.topic || "";
     host.hints = me.backup.priv.hints || {};
     host.answerWord = me.backup.priv.answerWord || "";
@@ -1654,9 +1683,34 @@ function joinRoom(attempt){
 function phaseKey(state){
   return [state.round, state.phase, state.guesserId || ""].join("|");
 }
+/* 開始時刻（beginAt）までは前の画面／不透明なカバーのまま待つ。
+   お題・回答者・結果が時刻前に見える先バレを防ぎ、全員同時に切り替える。 */
+function syncGate(state){
+  if (!state.beginAt) return false;
+  if (["hint", "suspense", "result", "final"].indexOf(state.phase) < 0) return false;
+  var remain = state.beginAt - hostNow();
+  if (remain <= 0){
+    if (ui.syncTimer){ clearTimeout(ui.syncTimer); ui.syncTimer = null; }
+    ui.syncKey = "";
+    return false;
+  }
+  var key = state.round + "|" + state.phase + "|" + state.beginAt;
+  if (ui.syncKey !== key){
+    ui.syncKey = key;
+    clearTimeout(ui.syncTimer);
+    ui.syncTimer = setTimeout(function(){ ui.syncTimer = null; render(); }, remain + 20);
+  }
+  if (state.phase === "hint" || !ui.renderedPhase){
+    $("phase-card").innerHTML = '<div class="waiting"><p class="big">'
+      + (state.phase === "hint" ? "まもなく開始…" : "発表中…") + '</p></div>';
+  }
+  /* suspense / result / final は直前の画面を残す（結果の先バレ防止） */
+  return true;
+}
 function render(){
   var state = me.state;
   if (!state || $("screen-game").hidden) return;
+  if (syncGate(state)) return;
   dismissTransientBanner();
   var correctPill = $("meta-correct");
   if (state.phase === "lobby"){
@@ -1673,7 +1727,7 @@ function render(){
     var prev = ui.lastPhaseKey;
     ui.lastPhaseKey = key;
     if (state.phase === "guess"){
-      var elapsed = Math.max(0, Date.now() - state.hintRevealAt);
+      var elapsed = hostNow() - state.hintRevealAt; /* 開始前は負。音もめくりと同時に鳴らす */
       state.hintCards.forEach(function(card, i){
         var delay = i * 340 - elapsed;
         if (delay >= 0) setTimeout(function(){ soundFlip(i); }, delay);
@@ -1704,13 +1758,14 @@ function render(){
     el.focus();
     try { el.setSelectionRange(el.value.length, el.value.length); } catch(e){}
   }
+  ui.renderedPhase = state.phase;
   scheduleUnlock(state);
 }
 /* ヒント発表アニメーションが終わったら回答欄を使えるようにする */
 function scheduleUnlock(state){
   if (state.phase !== "guess" || me.id !== state.guesserId) return;
   var total = state.hintCards.length * 340 + 250;
-  var remain = state.hintRevealAt + total - Date.now();
+  var remain = state.hintRevealAt + total - hostNow();
   var key = state.round + "|" + state.hintRevealAt;
   if (remain <= 0 || ui.unlockKey === key) return;
   ui.unlockKey = key;
@@ -1817,7 +1872,7 @@ function hintHtml(state){
   return html;
 }
 function hintCardsHtml(state, cards, animate){
-  var elapsed = animate ? Math.max(0, Date.now() - state.hintRevealAt) : 999999;
+  var elapsed = animate ? hostNow() - state.hintRevealAt : 999999; /* 開始前は負＝全カード伏せたまま */
   var html = '<div class="hint-cards">';
   cards.forEach(function(card, i){
     var delay = i * 340 - elapsed;
@@ -1848,7 +1903,7 @@ function hintCardsHtml(state, cards, animate){
 function guessHtml(state){
   var genre = genreDef(state.genreId);
   var total = state.hintCards.length * 340 + 250;
-  var remain = state.hintRevealAt + total - Date.now();
+  var remain = state.hintRevealAt + total - hostNow();
   if (me.id === state.guesserId){
     var locked = remain > 0;
     return '<div class="topic-chip"><span class="genre">'+esc(genre.name)+'</span><span>回答者</span></div>'
@@ -1865,7 +1920,7 @@ function guessHtml(state){
     + esc(state.guesserName)+'が考え中<span class="dots"></span></p>';
 }
 function suspenseHtml(state){
-  var elapsed = Math.max(0, Date.now() - state.suspenseAt);
+  var elapsed = hostNow() - state.suspenseAt;
   return '<div class="suspense"><div>'
     + '<div class="answer-word" style="animation-delay:'+(-elapsed)+'ms">'+esc(state.answerWord)+'</div>'
     + '<div class="suspense-text" style="animation-delay:'+(900-elapsed)+'ms">正解は…</div>'

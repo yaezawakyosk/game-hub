@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261223c"></script>
+<script src="../shared/room-peer.js?v=20261227a"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -406,7 +406,7 @@
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
 <script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261223c"></script>
+<script src="../account.js?v=20261227a"></script>
 <script src="../shared/coin-award.js?v=20261223c"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
 </head>
@@ -1006,9 +1006,31 @@ var REVEAL_ROW_MS = 800, REVEAL_COL_MS = 70;
    見逃さず、退出・再入室しても経過分だけ進んだ状態から描ける。 */
 var REVEAL_START_LEAD_MS = 700;
 function revealTotalMs(){ return 9 * REVEAL_ROW_MS; }
+function sharedClockOffset(){
+  try {
+    if (!me.isHost && me.hostConn && me.hostConn.clockOffset){
+      var o = me.hostConn.clockOffset();
+      if (typeof o === "number" && isFinite(o)) return o;
+    }
+  } catch(e){}
+  return null;
+}
 function hostNowMs(){
-  /* ゲストは ping/pong で推定したホストとの時計オフセットを足す */
-  return Date.now() + (me.isHost ? 0 : (me.clockOffsetMs || 0));
+  /* ホスト時刻の推定は shared/room-peer.js の peerNow()（死活pingの
+     往復から最小RTTサンプルで推定）を正とする。旧版sharedで推定が
+     無い間だけ、従来の独自ping／受信時刻からの仮推定で補う。 */
+  if (me.isHost) return Date.now();
+  var shared = sharedClockOffset();
+  return Date.now() + (shared != null ? shared : (me.clockOffsetMs || 0));
+}
+/* フェーズ開始をホスト時刻で少し先に置き、全端末が同じ瞬間に
+   画面を切り替えるためのリード。配信遅延がこれ未満なら受信時刻の
+   差は見た目に出ない。1人プレイは相手がいないので待たせない。 */
+var PHASE_LEAD_MS = 700;
+function phaseLeadMs(){ return (G && G.solo) ? 0 : PHASE_LEAD_MS; }
+function stampPhaseAt(){
+  if (G) G.phaseAt = Date.now() + phaseLeadMs();
+  return G ? G.phaseAt : 0;
 }
 function revealElapsedMs(state){
   if (!state || !state.reveal || !state.reveal.startedAt) return 0;
@@ -1053,7 +1075,7 @@ function newPublicState(){
     genreCandidates:[], votedIds:[],
     genreId:null, genreName:"", topicName:"", words:[],
     repId:null, submittedIds:[],
-    reveal:null, bestMatchRows:0, cleared:false,
+    reveal:null, bestMatchRows:0, cleared:false, phaseAt:0, rouletteAt:0,
     voteCounts:null, roulette:null, coinAward:null, solo:false
   };
 }
@@ -1124,7 +1146,7 @@ function hostKickPlayer(id, skipConfirm){
   if (G.mode === "guess" && currentRepId() === id
       && (G.phase === "vote" || G.phase === "voteResult" || G.phase === "arrange" || G.phase === "guess")){
     /* 監督がいなくなったラウンドは無効にして次へ */
-    if (G.round >= G.totalRounds){ G.phase = "final"; broadcast(); return; }
+    if (G.round >= G.totalRounds){ G.phase = "final"; stampPhaseAt(); broadcast(); return; }
     G.round++;
     hostBeginRound();
     return;
@@ -1211,7 +1233,7 @@ function hostBeginRound(){
   if (G.mode === "guess"){
     while (G.round <= G.totalRounds
         && !playerById(G, host.repQueue[G.round-1])) G.round++;
-    if (G.round > G.totalRounds){ G.phase = "final"; G.repId = null; host.currentRepId = null; broadcast(); return; }
+    if (G.round > G.totalRounds){ G.phase = "final"; G.repId = null; host.currentRepId = null; stampPhaseAt(); broadcast(); return; }
   }
   host.votes = {}; host.submissions = {};
   G.phase = "vote";
@@ -1222,7 +1244,8 @@ function hostBeginRound(){
      （投票中・ジャンル発表までは表示にも配信にも出さない） */
   host.currentRepId = (G.mode==="guess") ? host.repQueue[G.round-1] : null;
   G.repId = null;
-  G.submittedIds = []; G.reveal = null; G.voteCounts = null; G.roulette = null;
+  G.submittedIds = []; G.reveal = null; G.voteCounts = null; G.roulette = null; G.rouletteAt = 0;
+  stampPhaseAt(); /* ジャンル投票の開始を全員同時に */
   broadcast();
   scheduleCpuSubstitutes();
 }
@@ -1258,6 +1281,8 @@ function hostDecideGenre(){
      ルーレット演出中だけは表示側（repVisible）で伏せ、止まった瞬間に
      お題と監督名を同じ描画で出す。 */
   G.repId = (G.mode==="guess") ? host.currentRepId : null;
+  stampPhaseAt(); /* ジャンル発表（ルーレット含む）の開始を全員同時に */
+  G.rouletteAt = G.roulette ? G.phaseAt : 0;
   broadcast();
 }
 function hostStartArrange(){
@@ -1265,6 +1290,7 @@ function hostStartArrange(){
   if (G.mode==="guess") G.repId = host.currentRepId; /* ジャンル決定時に公開済み。念のため揃える */
   G.phase = "arrange";
   G.submittedIds = []; host.submissions = {};
+  stampPhaseAt(); /* 打線を組み始める瞬間を全員同時に */
   broadcast();
   scheduleCpuSubstitutes();
 }
@@ -1306,6 +1332,7 @@ function hostAdvancePhase(){
   if (G.mode==="guess" && G.phase==="arrange"){
     G.phase = "guess";
     G.submittedIds = host.submissions[currentRepId()] ? [currentRepId()] : [];
+    stampPhaseAt(); /* 予想開始を全員同時に */
     broadcast();
     scheduleCpuSubstitutes();
     return;
@@ -1383,14 +1410,15 @@ function hostReveal(){
   }
   /* 開始時刻はホスト時計で少し先に置き、全員が同じ段からめくり始める */
   G.reveal = { orders:orders, roundScores:roundScores, perfectIds:perfectIds, matchRows:matchRows, clear:clear,
-               startedAt:Date.now() + REVEAL_START_LEAD_MS };
+               startedAt:Date.now() + (G.solo ? 0 : REVEAL_START_LEAD_MS) };
   G.phase = "reveal";
+  G.phaseAt = G.reveal.startedAt; /* 発表画面自体もめくり開始と同時に出す */
   broadcast();
 }
 function hostNext(){
   if (!me.isHost || G.phase!=="reveal") return;
   if ((G.mode==="allmatch" && G.cleared) || G.round >= G.totalRounds){
-    G.phase = "final"; broadcast(); return;
+    G.phase = "final"; stampPhaseAt(); broadcast(); return;
   }
   G.round++;
   hostBeginRound();
@@ -1408,6 +1436,7 @@ function hostBackToLobby(){
   activatePendingPlayers();
   G.roundsSetting = roundsSetting; G.cyclesSetting = cyclesSetting; G.posSetting = posSetting;
   G.players.forEach(function(p){ G.scores[p.id]=0; });
+  G.phaseAt = 0; G.rouletteAt = 0;
   broadcast();
 }
 function hostHandleAction(pid, msg){
@@ -1730,7 +1759,10 @@ function becomeHost(attempt){
       || (G.mode==="guess" ? host.repQueue[G.round-1] : null) || null;
     /* 発表の開始時刻は旧ホストの時計基準なので、新ホスト（自分）の時計に直す。
        ゲスト時代に推定したオフセット（旧ホスト時刻 - 自分の時刻）を引く。 */
-    if (G.reveal && G.reveal.startedAt) G.reveal.startedAt -= (me.clockOffsetMs || 0);
+    var clockShift = hostNowMs() - Date.now(); /* 旧ホスト時刻 - 自分の時刻 */
+    if (G.reveal && G.reveal.startedAt) G.reveal.startedAt -= clockShift;
+    if (G.phaseAt) G.phaseAt -= clockShift;
+    if (G.rouletteAt) G.rouletteAt -= clockShift;
     me.clockOffsetMs = 0; me.clockSynced = true; me.clockBestRtt = Infinity;
     if (me.clockTimer){ clearInterval(me.clockTimer); me.clockTimer = null; }
     /* 監督の公開状態をフェーズに合わせる（投票中・ロビーは伏せたまま。
@@ -1782,15 +1814,20 @@ function connectToHost(onWelcome, onFail){
       me.roomCode = msg.roomCode;
       if (!me.clockSynced && typeof msg.hostNow === "number")
         me.clockOffsetMs = msg.hostNow - Date.now(); /* 仮推定（往復で上書きされる） */
-      /* 時計オフセットを測る：最初に数回、その後は定期的に */
-      sendClockPing(conn);
-      setTimeout(function(){ sendClockPing(conn); }, 300);
-      setTimeout(function(){ sendClockPing(conn); }, 900);
-      if (me.clockTimer) clearInterval(me.clockTimer);
-      me.clockTimer = setInterval(function(){
-        if (me.isHost || me.hostConn !== conn){ clearInterval(me.clockTimer); me.clockTimer = null; return; }
+      /* 時計オフセットは shared の死活ping推定（peerNow）を正とし、
+         追加pingで推定を更新する。独自pingは peerNow が無い旧版
+         shared のときだけのフォールバック（推定の二重化を避ける）。 */
+      if (conn.syncClock) { try { conn.syncClock(); } catch(e){} }
+      if (!conn.peerNow){
         sendClockPing(conn);
-      }, 20000);
+        setTimeout(function(){ sendClockPing(conn); }, 300);
+        setTimeout(function(){ sendClockPing(conn); }, 900);
+        if (me.clockTimer) clearInterval(me.clockTimer);
+        me.clockTimer = setInterval(function(){
+          if (me.isHost || me.hostConn !== conn){ clearInterval(me.clockTimer); me.clockTimer = null; return; }
+          sendClockPing(conn);
+        }, 20000);
+      }
       showBanner("");
       if (onWelcome) onWelcome();
     } else if (msg.type === "reject"){
@@ -1919,9 +1956,28 @@ function ensureMyOrder(state){
     ui.myVote = null;
   }
 }
+var pendingRenderTimer = null, pendingRenderAt = 0;
 function render(){
   var state = me.state;
   if (!state || $("screen-game").hidden) return;
+  /* ホストが決めた開始時刻（phaseAt）までは前の画面のまま待つ。
+     ホスト自身も同じだけ待つので、開始・発表の瞬間が全員そろう。
+     途中で新しい状態が来たら最新の状態で描き直す（タイマーは
+     同じ phaseAt なら張り直さない）。 */
+  if (state.phaseAt && state.phase !== "lobby"){
+    var waitMs = state.phaseAt - hostNowMs();
+    if (waitMs > 20 && waitMs < 4000){ /* 推定が大きく外れたら待たずに描く */
+      if (pendingRenderAt !== state.phaseAt){
+        pendingRenderAt = state.phaseAt;
+        clearTimeout(pendingRenderTimer);
+        pendingRenderTimer = setTimeout(function(){
+          pendingRenderTimer = null; pendingRenderAt = 0; render();
+        }, waitMs);
+      }
+      return;
+    }
+  }
+  if (pendingRenderTimer){ clearTimeout(pendingRenderTimer); pendingRenderTimer = null; pendingRenderAt = 0; }
   dismissTransientBanner();
   $("meta-mode").textContent = modeDef(state.mode).name;
   $("meta-round").textContent =
@@ -2193,7 +2249,15 @@ function startRoulette(state){
   var winnerIdx = tied.indexOf(state.genreId);
   var steps = 14 + winnerIdx;
   while (steps % tied.length !== winnerIdx) steps++;
+  /* 各コマの時刻をホスト時刻（rouletteAt 起点）で決め、setTimeout の
+     連鎖ドリフトと受信時刻の差を積み上げない。途中参加・再接続で
+     既に過ぎたコマは飛ばして現在のコマから始める。 */
+  var startAt = state.rouletteAt || state.phaseAt || hostNowMs();
+  var times = [350];
+  for (var k = 1; k <= steps + 1; k++)
+    times.push(times[k-1] + 80 + Math.pow((k-1)/steps, 2) * 340);
   var i = 0;
+  while (i <= steps && startAt + times[i] < hostNowMs() - 40) i++;
   function tick(){
     var btns = document.querySelectorAll("[data-roulette-id]");
     btns.forEach(function(b){ b.classList.remove("roulette-on"); });
@@ -2210,10 +2274,15 @@ function startRoulette(state){
       render();
       return;
     }
-    var delay = 80 + Math.pow(i/steps, 2) * 340;
-    setTimeout(tick, delay);
+    setTimeout(tick, Math.max(0, startAt + times[i] - hostNowMs()));
   }
-  setTimeout(tick, 350);
+  if (i > steps){
+    ui.roulettePlayingKey = "";
+    ui.rouletteDoneKey = key;
+    render();
+    return;
+  }
+  setTimeout(tick, Math.max(0, startAt + times[i] - hostNowMs()));
 }
 function arrangeHtml(state){
   ensureMyOrder(state);

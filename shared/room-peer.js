@@ -50,7 +50,7 @@
     sbAcceptMs: 3000,          /* Supabase経路でホストの応答を待つ時間 */
     localAcceptMs: 1500,       /* ローカル経路でホストの応答を待つ時間 */
     realConnectMs: 3500,       /* PeerJS経路で接続完了を待つ時間 */
-    pingMs: 5000,
+    pingMs: 2000,             /* 死活＋時刻同期ping。推定を新鮮に保つため短め */
     deadMs: 120000             /* ping/data が120秒途絶えたら切断とみなす（全経路共通） */
   };
 
@@ -75,25 +75,38 @@
   }
   function createClockEstimator(maxSamples){
     var samples = [];
-    var limit = maxSamples || 8;
+    var limit = maxSamples || 16;
+    var applied = null; /* 実際に使うオフセット（急な跳ねをならしたもの） */
+    function bestOf(list){
+      var b = null;
+      list.forEach(function(smp){ if (!b || smp.rtt < b.rtt) b = smp; });
+      return b;
+    }
     return {
       add: function(t0, t1, t2, t3){
         var smp = clockSample(t0, t1, t2, t3);
         if (!smp) return null;
         samples.push(smp);
         if (samples.length > limit) samples = samples.slice(-limit);
+        var target = bestOf(samples).offset;
+        if (applied == null || Math.abs(target - applied) > 1000){
+          applied = target; /* 初回／端末時計が大きく直った場合は即合わせる */
+        } else {
+          /* 最小RTTサンプルの入れ替わりで推定時刻が前後に跳ねると、
+             開始・締切・爆発の表示がガタつく。1サンプルあたりの補正を
+             抑えて滑らかに追従する（pingは2秒間隔＋接続直後バースト）。 */
+          var delta = target - applied;
+          var step = Math.max(-40, Math.min(40, delta));
+          applied += step;
+        }
         return smp;
       },
-      /* 直近サンプルのうち往復時間が最小のものを採用する（片道の揺れが一番小さい） */
-      best: function(){
-        var b = null;
-        samples.forEach(function(smp){ if (!b || smp.rtt < b.rtt) b = smp; });
-        return b;
-      },
-      offset: function(){ var b = this.best(); return b ? b.offset : null; },
+      /* 直近サンプルのうち往復時間が最小のもの（片道の揺れが一番小さい） */
+      best: function(){ return bestOf(samples); },
+      offset: function(){ return applied; },
       rtt: function(){ var b = this.best(); return b ? b.rtt : null; },
-      now: function(){ var o = this.offset(); return Date.now() + (o == null ? 0 : o); },
-      reset: function(){ samples = []; }
+      now: function(){ return Date.now() + (applied == null ? 0 : applied); },
+      reset: function(){ samples = []; applied = null; }
     };
   }
   window.HubClock = {
@@ -634,7 +647,7 @@
         realConn.on("open", function(){
           conn._lastSeen = Date.now();
           if (!conn.open){ conn.open = true; conn._wasOpen = true; var q = conn._queue; conn._queue = [];
-            q.forEach(function(d){ conn._deliver(d); }); conn._emit("open"); }
+            q.forEach(function(d){ conn._deliver(d); }); conn._emit("open"); conn._startClockBurst(); }
         });
         watchIce(conn, realConn);
         realConn.on("data", function(data){

@@ -229,7 +229,13 @@
   #buzz::after{width:38px;height:38px;border-width:6px}
   #buzz .keycap{min-width:92px;padding:2px 14px 4px}
   #buzz:disabled{opacity:1}
-  #buzz:not(:disabled)::after{animation:buzzReady 1.6s ease-in-out infinite}
+  /* 解禁待ち・送信済みでもボタン自体は無効化しない（disabledだと解禁直前の
+     pointerdownや、押した後のpointerup/clickが届かず入力・フォーカスが失われる）。
+     見た目だけ .locked で無効状態にし、押下はJS側で判定・先行入力として保持する */
+  #buzz.locked{filter:grayscale(.65) brightness(.78);box-shadow:inset -18px -22px 34px rgba(0,0,0,.24),0 6px 0 rgba(11,18,34,.85),0 18px 30px rgba(0,0,0,.45)}
+  #buzz.locked::after{animation:none}
+  #buzz.buffered{filter:brightness(1.12) saturate(1.1)}
+  #buzz:not(:disabled):not(.locked)::after{animation:buzzReady 1.6s ease-in-out infinite}
   @keyframes buzzReady{0%,100%{box-shadow:0 0 0 4px #f5f7ff,0 0 0 7px rgba(255,210,63,0)}50%{box-shadow:0 0 0 4px #f5f7ff,0 0 0 11px rgba(255,210,63,.45)}}
   #buzz:focus-visible{outline:3px solid var(--blue);outline-offset:5px}
   #autoNext.aboveNext{bottom:142px}
@@ -360,11 +366,11 @@
 .rankRow.wrong .name{color:#ffb3c2}
 </style>
 <script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261223c"></script>
+<script src="../shared/room-peer.js?v=20261227a"></script>
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
 <script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261223c"></script>
+<script src="../account.js?v=20261227a"></script>
 <script src="../shared/coin-award.js?v=20261223c"></script>
 <style>/* 共通バー・スピーカーと重ならないよう、ゲーム中は上部に余白を確保 */body.in-game main{padding-top:92px!important}#rankingCard{top:92px!important}</style>
 <style>
@@ -676,7 +682,7 @@ body.in-game main{padding-top:92px}
       <div id="graceCountdown" aria-live="off"><span class="graceLabel">回答はあと</span><span class="graceNum"><span id="graceNum">5</span><small>秒</small></span><span class="graceBar"><div id="graceBarFill"></div></span></div>
       <div class="bar timer" id="timerWrap" style="display:none"><div id="timerBar"></div></div>
       <div id="answerRow">
-        <input id="answer" type="text" autocomplete="off" placeholder="答えを入力（ひらがなでもOK）">
+        <input id="answer" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="答えを入力（ひらがなでもOK）">
         <button class="primary" id="submit">送信</button>
       </div>
       <div id="result"></div>
@@ -1213,6 +1219,13 @@ let attempts = 0, buzzAt = null, buzzLockUntil = 0, buzzLockTimer = null, state 
 let revealStartAt = 0, revealBase = 0;
 let clockOffsetMs = 0, clockSamples = [], clockPingTimer = null;
 let optimisticBuzzUntil = 0; /* ゲストが押した直後、ホスト確定前に回答欄を出す期限（ローカル時刻） */
+const BUZZ_LOCK_MS = 500;      /* 誤答後、早押しを再開するまでの待ち（表示再開は300ms） */
+const PRESS_BUFFER_MS = 150;   /* 解禁直前の押下を捨てず、解禁時刻に発火させる先行入力の幅 */
+const OPTIMISTIC_MS = 1500;    /* ホスト確定待ちの上限（拒否通知が来れば即解除する） */
+let bufferedBuzzTimer = null, bufferedForLockUntil = 0; /* 先行入力（解禁直前に押した分） */
+let answerFocusUntil = 0;      /* 押下直後、click等で外れたフォーカスを取り戻す期限 */
+let pendingGuestAnswer = null; /* ホスト確定前に送信された答え（確定した瞬間に送る） */
+let earlyBuzzQueue = [], earlyBuzzTimer = null; /* ホスト側: 時計誤差で解禁直前に届いた早押し */
 function hostNowEst(){ return online.role === "host" ? Date.now() : Date.now() + clockOffsetMs; }
 function setBar(el, frac){
   if(!el) return;
@@ -1483,6 +1496,31 @@ const GRACE_MS = 5000; /* 問題文を全部表示してから締め切るまで
 let answerEndsAt = 0, autoNextRemain = 0, statusText = "";
 let graceEndsAt = 0, graceCountTimer = null;
 let guestBuzzSent = false, guestAnswerSent = false, guestFinishedShown = false, wasAnsweringMe = false;
+/* 早押しボタンの有効/見た目を一元管理する。
+   解禁待ち・送信済み・回答中は disabled にしない: disabled なボタンには
+   pointerdown/up・click が届かず、解禁直前の押下が消えたり、押した後の
+   フォーカス奪還（モバイルのキーボード表示）ができなくなったりするため。
+   押せるかどうかは buzz() 側で判定し、見た目は .locked で示す。 */
+function refreshBuzzButton(){
+  const btn = $("buzz"); if(!btn) return;
+  const mePending = players.some(p=>p.id === online.myId && p.pendingJoin);
+  const inPlay = state === "revealing" || state === "grace" || state === "answering";
+  const lockedVisual = !inPlay || playerLocked || mePending || guestBuzzSent
+    || state === "answering" || hostNowEst() < buzzLockUntil;
+  const disabled = !inPlay || playerLocked || mePending;
+  if(btn.disabled !== disabled) btn.disabled = disabled;
+  btn.classList.toggle("locked", lockedVisual);
+  btn.setAttribute("aria-disabled", lockedVisual ? "true" : "false");
+}
+function focusAnswer(){
+  $("answerRow").style.display = "flex";
+  answerFocusUntil = Date.now() + 900;
+  try{ $("answer").focus({preventScroll:true}); }catch(e){ $("answer").focus(); }
+}
+function clearBufferedBuzz(){
+  clearTimeout(bufferedBuzzTimer); bufferedBuzzTimer = null; bufferedForLockUntil = 0;
+  const btn = $("buzz"); if(btn) btn.classList.remove("buffered");
+}
 let coinAward = null; /* ゲーム終了時のコイン配布（全員同額） */
 let soloMode = false; /* 1人で試す（CPUと対戦・ローカルのみ・コイン配布なし） */
 let cpuBuzzTimer = null, cpuAnswerTimer = null; /* CPUの早押し／回答タイマー */
@@ -2104,6 +2142,8 @@ function connectToHost(name, onWelcome, onFail){
     } else if(msg.type === "state"){
       online.hostId = msg.hostId || online.hostId;
       applyState(msg);
+    } else if(msg.type === "buzzReject"){
+      onBuzzReject(msg);
     } else if(msg.type === "backup"){
       online.backup = msg.backup;
     } else if(msg.type === "error"){
@@ -2234,7 +2274,14 @@ function onGuestMessage(conn, msg){
   const id = conn._playerId;
   if(!id) return;
   if(msg.type === "returnLobby") returnToLobby();
-  else if(msg.type === "buzz") acceptBuzz(id, msg.hostAt);
+  else if(msg.type === "buzz"){
+    const res = acceptBuzz(id, msg.hostAt);
+    /* 無言で捨てるとゲスト側が確定待ちのまま数秒押せなくなる。
+       受理・解禁待ちキュー以外は理由付きで即返し、ゲストをすぐ押し直せる状態に戻す */
+    if(res !== true && res !== "queued" && conn.open){
+      try{ conn.send({type:"buzzReject", reason:res || "rejected", hostNow:Date.now(), buzzLockUntil:buzzLockUntil}); }catch(e){}
+    }
+  }
   else if(msg.type === "answer") judgeAnswer(id, String(msg.text || ""));
 }
 function hostKick(id){
@@ -2287,6 +2334,32 @@ function playSeKind(kind){
   else if(kind === "wrong") seWrong();
   else if(kind === "champion"){ seChampion(); confetti(); setTimeout(confetti, 450); }
 }
+/* ホストに早押しを拒否されたとき: 確定待ち（optimistic）を即解除して押し直せるようにする。
+   以前は無言拒否で、確定待ちが切れるまで最大2.5秒ボタンが死んでいた */
+function onBuzzReject(msg){
+  if(state === "answering" && answeringId === online.myId) return;
+  if(msg.hostNow){
+    const offsetFloor = msg.hostNow - Date.now();
+    if(offsetFloor > clockOffsetMs) clockOffsetMs = offsetFloor;
+  }
+  if(typeof msg.buzzLockUntil === "number") buzzLockUntil = msg.buzzLockUntil;
+  guestBuzzSent = false; guestAnswerSent = false; pendingGuestAnswer = null;
+  const wait = buzzLockUntil - hostNowEst();
+  if(msg.reason === "early" && (state === "revealing" || state === "grace") && !playerLocked && wait > 0 && wait <= 600){
+    /* 時計誤差で早すぎただけ。押した意思はあるので解禁時刻に自動で押し直す
+       （入力途中の文字とフォーカスはそのまま保持する） */
+    optimisticBuzzUntil = Date.now() + wait + OPTIMISTIC_MS;
+    clearBufferedBuzz();
+    bufferedForLockUntil = buzzLockUntil;
+    $("buzz").classList.add("buffered");
+    bufferedBuzzTimer = setTimeout(()=>{ clearBufferedBuzz(); buzz(true); }, wait + 5);
+    refreshBuzzButton();
+    return;
+  }
+  optimisticBuzzUntil = 0; answerFocusUntil = 0;
+  if(!(state === "answering" && answeringId === online.myId)) $("answerRow").style.display = "none";
+  refreshBuzzButton();
+}
 function applyState(s){
   online.phase = s.phase;
   settings = Object.assign({speed:8, time:10}, s.settings);
@@ -2309,8 +2382,13 @@ function applyState(s){
   qNum = s.qNum; gameTotal = s.gameTotal; state = s.state;
   currentItem = {q:s.questionText || "", a:s.resultAnswer || "", alt:[]};
   revealed = s.revealed; history = s.history || [];
-  /* ホスト基準タイムライン。ping未確立の間だけ hostNow から粗く推定する */
-  if(s.hostNow && clockSamples.length === 0) clockOffsetMs = s.hostNow - Date.now();
+  /* ホスト基準タイムライン。snapshot の hostNow は「送信時点のホスト時刻」なので、
+     受信時点では真のオフセットの下限になる（真値 - 伝送時間）。推定が真値より
+     小さい（=解禁が遅れて見える）場合だけこの下限まで引き上げ、行き過ぎはしない */
+  if(s.hostNow){
+    const offsetFloor = s.hostNow - Date.now();
+    if(offsetFloor > clockOffsetMs) clockOffsetMs = offsetFloor;
+  }
   revealStartAt = s.revealStartAt || 0; revealBase = s.revealBase || 0;
   buzzLockUntil = s.buzzLockUntilAt || 0;
   graceEndsAt = s.graceEndsAtAt || 0;
@@ -2337,7 +2415,10 @@ function applyState(s){
   /* 「第〇問！」は中央の大きな表示に任せ、小さいステータスには出さない */
   setStatus(state === "intro" && /^第\d+問！$/.test(s.statusText || "") ? "" : (s.statusText || ""));
   const badge = $("autoNext");
-  if(s.buzzLockRemainMs > 0 && (state === "revealing" || state === "grace")){
+  /* buzzLockRemainMs は送信時点の値で、届く頃には古い。解禁判定は
+     ホスト時刻換算の buzzLockUntil と現在推定時刻の比較に一本化する
+     （古い snapshot が解禁後に届いてボタンを再び塞ぐ競合をなくす） */
+  if(hostNowEst() < buzzLockUntil && (state === "revealing" || state === "grace")){
     badge.classList.remove("aboveNext");
     badge.textContent = "まもなく回答できます";
     badge.style.display = "block";
@@ -2350,20 +2431,25 @@ function applyState(s){
   else $("graceCountdown").style.display = "none";
   $("next").style.display = "none";
   $("buzz").style.display = state === "done" ? "none" : "flex";
-  if(state !== "revealing" && state !== "grace") guestBuzzSent = false;
-  const mePending = players.some(p=>p.id === online.myId && p.pendingJoin);
-  $("buzz").disabled = mePending || !((state === "revealing" || state === "grace") && !playerLocked && s.buzzLockRemainMs <= 0 && !guestBuzzSent);
+  if(state !== "revealing" && state !== "grace"){ guestBuzzSent = false; clearBufferedBuzz(); }
   const answeringMe = state === "answering" && answeringId === online.myId;
   const hadOptimistic = optimisticBuzzUntil > Date.now();
-  if(answeringMe) optimisticBuzzUntil = 0;
-  else if(state === "answering" || state === "done" || state === "finished") optimisticBuzzUntil = 0;
+  if(answeringMe || state === "answering" || state === "done" || state === "finished" || state === "intro") optimisticBuzzUntil = 0;
+  if(!answeringMe && state !== "revealing" && state !== "grace") pendingGuestAnswer = null;
+  refreshBuzzButton();
   /* 押した直後はホスト確定を待たず回答欄を出したままにする（入力・フォーカスを失わない） */
-  const optimistic = !answeringMe && optimisticBuzzUntil > Date.now() && (state === "revealing" || state === "grace" || state === "intro");
+  const optimistic = !answeringMe && optimisticBuzzUntil > Date.now() && (state === "revealing" || state === "grace");
   $("answerRow").style.display = (answeringMe || optimistic) ? "flex" : "none";
   $("timerWrap").style.display = state === "answering" ? "block" : "none";
-  if(answeringMe && !wasAnsweringMe && !optimistic){
+  if(answeringMe && !wasAnsweringMe){
     if(!hadOptimistic && !guestBuzzSent){ guestAnswerSent = false; $("answer").value = ""; }
-    $("answer").focus();
+    focusAnswer();
+    /* 確定前に送信済みの答えがあれば、確定したこの瞬間に送る（握り潰さない） */
+    if(pendingGuestAnswer !== null && !guestAnswerSent){
+      guestAnswerSent = true;
+      if(online.hostConn && online.hostConn.open) online.hostConn.send({type:"answer", text:pendingGuestAnswer});
+      pendingGuestAnswer = null;
+    }
   }
   wasAnsweringMe = answeringMe;
 }
@@ -2461,6 +2547,8 @@ function nextQuestion(){
   currentItem = drawQuestion();
   revealed = 0; attempts = 0; buzzAt = null; buzzLockUntil = 0; lockedIds = new Set(); wrongIds = new Set(); playerLocked = false;
   revealBase = 0; revealStartAt = 0; graceEndsAt = 0; answerEndsAt = 0; optimisticBuzzUntil = 0;
+  guestBuzzSent = false; guestAnswerSent = false; pendingGuestAnswer = null; answerFocusUntil = 0;
+  clearBufferedBuzz(); earlyBuzzQueue = []; clearTimeout(earlyBuzzTimer); earlyBuzzTimer = null;
   state = "intro";
   setAnswering(null);
   $("answerRow").style.display = "none";
@@ -2496,7 +2584,7 @@ function beginReveal(){
   hideQuestionIntro();
   state = "revealing";
   if(!revealStartAt || revealStartAt > Date.now()){ revealStartAt = Date.now(); revealBase = revealed; }
-  $("buzz").disabled = playerLocked || Date.now() < buzzLockUntil;
+  refreshBuzzButton();
   setStatus("");
   broadcastState();
   clearInterval(revealTimer);
@@ -2505,12 +2593,14 @@ function beginReveal(){
 }
 function resumeReveal(){
   state = "revealing";
-  /* 誤答後は短い間だけ止める: 表示再開300ms、早押し解禁800ms（旧: 900ms/2000ms）。
+  /* 誤答後は短い間だけ止める: 表示再開300ms、早押し解禁500ms（旧: 表示900ms/解禁2000ms→800ms）。
+     表示が動き出してから200msで解禁する。全員同じ解禁時刻なので公平性は変わらない。
      解禁時刻はホスト時計で配り、各端末がその時刻にローカルでボタンを開ける。 */
   const now = Date.now();
   revealBase = revealed; revealStartAt = now + 300;
-  buzzLockUntil = now + 800;
-  $("buzz").disabled = true;
+  buzzLockUntil = now + BUZZ_LOCK_MS;
+  earlyBuzzQueue = []; clearTimeout(earlyBuzzTimer); earlyBuzzTimer = null;
+  refreshBuzzButton();
   const badge = $("autoNext");
   badge.classList.remove("aboveNext");
   badge.textContent = "まもなく回答できます";
@@ -2518,9 +2608,9 @@ function resumeReveal(){
   clearTimeout(buzzLockTimer);
   buzzLockTimer = setTimeout(()=>{
     badge.style.display = "none";
-    if((state === "revealing" || state === "grace") && !playerLocked) $("buzz").disabled = false;
+    refreshBuzzButton();
     broadcastState();
-  }, 800);
+  }, BUZZ_LOCK_MS);
   broadcastState();
   setTimeout(()=>{
     if(state !== "revealing") return;
@@ -2533,38 +2623,76 @@ function stopReveal(){
   clearInterval(revealTimer); clearTimeout(graceTimer);
   hideGraceCountdown();
 }
-function buzz(){
-  if(online.role === "guest"){
-    if(guestBuzzSent || playerLocked) return;
-    if(state !== "revealing" && state !== "grace") return;
-    if(hostNowEst() < buzzLockUntil) return;
-    guestBuzzSent = true; guestAnswerSent = false;
-    $("buzz").disabled = true;
-    /* ホストの確定を待たずに回答欄を開いてフォーカスする（押した瞬間から打てる。
-       モバイルでもこのユーザー操作の中で focus しないとキーボードが出ない） */
-    optimisticBuzzUntil = Date.now() + 2500;
-    $("answer").value = "";
-    $("answerRow").style.display = "flex";
-    $("answer").focus();
-    if(online.hostConn && online.hostConn.open) online.hostConn.send({type:"buzz", hostAt:hostNowEst()});
-    else showOnlineError("ホストとの接続が切れています。");
+function buzz(fromBuffer){
+  /* すでに自分が回答中／送信済みなら、ボタン再押下は回答欄へのフォーカス奪還として使う */
+  if((state === "answering" && answeringId === online.myId)
+     || (online.role === "guest" && guestBuzzSent && optimisticBuzzUntil > Date.now())){
+    focusAnswer(); return;
+  }
+  if(state !== "revealing" && state !== "grace") return;
+  if(playerLocked) return;
+  if(players.some(p=>p.id === online.myId && p.pendingJoin)) return;
+  if(online.role === "guest" && guestBuzzSent) return;
+  const wait = buzzLockUntil - hostNowEst();
+  if(wait > 0){
+    /* 解禁直前（150ms以内）の押下は捨てない。回答欄を先に開いてフォーカスし
+       （ユーザー操作の中でないとモバイルのキーボードが出ない）、
+       早押し自体は解禁時刻に発火する。押下時刻を解禁前に遡らせることはしない */
+    if(wait <= PRESS_BUFFER_MS && bufferedForLockUntil !== buzzLockUntil){
+      bufferedForLockUntil = buzzLockUntil;
+      $("buzz").classList.add("buffered");
+      $("answer").value = "";
+      focusAnswer();
+      clearTimeout(bufferedBuzzTimer);
+      bufferedBuzzTimer = setTimeout(()=>{ clearBufferedBuzz(); buzz(true); }, wait + 5);
+    } else if(bufferedForLockUntil === buzzLockUntil){
+      focusAnswer();
+    }
     return;
   }
-  if(online.role === "host") acceptBuzz(online.myId, Date.now());
+  clearBufferedBuzz();
+  if(online.role === "guest"){
+    guestBuzzSent = true; guestAnswerSent = false; pendingGuestAnswer = null;
+    /* ホストの確定を待たずに回答欄を開いてフォーカスする（押した瞬間から打てる） */
+    optimisticBuzzUntil = Date.now() + OPTIMISTIC_MS;
+    if(!fromBuffer) $("answer").value = "";
+    focusAnswer();
+    refreshBuzzButton();
+    if(online.hostConn && online.hostConn.open) online.hostConn.send({type:"buzz", hostAt:hostNowEst()});
+    else { showOnlineError("ホストとの接続が切れています。"); onBuzzReject({reason:"disconnected"}); }
+    return;
+  }
+  if(online.role === "host") acceptBuzz(online.myId, Date.now(), !!fromBuffer);
 }
-function acceptBuzz(playerId, pressHostAt){
-  if(online.role !== "host") return;
-  if(state !== "revealing" && state !== "grace") return;
+/* 戻り値: true=受理 / "queued"=解禁時刻まで保持 / それ以外=拒否理由（ゲストへ通知する） */
+function acceptBuzz(playerId, pressHostAt, preserveAnswer){
+  if(online.role !== "host") return "notHost";
+  if(state !== "revealing" && state !== "grace") return state === "answering" ? "taken" : "notPlaying";
+  const player = players.find(p=>p.id === playerId);
+  if(!player || player.connected === false || player.pendingJoin) return "pending";
+  if(lockedIds.has(playerId)) return "locked";
   /* 押した時刻（ホスト時計換算）で判定する。通信遅延で解禁後の押しが弾かれたり、
      解禁前の押しが遅れて届いて通ったりしないよう、妥当な範囲に丸めて使う */
   const now = Date.now();
-  const pressAt = (typeof pressHostAt === "number" && isFinite(pressHostAt))
-    ? Math.max(now - 2000, Math.min(now + 250, pressHostAt)) : now;
-  if(pressAt < buzzLockUntil) return;
-  if(state === "grace" && graceEndsAt && pressAt > graceEndsAt) return;
-  if(lockedIds.has(playerId)) return;
-  const player = players.find(p=>p.id === playerId);
-  if(!player || player.connected === false || player.pendingJoin) return;
+  const claimedAt = (typeof pressHostAt === "number" && isFinite(pressHostAt)) ? pressHostAt : now;
+  const pressAt = Math.max(now - 2000, Math.min(now + 250, claimedAt));
+  if(now < buzzLockUntil){
+    /* 本人の端末では解禁後だった（claimedAt >= 解禁時刻）のに時計推定誤差で
+       ホストには解禁直前に届いた場合、無言で捨てず解禁時刻まで保持して判定する。
+       受理は解禁時刻以降・押下時刻は解禁時刻として扱うので先行にはならない */
+    if(claimedAt >= buzzLockUntil && buzzLockUntil - now <= 500 && playerId !== online.myId){
+      if(!earlyBuzzQueue.some(q=>q.id === playerId)){
+        earlyBuzzQueue.push({id:playerId, claimedAt:claimedAt, arrivedAt:now});
+        clearTimeout(earlyBuzzTimer);
+        earlyBuzzTimer = setTimeout(processEarlyBuzzQueue, buzzLockUntil - now + 5);
+      }
+      return "queued";
+    }
+    return "early";
+  }
+  if(pressAt < buzzLockUntil) return "early";
+  if(state === "grace" && graceEndsAt && pressAt > graceEndsAt) return "late";
+  earlyBuzzQueue = []; clearTimeout(earlyBuzzTimer); earlyBuzzTimer = null;
   if(!player.cpu){ clearTimeout(cpuBuzzTimer); cpuBuzzTimer = null; } /* 先に押されたらCPUは引く */
   stopReveal();
   emitSe("buzz"); seBuzz();
@@ -2572,10 +2700,11 @@ function acceptBuzz(playerId, pressHostAt){
   revealed = Math.min(currentItem.q.length, Math.floor(timelineRevealedFloat()));
   buzzAt = revealed;
   setAnswering(playerId);
-  $("buzz").disabled = true;
   const mine = playerId === online.myId;
   $("answerRow").style.display = mine ? "flex" : "none";
-  if(mine){ $("answer").value = ""; $("answer").focus(); }
+  if(mine){ if(!preserveAnswer) $("answer").value = ""; focusAnswer(); }
+  else answerFocusUntil = 0;
+  refreshBuzzButton();
   setStatus(player.name + " が回答中！" + settings.time + "秒以内に答えてください。");
   $("timerWrap").style.display = "block";
   answerEndsAt = Date.now() + settings.time * 1000;
@@ -2592,6 +2721,24 @@ function acceptBuzz(playerId, pressHostAt){
   }, 50);
   broadcastState();
   if(soloMode && player.cpu) scheduleCpuAnswer(player);
+  return true;
+}
+function processEarlyBuzzQueue(){
+  earlyBuzzTimer = null;
+  const queue = earlyBuzzQueue.sort((a,b)=>a.claimedAt - b.claimedAt || a.arrivedAt - b.arrivedAt);
+  earlyBuzzQueue = [];
+  for(const q of queue){
+    const res = acceptBuzz(q.id, buzzLockUntil);
+    if(res === true){
+      /* 保持していた他の人は「先を越された」ことを即知らせる */
+      queue.forEach(other=>{
+        if(other.id !== q.id && online.conns[other.id] && online.conns[other.id].open){
+          try{ online.conns[other.id].send({type:"buzzReject", reason:"taken", hostNow:Date.now(), buzzLockUntil:buzzLockUntil}); }catch(e){}
+        }
+      });
+      return;
+    }
+  }
 }
 function calcPoints(){ return settings.base; }
 function submit(){
@@ -2601,6 +2748,12 @@ function submit(){
   if(!normalize(text)) return;
   if(online.role === "guest"){
     if(guestAnswerSent) return;
+    if(state !== "answering" || answeringId !== online.myId){
+      /* ホスト確定前に打ち切って送信した場合。いま送るとホスト側で
+         「回答中でない」と捨てられ再送もできなくなるので、確定時に送る */
+      pendingGuestAnswer = text;
+      return;
+    }
     guestAnswerSent = true;
     if(online.hostConn && online.hostConn.open) online.hostConn.send({type:"answer", text:text});
     return;
@@ -2651,6 +2804,7 @@ function wrongAnswer(player, reason){
 }
 function afterWrong(message){
   setAnswering(null);
+  answerFocusUntil = 0; clearBufferedBuzz();
   $("answerRow").style.display = "none";
   $("timerWrap").style.display = "none";
   if(revealed >= currentItem.q.length){ endQuestion(null, message); return; }
@@ -2659,6 +2813,8 @@ function afterWrong(message){
 }
 function endQuestion(winner, headline){
   clearAllTimers();
+  answerFocusUntil = 0; clearBufferedBuzz();
+  earlyBuzzQueue = []; clearTimeout(earlyBuzzTimer); earlyBuzzTimer = null;
   setAnswering(null);
   state = "done";
   revealed = currentItem.q.length;
@@ -2748,9 +2904,22 @@ syncSegButtons();
   });
 });
 /* click の確定を待たず pointerdown で反応する（タッチでも即時）。
-   click も残すが、buzz() 側のガードで二重送信にはならない */
+   ボタンは解禁待ち・送信済みでも disabled にしていないので、解禁直前の
+   pointerdown も届く（先行入力として保持）。pointerup/click では回答欄へ
+   フォーカスし直す: pointerdown での focus はモバイルでキーボードが
+   開かないことがあり、click の既定動作でフォーカスがボタン側へ移ることもある */
 $("buzz").addEventListener("pointerdown", e=>{ if(!$("buzz").disabled){ e.preventDefault(); buzz(); } });
-$("buzz").addEventListener("click", buzz);
+$("buzz").addEventListener("pointerup", e=>{
+  if((state === "answering" && answeringId === online.myId) || optimisticBuzzUntil > Date.now() || bufferedForLockUntil){
+    e.preventDefault(); focusAnswer();
+  }
+});
+$("buzz").addEventListener("click", e=>{
+  if((state === "answering" && answeringId === online.myId) || optimisticBuzzUntil > Date.now() || bufferedForLockUntil){
+    e.preventDefault(); focusAnswer(); return;
+  }
+  buzz();
+});
 document.addEventListener("click", e=>{
   const btn = e.target.closest ? e.target.closest("[data-kick]") : null;
   if(btn) hostKick(btn.dataset.kick);
@@ -2771,27 +2940,30 @@ $("answer").addEventListener("keyup", e=>{ if(!e.isComposing && e.code === "Spac
   const nowH = hostNowEst();
   if(state === "intro" && revealStartAt && nowH >= revealStartAt){
     state = "revealing"; hideQuestionIntro(); setStatus("");
-    if(!playerLocked && nowH >= buzzLockUntil && !guestBuzzSent) $("buzz").disabled = false;
   }
   if(state === "revealing"){
     renderQuestion();
-    if(nowH >= buzzLockUntil){
-      if($("autoNext").textContent === "まもなく回答できます") $("autoNext").style.display = "none";
-      if(!playerLocked && !guestBuzzSent) $("buzz").disabled = false;
-    }
+    if(nowH >= buzzLockUntil && $("autoNext").textContent === "まもなく回答できます") $("autoNext").style.display = "none";
   } else if(state === "grace"){
     renderQuestion(); renderGraceCountdown();
-    if(!playerLocked && !guestBuzzSent && nowH >= buzzLockUntil) $("buzz").disabled = false;
   } else if(state === "answering"){
     setBar($("timerBar"), (answerEndsAt - nowH) / (settings.time * 1000));
+  }
+  /* 解禁の見た目は毎フレームここで揃える。snapshot の到着タイミングに
+     依存しないので、古い snapshot で解禁後に塞がれることはない */
+  refreshBuzzButton();
+  /* 押下直後に click 等でフォーカスが外れたら取り戻す（900msだけ） */
+  if(answerFocusUntil > Date.now() && document.activeElement !== $("answer")
+     && ((state === "answering" && answeringId === online.myId) || optimisticBuzzUntil > Date.now() || bufferedForLockUntil)){
+    try{ $("answer").focus({preventScroll:true}); }catch(e){ $("answer").focus(); }
   }
   if(optimisticBuzzUntil && optimisticBuzzUntil <= Date.now()){
     optimisticBuzzUntil = 0;
     if(state === "revealing" || state === "grace"){
-      /* ホストに受理されなかった（解禁前など）: 回答欄を閉じて押し直せるようにする */
-      guestBuzzSent = false; guestAnswerSent = false;
+      /* ホストに受理されなかった（拒否通知も来なかった）: 回答欄を閉じて押し直せるようにする */
+      guestBuzzSent = false; guestAnswerSent = false; pendingGuestAnswer = null; answerFocusUntil = 0;
       $("answerRow").style.display = "none";
-      if(!playerLocked && hostNowEst() >= buzzLockUntil) $("buzz").disabled = false;
+      refreshBuzzButton();
     }
   }
 })();

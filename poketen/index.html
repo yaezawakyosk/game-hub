@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261223c"></script>
+<script src="../shared/room-peer.js?v=20261227a"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -519,7 +519,7 @@
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
 <script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261223c"></script>
+<script src="../account.js?v=20261227a"></script>
 <script src="../shared/coin-award.js?v=20261223c"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
@@ -1275,6 +1275,7 @@ var ui = {
   confirmGuess:null, confirmFinal:null, confirmContinue:false,
   error:"", showHints:false, suggestFor:null, drafts:{},
   seenVerdicts:{}, overlayQueue:[], overlayCurrent:null, overlayTimer:null,
+  overlayWaitTimer:null, overlayLastEndAt:0, syncTimer:null, syncKey:"", renderedPhase:"",
   myChildGuesses:{}
 };
 
@@ -1327,6 +1328,21 @@ var parentRevealTimer = null;
    親はロビーの親エリアで決める（自分を親エリアへ、CPUもクリックで移動可）。
    ============================================================ */
 var soloMode = false;
+/* ===== ホスト時刻基準の同期 =====
+   ルーレット・判定演出・結果表示などの開始は、ホストが決めた絶対時刻
+   （beginAt / phaseEndAt / verdictAt、ホストの時計）で全員そろえる。
+   ゲストは room-peer.js の peerNow()（ping/pong推定）でホスト時刻に
+   換算してから比べる。受信時刻起点の setTimeout や CSS アニメーション
+   だと、配信の遅れ分だけ演出が短くなったり開始がずれたりする。
+   開始時刻は少し未来に置いて配信の遅れを吸収する（1人プレイは待ちなし）。 */
+var SYNC_LEAD_MS = 700;
+function hostNow(){
+  if (me.isHost || !me.hostConn) return Date.now();
+  try { if (me.hostConn.peerNow) return me.hostConn.peerNow(); } catch(e){}
+  return Date.now();
+}
+function syncLeadMs(){ return soloMode ? 0 : SYNC_LEAD_MS; }
+function stampBeginAt(){ if (G) G.beginAt = Date.now() + syncLeadMs(); }
 var CPU_IDS = ["cpu-1", "cpu-2"];
 var cpuSecrets = {};      // cpuId -> {name, salt, round, committing}
 var cpuChildGuessed = {}; // "round:cpuId:targetId" -> true
@@ -1641,7 +1657,7 @@ function newPublicState(){
     phase:"lobby", round:1, totalRounds:null,
     settings:defaultSettings(),
     players:[], hostId:null, parentId:null, lastParentId:null,
-    parentCandidates:[], rouletteCandidates:[],
+    parentCandidates:[], rouletteCandidates:[], beginAt:0, phaseEndAt:0,
     activeIds:[], childIds:[],
     scores:{}, secretDone:[],
     questions:[],            // {text, answers:{childId:key}}
@@ -1804,6 +1820,7 @@ function sendTo(pid, msg){
 }
 function connectedPlayers(){ return G.players.filter(function(p){ return p.connected && !p.pendingJoin; }); }
 function resetRoundFields(){
+  G.beginAt = 0; G.phaseEndAt = 0;
   G.secretDone = []; G.questions = []; G.currentQ = null;
   G.decided = {}; G.revealDone = []; G.results = null;
   host.commitments = {}; host.pendingAnswers = {}; host.reveals = {}; host.childGuesses = {};
@@ -1835,13 +1852,25 @@ function decideParent(){
   G.parentId = cands[Math.floor(Math.random() * cands.length)];
   if (!setupRound()) return false;
   G.phase = "parentReveal";
+  /* ルーレット開始・終了をホスト時刻の絶対時刻で決める */
+  G.beginAt = Date.now() + syncLeadMs();
+  G.phaseEndAt = G.beginAt + (cands.length >= 2 ? 3400 : 2200);
   broadcast();
-  if (parentRevealTimer) clearTimeout(parentRevealTimer);
+  scheduleParentReveal();
+  return true;
+}
+/* ルーレット終了（phaseEndAt）の少し前に secret フェーズを配信し、
+   全員が phaseEndAt ちょうどに切り替わるようにする。
+   ホスト移行後も残り時間で再予約できる。 */
+function scheduleParentReveal(){
+  if (parentRevealTimer){ clearTimeout(parentRevealTimer); parentRevealTimer = null; }
+  if (!me.isHost || !G || G.phase !== "parentReveal") return;
+  var endAt = G.phaseEndAt || (Date.now() + 2200);
+  var delay = Math.max(0, endAt - syncLeadMs() - Date.now());
   parentRevealTimer = setTimeout(function(){
     parentRevealTimer = null;
-    handleAction(me.id, { type:"beginSecret" });
-  }, cands.length >= 2 ? 3400 : 2200);
-  return true;
+    handleAction(me.id, { type:"beginSecret", beginAt:endAt });
+  }, delay);
 }
 function isFinalRound(){
   return !!G.totalRounds && G.round >= G.totalRounds;
@@ -1879,6 +1908,8 @@ function setVerdict(childId, correct, disconnected){
   d.award = awardFor(childId, correct, d.stage);
   G.scores[d.award.to] = (G.scores[d.award.to] || 0) + d.award.pts;
   d.resolved = true;
+  d.verdictAt = Date.now(); /* 判定演出の同時開始の基準（ホスト時刻） */
+  stampBeginAt(); /* 演出開始まで盤面の○/×更新も待たせて先バレを防ぐ */
 }
 /* 公開フェーズで、切断済みの子は「正解扱い」で自動確定させる */
 function settleDisconnectedReveals(){
@@ -1902,6 +1933,7 @@ function advance(){
     });
     if (allKnown && (G.phase === "question" || G.phase === "final")){
       G.phase = "reveal";
+      stampBeginAt();
       finishRevealIfReady();
     }
     return;
@@ -1913,6 +1945,7 @@ function advance(){
     });
     G.questions.push({ text:G.currentQ.text, answers:answers });
     G.currentQ = null; host.pendingAnswers = {};
+    stampBeginAt(); /* 回答の公開／最終回答開始を全員同時に */
     if (G.phase === "question" && G.questions.length >= totalQuestions(G)){
       G.phase = "final";
     }
@@ -1987,6 +2020,7 @@ function finishRevealIfReady(){
     };
   });
   G.phase = "result";
+  stampBeginAt(); /* 結果表示の同時開始時刻（ホスト時刻） */
 }
 
 function handleAction(senderId, msg){
@@ -2037,34 +2071,38 @@ function handleAction(senderId, msg){
       if (parentRevealTimer){ clearTimeout(parentRevealTimer); parentRevealTimer = null; }
       G.rouletteCandidates = [];
       G.phase = "secret";
+      /* 自動遷移はルーレット終了時刻ちょうど、手動スキップは少し未来 */
+      G.beginAt = (msg.beginAt && msg.beginAt > Date.now()) ? msg.beginAt : Date.now() + syncLeadMs();
+      G.phaseEndAt = 0;
       broadcast();
       break;
 
     case "commit": // 名前は送られない。ハッシュだけ
-      if (G.phase !== "secret" || !isChild) return;
+      if (G.phase !== "secret" || !isChild || Date.now() < (G.beginAt || 0)) return;
       if (typeof msg.commitment !== "string" || msg.commitment.length > 200) return;
       if (G.secretDone.indexOf(senderId) >= 0) return;
       host.commitments[senderId] = msg.commitment;
       G.secretDone.push(senderId);
       if (G.childIds.every(function(id){ return G.secretDone.indexOf(id) >= 0; })){
-        G.phase = "question"; G.currentQ = null;
+        G.phase = "question"; G.currentQ = null; stampBeginAt();
       }
       broadcast();
       break;
 
     case "question":
-      if (G.phase !== "question" || !isParent || G.currentQ) return;
+      if (G.phase !== "question" || !isParent || G.currentQ || Date.now() < (G.beginAt || 0)) return;
       if (G.questions.length >= totalQuestions(G)) return;
       if (!undecidedIds(G).length) return;
       var qtext = String(msg.text || "").trim().slice(0, 120);
       if (!qtext) return;
       host.pendingAnswers = {};
       G.currentQ = { text:qtext, answeredBy:[] };
+      stampBeginAt(); /* 質問文の表示を全員同時に */
       broadcast();
       break;
 
     case "answer": // 未確定の子だけ。全員そろうまで非公開
-      if (G.phase !== "question" || !isChild || !G.currentQ) return;
+      if (G.phase !== "question" || !isChild || !G.currentQ || Date.now() < (G.beginAt || 0)) return;
       if (isResolved(G, senderId)) return;
       if (!ANSWERS.some(function(a){ return a.key === msg.answer; })) return;
       if (G.currentQ.answeredBy.indexOf(senderId) >= 0) return;
@@ -2129,6 +2167,7 @@ function handleAction(senderId, msg){
       if (senderId !== me.id || G.phase !== "result") return;
       if (isFinalRound()){
         G.phase = "finalResult";
+        stampBeginAt();
         broadcast();
         return;
       }
@@ -2538,7 +2577,7 @@ function hostKickPlayer(id, skipConfirm){
   }
   if (G.phase === "secret" && G.childIds.length &&
       G.childIds.every(function(cid){ return G.secretDone.indexOf(cid) >= 0; })){
-    G.phase = "question"; G.currentQ = null;
+    G.phase = "question"; G.currentQ = null; stampBeginAt();
   } else {
     advance();
     if (G.phase === "reveal") finishRevealIfReady();
@@ -2576,6 +2615,14 @@ function becomeHost(attempt){
     me.isHost = true;
     me.migrating = false;
     G = JSON.parse(JSON.stringify(me.backup.state));
+    /* 旧ホストの時計で決めた開始・終了時刻を新ホスト（自分）の時計へ換算 */
+    var clockDelta = 0;
+    try { if (me.hostConn && me.hostConn.peerNow) clockDelta = Date.now() - me.hostConn.peerNow(); } catch(e){}
+    if (G.beginAt) G.beginAt += clockDelta;
+    if (G.phaseEndAt) G.phaseEndAt += clockDelta;
+    Object.keys(G.decided || {}).forEach(function(cid){
+      if (G.decided[cid] && G.decided[cid].verdictAt) G.decided[cid].verdictAt += clockDelta;
+    });
     host.commitments = me.backup.priv.commitments || {};
     host.pendingAnswers = me.backup.priv.pendingAnswers || {};
     host.reveals = me.backup.priv.reveals || {};
@@ -2595,6 +2642,7 @@ function becomeHost(attempt){
     G.players.forEach(function(p){ if (!p.connected && !isCpuId(p.id)) scheduleDisconnectExpiry(p.id); });
     showBanner("ホストが切断したため、あなたがホストを引き継ぎました。");
     broadcast();
+    scheduleParentReveal(); /* ルーレット中なら残り時間で自動遷移を再予約 */
   });
   peer.on("error", function(){
     if (opened) return;
@@ -2834,6 +2882,7 @@ function checkVerdictOverlays(state){
     if (d && d.correct !== null && !(key in ui.seenVerdicts)){
       ui.seenVerdicts[key] = d.correct;
       ui.overlayQueue.push({
+        showAt: d.verdictAt ? d.verdictAt + syncLeadMs() : 0,
         childId:cid, guess:d.guess, correct:d.correct, stage:d.stage,
         points:1,
         childName:playerName(state, cid), parentName:playerName(state, state.parentId)
@@ -2844,7 +2893,20 @@ function checkVerdictOverlays(state){
 }
 function showNextOverlay(){
   if (ui.overlayCurrent || !ui.overlayQueue.length) return;
+  /* 判定演出はホスト時刻の showAt に全員同時に始める。
+     連続する演出（最終回答で複数人）は前の終了に続けて出す。 */
+  var head = ui.overlayQueue[0];
+  var sequential = hostNow() - ui.overlayLastEndAt < 300;
+  if (head.showAt && !sequential && hostNow() < head.showAt){
+    if (!ui.overlayWaitTimer){
+      ui.overlayWaitTimer = setTimeout(function(){
+        ui.overlayWaitTimer = null; showNextOverlay();
+      }, head.showAt - hostNow() + 10);
+    }
+    return;
+  }
   var o = ui.overlayQueue.shift();
+  o._sequential = sequential;
   ui.overlayCurrent = o;
   var pts = o.correct ? o.points : 1;
   var html;
@@ -2870,9 +2932,13 @@ function showNextOverlay(){
   }
   $("overlay-root").innerHTML = html;
   if (personalSound) playVerdictSound(o.correct);
-  ui.overlayTimer = setTimeout(dismissOverlay, o.correct ? 3200 : 2600);
+  var overlayDur = o.correct ? 3200 : 2600;
+  if (o.showAt && !o._sequential)
+    overlayDur = Math.max(1000, overlayDur - Math.max(0, hostNow() - o.showAt));
+  ui.overlayTimer = setTimeout(dismissOverlay, overlayDur);
 }
 function dismissOverlay(){
+  ui.overlayLastEndAt = hostNow();
   if (ui.overlayTimer){ clearTimeout(ui.overlayTimer); ui.overlayTimer = null; }
   ui.overlayCurrent = null;
   $("overlay-root").innerHTML = "";
@@ -3129,19 +3195,24 @@ function phaseHtml(s){
 
   if (s.phase === "parentReveal"){
     var roulette = (s.rouletteCandidates || []).length >= 2;
-    var htmlR = '<div class="parent-reveal' + (roulette ? " roulette" : "") + '">' + confettiHtml(30, roulette ? 2.35 : 0) +
+    /* 開始時刻からの経過分だけアニメーション遅延を負にし、再描画・再接続でも
+       ルーレット確定の瞬間が全員でそろうようにする */
+    var elapsedR = s.beginAt ? (hostNow() - s.beginAt) / 1000 : 0;
+    var nameDelay = (roulette ? 2.35 : 0.45) - elapsedR;
+    var subDelay = (roulette ? 2.85 : 0.95) - elapsedR;
+    var htmlR = '<div class="parent-reveal' + (roulette ? " roulette" : "") + '">' + confettiHtml(30, (roulette ? 2.35 : 0) - elapsedR) +
       '<div class="pr-label">' + (roulette ? "親ルーレット…" : "親は…") + '</div>';
     if (roulette){
       htmlR += '<div class="roulette-chips">' + s.rouletteCandidates.map(function(id, i){
         var p = playerById(s, id);
         if (!p) return "";
         return '<span class="roulette-chip' + (id === s.parentId ? " winner" : "") +
-          '" style="animation-delay:' + (i * 0.12) + 's">' + avatarHtml(s, id, 36) +
+          '" style="animation-delay:' + ((id === s.parentId ? 2.35 : i * 0.12) - elapsedR) + 's">' + avatarHtml(s, id, 36) +
           '<span>' + esc(p.name) + '</span>' + hostTagHtml(p, s) + '</span>';
       }).join("") + '</div>';
     }
-    htmlR += '<div class="pr-name">' + esc(parentName) + 'さん！</div>' +
-      '<div class="pr-sub">' + (iAmParent ? 'あなたは親です。質問でポケモンを推理してください' : 'あなたは子です。ポケモンを決めて、質問に正確に答えてください') + '</div></div>';
+    htmlR += '<div class="pr-name" style="animation-delay:' + nameDelay + 's">' + esc(parentName) + 'さん！</div>' +
+      '<div class="pr-sub" style="animation-delay:' + subDelay + 's">' + (iAmParent ? 'あなたは親です。質問でポケモンを推理してください' : 'あなたは子です。ポケモンを決めて、質問に正確に答えてください') + '</div></div>';
     if (me.isHost){
       htmlR += '<button class="btn btn-red btn-block" data-action="begin-secret">はじめる</button>';
     } else {
@@ -3265,9 +3336,10 @@ function phaseHtml(s){
 
   if (s.phase === "result" && s.results){
     var correctCount = s.results.filter(function(r){ return r.correct; }).length;
+    var elapsedRes = s.beginAt ? (hostNow() - s.beginAt) / 1000 : 0;
     var html6 = '<div class="result-wrap">' +
-      (correctCount > 0 ? confettiHtml(36) : '') +
-      '<h2 class="result-title">結果発表</h2>' +
+      (correctCount > 0 ? confettiHtml(36, -elapsedRes) : '') +
+      '<h2 class="result-title" style="animation-delay:' + (-elapsedRes) + 's">結果発表</h2>' +
       '<p class="result-sub">親 ' + esc(parentName) + 'さん：' + s.results.length + '人中 ' + correctCount + '人 正解</p>' +
       '<div class="result-lines">' + s.results.map(function(r){
         var spriteName = r.answer || r.guess;
@@ -3309,10 +3381,11 @@ function phaseHtml(s){
   if (s.phase === "finalResult"){
     var maxScore = Math.max.apply(null, s.players.map(function(p){ return s.scores[p.id] || 0; }));
     var winners = s.players.filter(function(p){ return (s.scores[p.id] || 0) === maxScore; });
-    var htmlF = '<div class="result-wrap">' + confettiHtml(48) +
+    var elapsedFin = s.beginAt ? (hostNow() - s.beginAt) / 1000 : 0;
+    var htmlF = '<div class="result-wrap">' + confettiHtml(48, -elapsedFin) +
       '<h2 class="result-title">最終結果</h2>' +
       '<p class="winner-label">' + (winners.length > 1 ? "同点優勝" : "優勝") + '</p>' +
-      '<p class="winner-name">' + winners.map(function(p){ return esc(p.name); }).join("・") + 'さん！</p>' +
+      '<p class="winner-name" style="animation-delay:' + (-elapsedFin) + 's">' + winners.map(function(p){ return esc(p.name); }).join("・") + 'さん！</p>' +
       '<p class="result-sub">' + maxScore + '点</p>' +
       rankingHtml(s, "最終順位") + (window.HubCoins ? HubCoins.html(s.coinAward) : '') + '</div>';
     if (me.isHost){
@@ -3361,9 +3434,33 @@ function renderHistory(s){
   $("history-body").innerHTML = '<table class="history"><thead>' + head + '</thead><tbody>' + body + '</tbody></table>';
 }
 
+/* 開始時刻（beginAt、ホスト時刻）までは前の画面を残す。
+   質問文・回答・○/×・結果が時刻前に見える先バレを防ぎ、全員同時に切り替える。 */
+function syncGate(s){
+  if (!s.beginAt || s.phase === "lobby" || s.phase === "parentPick") return false;
+  var remain = s.beginAt - hostNow();
+  if (remain <= 0){
+    if (ui.syncTimer){ clearTimeout(ui.syncTimer); ui.syncTimer = null; }
+    ui.syncKey = "";
+    return false;
+  }
+  var key = s.round + "|" + s.phase + "|" + s.beginAt;
+  if (ui.syncKey !== key){
+    ui.syncKey = key;
+    clearTimeout(ui.syncTimer);
+    ui.syncTimer = setTimeout(function(){ ui.syncTimer = null; render(); }, remain + 20);
+  }
+  if (!ui.renderedPhase){
+    $("phase-panel").innerHTML = waitingHtml("まもなく開始");
+    $("members").hidden = true;
+    var hp = $("history-panel"); if (hp) hp.hidden = true;
+  }
+  return true;
+}
 function render(){
   var s = me.state;
   if (!s) return;
+  if (syncGate(s)) return;
   dismissTransientBanner();
   // 入力中の値を・フォーカスを保持する
   var saved = {}, activeId = null, selStart = null;
@@ -3392,6 +3489,7 @@ function render(){
     if (ui.suggestFor === activeId) updateSuggest(el2);
   }
   renderHistory(s);
+  ui.renderedPhase = s.phase;
   maybeAutoReveal(s);
 }
 function maybeAutoReveal(s){
