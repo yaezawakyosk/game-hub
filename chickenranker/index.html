@@ -1788,6 +1788,16 @@ body.my-turn[data-pattern="a"] #cands{
 .segmented button:disabled{opacity:.55;cursor:default}
 #btn-start:disabled{opacity:.45;cursor:not-allowed}
 .pl .face .hub-icon-wrap,.member-row .avatar .hub-icon-wrap,.startFxIcon .avatar .hub-icon-wrap{width:100%;height:100%}
+/* プレイヤーカードのアイコン実寸(36px)と枠を一致させて中央に揃える。
+   脱落カードは他カードと上下位置を揃える(水と脱落バッジで示す)。 */
+body[data-pattern="a"] .pl .face{width:36px;height:36px;border:0}
+.pl .face .deco-av{display:block;margin:0 auto}
+.pl.dead{transform:none}
+@keyframes sinkTilt{0%{transform:translateY(0) rotate(0)}30%{transform:translateY(1px) rotate(-2deg)}70%{transform:translateY(2px) rotate(1.5deg)}100%{transform:translateY(0) rotate(0)}}
+@media(max-width:640px){
+  body[data-pattern="a"] .pl .face{width:28px;height:28px}
+  .pl .face .deco-av{transform:translateX(-4px) scale(.7778);transform-origin:center}
+}
 .pl .face{overflow:visible;background:transparent!important}
 .member-row .avatar,.startFxIcon .avatar{background:transparent!important;overflow:visible}
 #resultCoin:empty{display:none}
