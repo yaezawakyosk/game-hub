@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261228a"></script>
+<script src="../shared/peerjs.min.js?v=20261228d"></script>
+<script src="../shared/room-peer.js?v=20261228d"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -276,6 +276,22 @@
   .reveal-banner p{margin:8px 0 0;font-weight:700;color:var(--muted)}
   .table-wrap{overflow-x:auto;border:2px solid var(--line);border-radius:16px}
   table.reveal{border-collapse:collapse;width:100%;min-width:520px;background:#fff;table-layout:fixed}
+  @media(max-width:560px){
+    .wrap{padding-left:10px;padding-right:10px}
+    .card{padding:14px 12px}
+    .table-wrap{overflow-x:hidden}
+    table.reveal{min-width:0;width:100%}
+    table.reveal th,table.reveal td{padding:5px 2px}
+    table.reveal thead th{font-size:11px}
+    table.reveal thead th:first-child{width:32px}
+    table.reveal td.order-cell{width:32px;font-size:11px}
+    table.reveal td .order-pos{display:block;margin-left:0;font-size:10px}
+    table.reveal td{height:48px}
+    table.reveal td .with{font-size:9px;height:13px;line-height:13px}
+    table.reveal th .th-head{gap:3px}
+    table.reveal th .th-role{height:18px}
+    table.reveal th .role-badge{font-size:9px;padding:1px 5px}
+  }
   table.reveal th,table.reveal td{border-bottom:1px solid var(--line);padding:7px 4px;text-align:center;font-weight:800}
   table.reveal thead th{background:var(--navy);color:#fff;font-size:15px}
   table.reveal thead th:first-child{width:62px}
@@ -403,11 +419,11 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261223c">
-<script src="../shared/deco.js?v=20261223c"></script>
-<script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261227a"></script>
-<script src="../shared/coin-award.js?v=20261223c"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228d">
+<script src="../shared/deco.js?v=20261228d"></script>
+<script src="../shared/hub-avatar.js?v=20261228d"></script>
+<script src="../account.js?v=20261228d"></script>
+<script src="../shared/coin-award.js?v=20261228d"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
 </head>
 <body>
@@ -882,7 +898,7 @@ try {
     localStorage.setItem("dasen-player-id", me.id);
   }
 } catch(e){ me.id = "p-" + Math.random().toString(36).slice(2,12); }
-var ui = { myVote:null, myOrder:null, poolWords:[], orderKey:"", submitted:false, lastPhaseKey:"", rouletteDoneKey:"", roulettePlayingKey:"", revealCardKey:"" };
+var ui = { myVote:null, myOrder:null, poolWords:[], orderKey:"", submitted:false, lastPhaseKey:"", rouletteDoneKey:"", roulettePlayingKey:"", revealCardKey:"", voteSentAt:0, submitSentAt:0, ackTimer:null };
 var host = { conns:{}, connPid:{}, votes:{}, submissions:{}, usedTopics:{}, repQueue:[], timer:null,
              wordRank:{}, cpuTimers:{}, currentRepId:null,
              disconnectTimers:{}, rejoinableIds:{} };
@@ -1152,13 +1168,7 @@ function hostKickPlayer(id, skipConfirm){
     return;
   }
   broadcast();
-  if (G.phase === "vote"){
-    var ids = G.players.filter(function(x){ return !x.pendingJoin; }).map(function(x){ return x.id; });
-    if (ids.length && ids.every(function(x){ return host.votes[x]; })) hostDecideGenre();
-  } else if (G.phase === "arrange" || G.phase === "guess"){
-    var req = requiredSubmitters();
-    if (req.length && req.every(function(x){ return host.submissions[x]; })) hostAdvancePhase();
-  }
+  hostRecheckCompletion();
 }
 /* 切断したプレイヤーはCPUが代行する。再接続すれば本人が復帰する */
 function cpuOrderFor(pid){
@@ -1200,10 +1210,18 @@ function setHostTimer(ms, fn){ clearHostTimer(); host.timer=setTimeout(fn, ms); 
 
 function hostStartGame(){
   if (!me.isHost || G.phase!=="lobby") return;
-  if (G.players.some(function(p){ return p.gachaOpen; })) return;
+  if (G.players.some(function(p){ return p.gachaOpen; })){
+    showBanner("ガチャを開いている人がいます。閉じてから開始してください。");
+    broadcast();
+    return;
+  }
   activatePendingPlayers();
   var ids = connectedIds(G);
-  if (ids.length < 1) return;
+  if (ids.length < 2){
+    showBanner("あと1人必要です（2人から開始できます）。");
+    broadcast();
+    return;
+  }
   G.players.forEach(function(p){
     if (!p.connected && !p.isCpu){ host.rejoinableIds[p.id] = p.name; cancelDisconnectTimer(p.id); }
   });
@@ -1255,6 +1273,8 @@ function hostDecideGenre(){
   var counts = {};
   G.genreCandidates.forEach(function(id){ counts[id]=0; });
   Object.keys(host.votes).forEach(function(pid){
+    var voter = playerById(G, pid);
+    if (!voter || voter.pendingJoin) return; /* 存在しないプレイヤーの票は数えない */
     if (counts.hasOwnProperty(host.votes[pid])) counts[host.votes[pid]]++;
   });
   G.voteCounts = counts;
@@ -1306,9 +1326,45 @@ function isValidOrder(order){
   for (var i=0;i<9;i++) if (sorted[i]!==words[i]) return false;
   return true;
 }
+function hostRecheckCompletion(){
+  if (!me.isHost || !G) return;
+  if (G.phase === "vote"){
+    var ids = G.players.filter(function(p){ return !p.pendingJoin; }).map(function(p){ return p.id; });
+    if (ids.length && ids.every(function(id){ return host.votes[id]; })){
+      broadcast();
+      if (!host.decideTimer){
+        host.decideTimer = setTimeout(function(){
+          host.decideTimer = null;
+          hostDecideGenre();
+        }, 1400);
+      }
+    }
+  } else if (G.phase === "arrange" || G.phase === "guess"){
+    var req = requiredSubmitters();
+    if (G.mode === "guess" && G.phase === "guess" && !req.length){
+      /* 予想者が全員いなくなったら発表へ進める */
+      hostAdvancePhase();
+      return;
+    }
+    if (req.length && req.every(function(id){ return host.submissions[id]; })){
+      broadcast();
+      if (G.mode === "guess" && G.phase === "arrange"){
+        hostAdvancePhase();
+      } else if (!host.revealTimer){
+        host.revealTimer = setTimeout(function(){
+          host.revealTimer = null;
+          if (G.phase === "arrange" || G.phase === "guess") hostAdvancePhase();
+        }, 1400);
+      }
+    }
+  }
+}
 function hostSubmit(pid, order){
   if (!me.isHost) return;
   if (G.phase!=="arrange" && G.phase!=="guess") return;
+  var submitter = playerById(G, pid);
+  if (!submitter || submitter.pendingJoin || (!submitter.connected && !submitter.isCpu)) return;
+  if (host.submissions[pid]) return; /* 提出済みの上書きは受け付けない */
   if (!isValidOrder(order)) return;
   if (requiredSubmitters().indexOf(pid) < 0) return;
   host.submissions[pid] = order.slice();
@@ -1332,6 +1388,10 @@ function hostAdvancePhase(){
   if (G.mode==="guess" && G.phase==="arrange"){
     G.phase = "guess";
     G.submittedIds = host.submissions[currentRepId()] ? [currentRepId()] : [];
+    if (!requiredSubmitters().length){
+      hostReveal();
+      return;
+    }
     stampPhaseAt(); /* 予想開始を全員同時に */
     broadcast();
     scheduleCpuSubstitutes();
@@ -1410,6 +1470,15 @@ function hostReveal(){
   }
   /* 開始時刻はホスト時計で少し先に置き、全員が同じ段からめくり始める */
   G.reveal = { orders:orders, roundScores:roundScores, perfectIds:perfectIds, matchRows:matchRows, clear:clear,
+               /* 発表開始時点で参加者・名前・スコアを固定する。
+                  発表中削除・切断で結果表や一致色が変わらないようにする */
+               playerIds:ids.slice(),
+               players:ids.map(function(id){
+                 var p = playerById(G, id);
+                 return { id:id, name:p ? p.name : "（退出）", connected:p ? !!p.connected : false,
+                          deco:p ? (p.deco || null) : null, isCpu:p ? !!p.isCpu : false };
+               }),
+               scores:JSON.parse(JSON.stringify(G.scores || {})),
                startedAt:Date.now() + (G.solo ? 0 : phaseLeadMs()) };
   G.phase = "reveal";
   G.phaseAt = G.reveal.startedAt; /* 発表画面自体もめくり開始と同時に出す */
@@ -1442,8 +1511,10 @@ function hostBackToLobby(){
 function hostHandleAction(pid, msg){
   if (msg.type === "gacha"){ var gp = playerById(G, pid); if (gp){ gp.gachaOpen = !!msg.open; if (msg.deco) gp.deco = (window.Deco && Deco.sanitizeEquip) ? Deco.sanitizeEquip(msg.deco) : msg.deco; broadcast(); } return; }
   if (!me.isHost || !msg) return;
+  var senderPlayer = playerById(G, pid);
   if (msg.type==="vote" && G.phase==="vote" && G.genreCandidates.indexOf(msg.genreId)>=0
-      && !(playerById(G,pid) || {}).pendingJoin){
+      && senderPlayer && !senderPlayer.pendingJoin
+      && (senderPlayer.connected || senderPlayer.isCpu)){
     if (host.votes[pid]) return;
     host.votes[pid] = msg.genreId;
     if (G.votedIds.indexOf(pid) < 0) G.votedIds.push(pid);
@@ -1616,6 +1687,12 @@ function setupHostPeer(peer){
           setTimeout(function(){ try{conn.close();}catch(e){} }, 300);
           return;
         }
+        /* 別タブ・再接続で同じIDが来たら古い接続を閉じ、現行接続だけを有効にする */
+        if (host.conns[pid] && host.conns[pid] !== conn){
+          var oldConn = host.conns[pid];
+          delete host.connPid[oldConn.peer];
+          try { oldConn.close(); } catch(e){}
+        }
         host.conns[pid] = conn;
         host.connPid[conn.peer] = pid;
         if (existing){ existing.name = name2; existing.connected = true; cancelDisconnectTimer(pid); if (msg.deco) existing.deco = msg.deco; }
@@ -1628,9 +1705,11 @@ function setupHostPeer(peer){
         if (host.cpuTimers[pid]){ clearTimeout(host.cpuTimers[pid]); delete host.cpuTimers[pid]; }
         conn.send({ type:"welcome", yourId:pid, roomCode:me.roomCode, hostNow:Date.now() });
         broadcast();
+        hostRecheckCompletion();
       } else {
         var pid2 = host.connPid[conn.peer];
-        if (pid2) hostHandleAction(pid2, msg);
+        /* 古い接続・別タブの操作は受理しない */
+        if (pid2 && host.conns[pid2] === conn) hostHandleAction(pid2, msg);
       }
     });
     conn.on("close", function(){
@@ -1781,6 +1860,8 @@ function becomeHost(attempt){
     G.players.forEach(function(p){ if (!p.connected && !p.isCpu) scheduleDisconnectExpiry(p.id); });
     showBanner("ホストが切断したため、あなたがホストを引き継ぎました。");
     broadcast();
+    /* 全員投票・提出直後の移行でも進行が止まらないよう完了を再判定・再予約 */
+    hostRecheckCompletion();
     scheduleCpuSubstitutes();
   });
   peer.on("error", function(){
@@ -1940,10 +2021,69 @@ function repVisible(state){
   return true;
 }
 function iNeedToSubmit(state){
+  var mePlayer = playerById(state, me.id);
+  if (!mePlayer || mePlayer.pendingJoin) return false;
   if (state.phase!=="arrange" && state.phase!=="guess") return false;
   if (state.mode==="guess" && state.phase==="arrange") return me.id===state.repId;
   if (state.mode==="guess" && state.phase==="guess") return me.id!==state.repId;
   return true;
+}
+function ownStorageKey(state, kind){
+  return "dasen-own:" + (me.roomCode || "") + ":" + me.id + ":" + state.mode + ":" + state.round + ":" + kind + ":" + (state.topicName || "");
+}
+function saveOwnVote(state, genreId){
+  try { sessionStorage.setItem(ownStorageKey(state, "vote"), genreId); } catch(e){}
+}
+function restoreOwnVote(state){
+  if (ui.myVote) return;
+  try {
+    var saved = sessionStorage.getItem(ownStorageKey(state, "vote"));
+    if (saved && state.genreCandidates.indexOf(saved) >= 0
+        && state.votedIds.indexOf(me.id) >= 0) ui.myVote = saved;
+  } catch(e){}
+}
+function saveOwnOrder(state, order){
+  try { sessionStorage.setItem(ownStorageKey(state, "order"), JSON.stringify(order)); } catch(e){}
+}
+function restoreOwnOrder(state){
+  if (state.submittedIds.indexOf(me.id) < 0) return;
+  try {
+    var saved = JSON.parse(sessionStorage.getItem(ownStorageKey(state, "order")) || "null");
+    if (Array.isArray(saved) && saved.length === 9
+        && saved.every(function(w){ return state.words.indexOf(w) >= 0; })){
+      ui.myOrder = saved.slice();
+      ui.poolWords = state.words.slice();
+    }
+  } catch(e){}
+}
+/* 投票・提出が旧ホストに届かず失われた場合、受領一覧に無いものだけ再操作可にする */
+function reconcileAck(state){
+  var changed = false;
+  if (state.phase === "vote"){
+    restoreOwnVote(state);
+    if (ui.myVote && state.votedIds.indexOf(me.id) < 0
+        && ui.voteSentAt && Date.now() - ui.voteSentAt > 1500){
+      ui.myVote = null; ui.voteSentAt = 0; ui.voteCardKey = "";
+      try { sessionStorage.removeItem(ownStorageKey(state, "vote")); } catch(e){}
+      changed = true;
+    }
+  }
+  if (state.phase === "arrange" || state.phase === "guess"){
+    if (state.submittedIds.indexOf(me.id) >= 0){
+      ui.submitted = true;
+      restoreOwnOrder(state);
+    } else if (ui.submitted && ui.submitSentAt && Date.now() - ui.submitSentAt > 1500){
+      ui.submitted = false; ui.submitSentAt = 0;
+      changed = true;
+    }
+  }
+  var waitingAck = (state.phase === "vote" && ui.myVote && state.votedIds.indexOf(me.id) < 0)
+    || ((state.phase === "arrange" || state.phase === "guess") && ui.submitted
+        && state.submittedIds.indexOf(me.id) < 0);
+  if (waitingAck && !ui.ackTimer){
+    ui.ackTimer = setTimeout(function(){ ui.ackTimer = null; render(); }, 1600);
+  }
+  return changed;
 }
 function ensureMyOrder(state){
   var key = phaseKey(state);
@@ -1951,9 +2091,10 @@ function ensureMyOrder(state){
     ui.orderKey = key;
     ui.myOrder = [null,null,null,null,null,null,null,null,null];
     ui.poolWords = shuffle(state.words);
-    ui.submitted = state.submittedIds.indexOf(me.id) >= 0 && state.phase!=="arrange";
-    if (state.phase==="arrange") ui.submitted = state.submittedIds.indexOf(me.id) >= 0;
+    ui.submitted = state.submittedIds.indexOf(me.id) >= 0;
     ui.myVote = null;
+    restoreOwnVote(state);
+    restoreOwnOrder(state);
   }
 }
 var pendingRenderTimer = null, pendingRenderAt = 0;
@@ -1985,10 +2126,8 @@ function render(){
     state.mode==="allmatch" ? ("挑戦 " + state.round + " / " + state.totalRounds) :
     state.mode==="guess" ? ("第" + state.round + "打席 / 全" + state.totalRounds + "打席") :
     ("第" + state.round + "ラウンド / 全" + state.totalRounds);
+  reconcileAck(state);
   renderMembers(state);
-  document.querySelectorAll("[data-kick]").forEach(function(btn){
-    btn.addEventListener("click", function(){ hostKickPlayer(btn.dataset.kick); });
-  });
   var side = $("side-panel"), layout = $("game-layout");
   if (state.phase==="lobby"){
     side.hidden = true;
@@ -2031,7 +2170,7 @@ function render(){
        表の中身が変わらない限り再描画せず、変わった場合も経過時間分だけ
        アニメーションを進めた状態で描く（revealHtml内の遅延調整） */
     var revealKey = [state.mode, state.round, state.topicName, state.repId || "",
-      state.players.map(function(p){ return p.id + ":" + p.name; }).join(","),
+      ((state.reveal && state.reveal.playerIds) || state.players.map(function(p){ return p.id; })).join(","),
       (state.positions || []).join(",")].join("|");
     if (ui.revealCardKey !== revealKey || !card.querySelector("table.reveal")){
       ui.revealCardKey = revealKey;
@@ -2051,7 +2190,7 @@ function renderMembers(state){
     var tag = "";
     if (p.id===state.hostId) tag += '<span class="tag">ホスト</span>';
     if (p.isCpu) tag += '<span class="tag">CPU</span>';
-    else if (!p.connected) tag += '<span class="tag">CPU代行</span>';
+    else if (!p.connected) tag += '<span class="tag">切断中（復帰待ち）</span>';
     if (repVisible(state) && p.id===state.repId) tag += '<span class="tag green">監督</span>';
     if (done) tag += '<span class="tag green">完了</span>';
     var score = state.mode!=="allmatch" && state.phase!=="lobby"
@@ -2173,6 +2312,9 @@ function sidePanelHtml(state){
     }
     html += '</div>';
   });
+  if (me.isHost && (state.phase==="vote" || state.phase==="arrange" || state.phase==="guess")){
+    html += '<div class="submit-row" style="margin-top:14px"><button class="btn btn-yellow" id="btn-force">強制的に進める</button></div>';
+  }
   if (state.mode==="allmatch"){
     html += '<p class="side-note">挑戦 '+state.round+' / '+state.totalRounds+'回'
       + '<br><span class="'+(state.phase==="reveal"?"match-later":"")+'"'+(state.phase==="reveal"?' style="animation-delay:'+resultDelay+'ms"':"")+'>一番揃った打順：'+state.bestMatchRows+' / 9</span></p>';
@@ -2181,17 +2323,24 @@ function sidePanelHtml(state){
 }
 function voteHtml(state){
   ensureMyOrder(state);
+  restoreOwnVote(state);
+  var mePlayer = playerById(state, me.id);
+  var spectating = !mePlayer || mePlayer.pendingJoin;
+  var alreadyVoted = state.votedIds.indexOf(me.id) >= 0;
   var main = '<div class="vote-grid">';
   state.genreCandidates.forEach(function(id){
     main += '<button class="vote-btn'+(ui.myVote===id?" selected":(ui.myVote?" loser":""))+'" data-genre="'+id+'"'
-      + (ui.myVote ? " disabled" : "") + '>'
+      + ((ui.myVote || alreadyVoted || spectating) ? " disabled" : "") + '>'
       + esc(genreDef(id).name)
       + (ui.myVote===id ? '<span class="my-vote">✓ あなたが投票中</span>' : '')
       + '</button>';
   });
   main += '</div>';
   return '<h2 class="phase-title">ジャンル投票</h2>'
-    + '<p class="phase-sub">遊びたいジャンルを選んでください。選び直しはできません。同票のときはルーレットで決まります。</p>'
+    + '<p class="phase-sub">' + (spectating
+        ? "観戦中です。次のラウンドから参加できます。"
+        : alreadyVoted && !ui.myVote ? "投票済みです。他の人の投票を待っています。"
+        : "遊びたいジャンルを選んでください。選び直しはできません。同票のときはルーレットで決まります。") + '</p>'
     + main;
 }
 function topicChipHtml(state){
@@ -2310,13 +2459,22 @@ function arrangeHtml(state){
     + topicChipHtml(state)+'</div>'
     + '<p class="phase-sub">'+esc(sub)+'</p>';
   var main = "";
-  if (!iNeedToSubmit(state)){
+  var mePlayer2 = playerById(state, me.id);
+  if (mePlayer2 && mePlayer2.pendingJoin){
+    main += '<div class="word-cloud">' + state.words.map(function(w){ return '<span>'+esc(w)+'</span>'; }).join("") + '</div>'
+      + '<div class="waiting"><div class="big">観戦中</div><p class="muted">次のラウンドから参加できます。</p></div>';
+  } else if (!iNeedToSubmit(state)){
     main += '<div class="word-cloud">' + state.words.map(function(w){ return '<span>'+esc(w)+'</span>'; }).join("") + '</div>'
       + '<div class="waiting"><div class="big">待機中…</div></div>';
   } else if (ui.submitted){
-    main += lineupListHtml(ui.myOrder, false,
-      '<div class="submitted-popup"><div class="big">提出しました</div>'
-      + '<p>他の人の提出を待っています</p></div>');
+    restoreOwnOrder(state);
+    if (ui.myOrder.some(function(w){ return !w; })){
+      main += '<div class="waiting"><div class="big">提出済み</div><p class="muted">他の人の提出を待っています。</p></div>';
+    } else {
+      main += lineupListHtml(ui.myOrder, false,
+        '<div class="submitted-popup"><div class="big">提出しました</div>'
+        + '<p>他の人の提出を待っています</p></div>');
+    }
   } else {
     var placed = ui.myOrder.filter(function(w){ return w; }).length;
     main += '<div class="arrange-grid">' + lineupListHtml(ui.myOrder, true)
@@ -2355,13 +2513,23 @@ function poolHtml(state){
 function cellWordHtml(word, playerCount){
   var len = word.length;
   var size = len<=6 ? 16 : len<=8 ? 14 : len<=11 ? 12.5 : len<=13 ? 11 : 10;
-  if (playerCount>=6) size = Math.min(size, len<=5 ? 15 : len<=7 ? 13 : len<=9 ? 11.5 : 10);
+  if (playerCount>=6) size = Math.min(size, len<=4 ? 12 : len<=5 ? 11 : len<=6 ? 10.5 : len<=8 ? 9.5 : 8.5);
   else if (playerCount===5) size = Math.min(size, len<=6 ? 15 : len<=8 ? 13 : 11.5);
   return '<span class="cell-word" style="font-size:'+size+'px">'+esc(word)+'</span>';
 }
+function revealFrozenPlayers(state){
+  if (state.reveal && state.reveal.players && state.reveal.players.length) return state.reveal.players;
+  return state.players;
+}
+function revealPlayerName(state, id){
+  var frozen = revealFrozenPlayers(state).filter(function(p){ return p.id === id; })[0];
+  return frozen ? frozen.name : playerName(state, id);
+}
 function revealHtml(state){
   var reveal = state.reveal;
-  var ids = state.players.map(function(p){ return p.id; });
+  var ids = (reveal.playerIds && reveal.playerIds.length)
+    ? reveal.playerIds.slice()
+    : state.players.map(function(p){ return p.id; });
   if (state.mode==="guess" && state.repId){
     ids = [state.repId].concat(ids.filter(function(id){ return id!==state.repId; }));
   }
@@ -2380,7 +2548,7 @@ function revealHtml(state){
     }
   } else if (reveal.perfectIds.length){
     html += '<div class="reveal-banner'+bannerLater+'"><div class="big">🎉 パーフェクト！</div><p>'
-      + reveal.perfectIds.map(function(id){ return esc(playerName(state,id)); }).join("、")
+      + reveal.perfectIds.map(function(id){ return esc(revealPlayerName(state,id)); }).join("、")
       + ' さんの打線が完全に一致しました。得点2倍！</p></div>';
   } else if (state.mode==="guess"){
     html += '<h2 class="phase-title">オーダー発表</h2>'
@@ -2406,10 +2574,16 @@ function revealHtml(state){
     var badge = isRep && isMe ? '<span class="role-badge me">監督・自分</span>'
               : isRep ? '<span class="role-badge me">監督</span>'
               : isMe ? '<span class="role-badge me">自分</span>' : '';
+    var currentP = playerById(state, id);
+    var frozenP = revealFrozenPlayers(state).filter(function(p){ return p.id === id; })[0];
+    var disconnectedNow = !currentP || !currentP.connected;
+    var avatarState = { players: revealFrozenPlayers(state) };
     html += '<th class="'+(isRep ? "rep" : "")+(isMe ? " me-col" : "")+'">'
-      + '<span class="th-head">'+avatarHtml(state,id,30)
-      + '<span class="th-name">'+esc(playerName(state,id))+'</span></span>'
-      + '<span class="th-role">'+badge+'</span>'
+      + '<span class="th-head">'+avatarHtml(avatarState,id,30)
+      + '<span class="th-name">'+esc(revealPlayerName(state,id))+'</span></span>'
+      + '<span class="th-role">'+badge
+      + (disconnectedNow ? '<span class="role-badge">切断中</span>' : '')
+      + '</span>'
       + '</th>';
   });
   html += '</tr></thead><tbody>';
@@ -2461,7 +2635,7 @@ function revealHtml(state){
         var others = state.mode==="guess"
           ? "一致"
           : groups[word].filter(function(o){ return o!==id; })
-              .map(function(o){ return esc(playerName(state,o)); }).join("・");
+              .map(function(o){ return esc(revealPlayerName(state,o)); }).join("・");
         var withText = others;
         var units = 0;
         for (var ci=0;ci<withText.length;ci++)
@@ -2486,7 +2660,9 @@ function revealHtml(state){
 }
 function revealSideHtml(state){
   var reveal = state.reveal;
-  var ids = state.players.map(function(p){ return p.id; });
+  var ids = (reveal.playerIds && reveal.playerIds.length)
+    ? reveal.playerIds.slice()
+    : state.players.map(function(p){ return p.id; });
   var matchDelay = revealTotalMs() + 500 - revealElapsedMs(state);
   var html = "";
   if (reveal.orders[me.id]){
@@ -2509,7 +2685,7 @@ function revealSideHtml(state){
       }
       if (partners.length){
         myChips.push('<span class="ms-chip">'+(mr+1)+'番'
-          + (iAmGuesser ? '' : '：' + partners.map(function(id){ return esc(playerName(state,id)); }).join("・"))
+          + (iAmGuesser ? '' : '：' + partners.map(function(id){ return esc(revealPlayerName(state,id)); }).join("・"))
           + '</span>');
       }
     }
@@ -2536,21 +2712,24 @@ function revealSideHtml(state){
   return html + '</div>';
 }
 function scoreListHtml(state, reveal){
-  var ids = state.players.map(function(p){ return p.id; })
-    .sort(function(a,b){ return (state.scores[b]||0)-(state.scores[a]||0); });
+  var scoreMap = (reveal && reveal.scores) ? reveal.scores : state.scores;
+  var ids = ((reveal && reveal.playerIds && reveal.playerIds.length)
+      ? reveal.playerIds.slice()
+      : state.players.map(function(p){ return p.id; }))
+    .sort(function(a,b){ return (scoreMap[b]||0)-(scoreMap[a]||0); });
   var html = '<div class="score-list">';
   var rankPos = 0, prevScore = null;
   ids.forEach(function(id, i){
-    if ((state.scores[id]||0) !== prevScore){ rankPos = i + 1; prevScore = state.scores[id]||0; }
+    if ((scoreMap[id]||0) !== prevScore){ rankPos = i + 1; prevScore = scoreMap[id]||0; }
     var gain = reveal ? reveal.roundScores[id] : null;
     var perfect = reveal && reveal.perfectIds.indexOf(id)>=0;
     html += '<div class="score-row'+(id===me.id ? " me" : "")+'"><span class="rank">'+rankPos+'位</span>'
-      + avatarHtml(state,id,34)
-      + '<span class="name"><span class="nm-text">'+esc(playerName(state,id))+'</span>'
+      + avatarHtml({ players: reveal ? revealFrozenPlayers(state) : state.players },id,34)
+      + '<span class="name"><span class="nm-text">'+esc(reveal ? revealPlayerName(state,id) : playerName(state,id))+'</span>'
       + (reveal && state.mode==="guess" && id===state.repId ? '<span class="role-badge">監督</span>' : '')
       + (perfect?' <span class="perfect">パーフェクト×2</span>':"")+'</span>'
       + (gain!==null ? '<span class="gain">+'+gain+'</span>' : '')
-      + '<span class="total">'+(state.scores[id]||0)+'点</span></div>';
+      + '<span class="total">'+(scoreMap[id]||0)+'点</span></div>';
   });
   return html + '</div>';
 }
@@ -2588,10 +2767,17 @@ function finalHtml(state){
 <script>
 "use strict";
 /* ================= 操作 ================= */
+/* キック・強制進行はイベント委譲で受ける。
+   サイドパネル再描画や投票カードのキャッシュでボタンが無反応にならない */
+document.addEventListener("click", function(e){
+  var kickBtn = e.target.closest ? e.target.closest("[data-kick]") : null;
+  if (kickBtn){ hostKickPlayer(kickBtn.dataset.kick); return; }
+  var forceBtn = e.target.closest ? e.target.closest("#btn-force") : null;
+  if (forceBtn && me.isHost){
+    if (window.confirm("未完了の人がいても強制的に進めますか？")) sendAction({ type:"force" });
+  }
+});
 function bindPhaseEvents(state){
-  document.querySelectorAll("[data-kick]").forEach(function(btn){
-    btn.addEventListener("click", function(){ hostKickPlayer(btn.dataset.kick); });
-  });
   document.querySelectorAll("[data-mode]").forEach(function(btn){
     btn.addEventListener("click", function(){ sendAction({ type:"setMode", mode:btn.dataset.mode }); });
   });
@@ -2610,6 +2796,8 @@ function bindPhaseEvents(state){
       var meP = playerById(state, me.id);
       if (meP && meP.pendingJoin) return; /* 再入室者は次のラウンドまで観戦 */
       ui.myVote = btn.dataset.genre;
+      ui.voteSentAt = Date.now();
+      saveOwnVote(state, ui.myVote);
       beep(660,.1,0);
       sendAction({ type:"vote", genreId:btn.dataset.genre });
       render();
@@ -2621,8 +2809,6 @@ function bindPhaseEvents(state){
   if (soloLobby) soloLobby.addEventListener("click", startSoloFromLobby);
   var startArrange = $("btn-start-arrange");
   if (startArrange) startArrange.addEventListener("click", function(){ sendAction({ type:"startArrange" }); });
-  var force = $("btn-force");
-  if (force) force.addEventListener("click", function(){ sendAction({ type:"force" }); });
   var next = $("btn-next");
   if (next) next.addEventListener("click", function(){ sendAction({ type:"next" }); });
   var lobby = $("btn-lobby");
@@ -2648,6 +2834,8 @@ function submitMyOrder(){
   if (!state || ui.submitted || !iNeedToSubmit(state)) return;
   if (ui.myOrder.some(function(w){ return !w; })) return;
   ui.submitted = true;
+  ui.submitSentAt = Date.now();
+  saveOwnOrder(state, ui.myOrder.slice());
   soundSubmit();
   sendAction({ type:"submit", order:ui.myOrder.slice() });
   render();

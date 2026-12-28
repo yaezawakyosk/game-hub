@@ -177,7 +177,7 @@
   }
   function sbChannel(topic){
     if (!sb.channels[topic])
-      sb.channels[topic] = { joined:false, joining:false, listeners:[], queue:[], joinCbs:[], trackId:null, presenceListeners:[], joinRef:null };
+      sb.channels[topic] = { joined:false, joining:false, listeners:[], queue:[], joinCbs:[], trackId:null, presenceListeners:[], joinRef:null, localSeen:{}, localSeenOrder:[] };
     return sb.channels[topic];
   }
   function sbRaw(obj){
@@ -340,8 +340,13 @@
       ref: String(++sb.refSeq)
     });
   }
+  var sbMidSeq = 0;
   function sbSend(topic, payload){
     var ch = sbChannel(topic);
+    /* キュー再送時に同一ページ内へ二重配送しないよう、送信ごとにIDを振り
+       ローカル配送済みのIDは落とす（ワイヤー送信自体は再送時も行う）。 */
+    if (payload && typeof payload === "object" && !payload.__ghMid)
+      payload.__ghMid = localInstanceId + "-" + (++sbMidSeq);
     var sent = false;
     if (ch.joined && sb.ws && sb.ws.readyState === 1) sent = sbBroadcastNow(topic, payload);
     else {
@@ -352,6 +357,16 @@
     }
     /* 同じページ内に相手の Peer がいる場合（ホスト引き継ぎ時など）は
        同じソケットを共有するためサーバーから戻ってこない。ローカルでも届ける。 */
+    var mid = payload && payload.__ghMid;
+    if (mid){
+      if (ch.localSeen[mid]) return sent;
+      ch.localSeen[mid] = true;
+      ch.localSeenOrder.push(mid);
+      if (ch.localSeenOrder.length > 500){
+        var oldMid = ch.localSeenOrder.shift();
+        delete ch.localSeen[oldMid];
+      }
+    }
     var listeners = ch.listeners.slice();
     if (listeners.length){
       setTimeout(function(){
@@ -1316,10 +1331,44 @@
       try { peer._notifyLeave(); } catch(e){}
     });
   }
+  /* bfcache復帰: 凍結中にソケットが切れていても接続中だと思い込み、
+     相手側に幽霊参加者が残る／こちらは再入室できない状態を防ぐ。
+     経路を張り直し、全接続へpingして応答が無ければ切断扱いにして
+     ゲーム側の再接続・再入室フローへ回す。 */
+  RoomPeer.prototype._bfcacheResume = function(){
+    if (this.destroyed) return;
+    this._leaveNotified = false;
+    sbEnsure();
+    var topic = topicOf(this.sbId);
+    var ch = sb.channels[topic];
+    if (ch && ch.listeners.length){
+      ch.joined = false; ch.joining = false;
+      this._sbJoined = false;
+      sbJoinSend(topic);
+    }
+    if (this._real && this._real.disconnected && !this._real.destroyed){
+      try { this._real.reconnect(); } catch(e){}
+    }
+    if (this._isHost && this._localReady) this._registerLocal();
+    this._lastHeartbeatAt = 0;
+    this._allConns.slice().forEach(function(conn){
+      if (!conn || conn._closed || !conn.open) return;
+      conn._lastSeen = Date.now();
+      conn._markSuspect(); /* pong/dataが返れば解除、無ければ数秒で切断扱い */
+    });
+    this._updateDisconnected();
+    this._heartbeat();
+  };
   if (typeof window.addEventListener === "function"){
     window.addEventListener("pagehide", function(ev){
       if (ev && ev.persisted) return;
       notifyAllLeave();
+    });
+    window.addEventListener("pageshow", function(ev){
+      if (!ev || !ev.persisted) return;
+      livePeers.slice().forEach(function(peer){
+        try { peer._bfcacheResume(); } catch(e){}
+      });
     });
     if (typeof document !== "undefined" && document.addEventListener){
       document.addEventListener("visibilitychange", function(){

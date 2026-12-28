@@ -263,7 +263,7 @@ window.HubAvatar = (function(){
   }
   /* 名前を全ゲーム共通で保存し、右上バーにも即反映する */
   function setName(name, color){
-    name = String(name == null ? "" : name).trim().slice(0, 12);
+    name = String(name == null ? "" : name).trim().slice(0, 20);
     currentColor = "#4361ee"; /* 色指定があっても統一色を使う */
     if (!name) return;
     currentName = name;
@@ -394,7 +394,7 @@ window.HubAvatar = (function(){
         '<h3 style="margin:0 0 14px;font-size:20px">ログイン / アカウント作成</h3>' +
         '<p style="margin:0;color:#c9d4f2;font-size:13px;font-weight:700;line-height:1.7">アカウントを作成すると、ガチャページへアクセス出来ます。<br>毎日無料で1回ガチャを引けます。</p>' +
         '<label for="hubLoginName" style="display:block;font-weight:800;font-size:13px;margin:10px 0 4px;color:#c9d4f2">名前（アカウント名）</label>' +
-        '<input type="text" id="hubLoginName" maxlength="12" autocomplete="username" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font-size:16px;font-family:inherit">' +
+        '<input type="text" id="hubLoginName" maxlength="20" autocomplete="username" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font-size:16px;font-family:inherit">' +
         '<label for="hubLoginPass" style="display:flex;align-items:baseline;gap:8px;font-weight:800;font-size:13px;margin:10px 0 4px;color:#c9d4f2">パスワード<span style="font-size:11.5px;color:#ffd7dd">6文字以上必須</span></label>' +
         '<input type="password" id="hubLoginPass" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.3);color:#fff;font-size:16px;font-family:inherit">' +
         '<div style="display:flex;gap:10px;margin-top:18px;align-items:center">' +
@@ -419,7 +419,18 @@ window.HubAvatar = (function(){
         b.style.cursor = busy ? "wait" : (ready ? "pointer" : "not-allowed");
       });
     }
-    function close(){ ov.remove(); document.removeEventListener("keydown", onKey); }
+    var successFired = false;
+    function succeed(){
+      if (successFired) return;
+      successFired = true;
+      busy = false; close();
+      for (var li=0; li<loginInputs.length; li++) applyLoginName(loginInputs[li]);
+      toast("ログインしました");
+      if (opts.onSuccess) opts.onSuccess();
+    }
+    function onLateSuccess(){ if (document.body.contains(ov)) succeed(); }
+    window.addEventListener("hub-auth-success", onLateSuccess);
+    function close(){ ov.remove(); document.removeEventListener("keydown", onKey); window.removeEventListener("hub-auth-success", onLateSuccess); }
     function onKey(e){ if (e.key === "Escape" && !busy) close(); }
     document.addEventListener("keydown", onKey);
     nameEl.addEventListener("input", syncButtons);
@@ -432,15 +443,12 @@ window.HubAvatar = (function(){
     function auth(action, doing, failed){
       if (busy) return;
       busy = true; syncButtons();
-      msg.style.color = "#c9d4f2"; msg.textContent = doing;
+      msg.style.color = "#c9d4f2"; msg.textContent = doing + "（終わるまで閉じられません）";
       Promise.resolve().then(function(){
         if (!window.GameHubAccount) throw new Error("アカウント機能を読み込めませんでした。再読み込みしてください");
         return GameHubAccount[action](nameEl.value.trim(), passEl.value);
       }).then(function(){
-        busy = false; close();
-        for (var li=0; li<loginInputs.length; li++) applyLoginName(loginInputs[li]);
-        toast("ログインしました");
-        if (opts.onSuccess) opts.onSuccess();
+        succeed();
       }).catch(function(e){
         busy = false; syncButtons();
         msg.style.color = "#ffd7dd";
@@ -490,6 +498,7 @@ window.HubAvatar = (function(){
       "#hubGameLogo[data-game=hilo] .logo{font-size:48px!important;margin:0!important}" +
       "#hubGameLogo[data-game=chickenranker] .logo-svg{width:680px!important;height:auto!important;display:block}" +
       "#hubGameLogo[data-game=chickenranker] .lt{font-family:\"BalooEmbed\",sans-serif;font-size:84px;font-weight:800}" +
+      "#hubGameLogo[data-game=tasuketsu] .logo{font-size:84px!important}" +
       "#hubBarCoins{display:inline-flex;align-items:center;box-sizing:border-box;height:32px;min-height:32px;gap:6px;padding:0 12px;border-radius:999px;border:1px solid rgba(201,162,74,.55);font-weight:900;font-size:13px;line-height:1;color:#ffe08a;background:linear-gradient(#2c1650,#1a0c34);box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 6px 18px rgba(0,0,0,.35);white-space:nowrap;font-variant-numeric:tabular-nums}" +
       "#hubBarCoins::before{content:\"\";flex:none;width:.85em;height:.85em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c4,#ffc83d 55%,#b87510);box-shadow:0 0 0 1px #7a4a00}" +
       "#hubBarCoins[hidden]{display:none}" +
@@ -500,6 +509,8 @@ window.HubAvatar = (function(){
          横並びだとコインが右上バーの左端に被るため。ただし本来の大きな
          ロゴと2段目のコインが重なるタイトル画面では、左上ロゴを畳んで
          コインを1段目に戻し、大きなロゴを隠さない（hub-logo-overlap）。 */
+      /* 中間幅: 左上ロゴ＋コインと右上バーが重ならないよう名前を畳んで各部を少し縮める */
+      "@media(min-width:641px) and (max-width:760px){#hubTopLeft{gap:6px}#hubBarCoins{height:30px;min-height:30px;padding:0 10px;font-size:12.5px}#hubBar{right:64px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn{height:30px;min-height:30px;padding:0 10px;font-size:12px}#hubBar .bbtn{height:30px;min-height:30px;padding:0 9px;font-size:12px}}" +
       "@media(max-width:640px){#hubTopLeft{left:10px;flex-direction:column;align-items:flex-start;gap:6px;height:auto}#hubTopLeft.hub-logo-overlap{flex-direction:row}#hubTopLeft.hub-logo-overlap #hubGameLogo{display:none}body.hub-coin-second-row{margin-top:36px}#hubGameLogo{height:38px}#hubBarCoins{height:30px;min-height:30px;padding:0 10px;font-size:12.5px}#hubBar{right:68px;gap:5px;padding:3px 4px 3px 6px}#hubBar .self .nm{display:none}#hubBar .gbtn{height:30px;min-height:30px;padding:0 10px;font-size:12px}#hubBar .bbtn{height:30px;min-height:30px;padding:0 9px;font-size:12px}}";
     document.head.appendChild(style);
     var bar = document.createElement("div");
@@ -545,7 +556,8 @@ window.HubAvatar = (function(){
       esiritori:  { name: "絵しりとり",     sel: ".esiri-logo" },
       fivebomber: { name: "ファイブボンバー", sel: ".game-title" },
       hilo:       { name: "PokeHi-Lo",      sel: ".logo" },
-      chickenranker: { name: "ChickenRanker", sel: "#heroLogo .logo-svg" }
+      chickenranker: { name: "ChickenRanker", sel: "#heroLogo .logo-svg" },
+      tasuketsu:  { name: "あつまれ 多数決の森", sel: "#logo" }
     };
     var seg = (location.pathname || "").split("/").filter(Boolean);
     var gameKey = opts.game || seg[seg.length - 1] || "";
@@ -611,8 +623,9 @@ window.HubAvatar = (function(){
       var w = r.width / logoScale, h = r.height / logoScale;
       if (!w || !h) return;
       var narrow = window.innerWidth <= 640;
-      var maxH = narrow ? 30 : 40;   /* 右上バーと揃えた高さ */
-      var maxW = narrow ? 80 : 176;  /* 狭い画面では従来のピルと同程度の幅に抑え、コインを右上バーへ寄せすぎない */
+      var mid = !narrow && window.innerWidth <= 760;
+      var maxH = narrow ? 30 : mid ? 36 : 40;   /* 右上バーと揃えた高さ */
+      var maxW = narrow ? 80 : mid ? 120 : 176;  /* 狭い画面では従来のピルと同程度の幅に抑え、コインを右上バーへ寄せすぎない */
       var key = Math.round(w) + "x" + Math.round(h) + "/" + maxW + "x" + maxH;
       if (key === logoFitKey) return;
       logoFitKey = key;
@@ -678,6 +691,14 @@ window.HubAvatar = (function(){
     coinsEl.title = "所持コイン";
     topLeft.appendChild(coinsEl);
     document.body.appendChild(topLeft);
+    if (logoEl && typeof MutationObserver !== "undefined"){
+      var logoObserver = new MutationObserver(function(){
+        topLeft.querySelectorAll("#hubGameLogo").forEach(function(el){
+          if (el !== logoEl) el.remove();
+        });
+      });
+      logoObserver.observe(topLeft, { childList:true });
+    }
     /* ゲーム中の離脱確認（オンラインゲーム用）。
        動作ごとにメッセージを分ける:
        - 「ゲーム置き場へ」ボタン: 自前ポップアップ
@@ -796,6 +817,8 @@ window.HubAvatar = (function(){
       );
     });
     var lastOpen = false;
+    var wasStarted = false;
+    var lastDecoSig = null;
     window.addEventListener("resize", updateMiniLogo);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateMiniLogo).catch(function(){});
     function tick(){
@@ -804,9 +827,13 @@ window.HubAvatar = (function(){
       var started = false;
       try { started = !!(opts.isStarted && opts.isStarted()); } catch(e){}
       if (opts.confirmUnload){
+        /* 一度離脱確認を通っても、ゲームが再開したら確認を戻す
+           （遷移せず留まった／ロビーから次のゲームが始まった場合） */
+        if (started && !wasStarted) allowUnload = false;
         if (started && !backConfirmOpen && !allowUnload) armBackTrap();
         else if (!started) disarmBackTrap();
       }
+      wasStarted = started;
       gbtn.disabled = started;
       gbtn.setAttribute("aria-disabled", started ? "true" : "false");
       gbtn.title = started ? "ゲーム中は開けません" : "";
@@ -833,6 +860,18 @@ window.HubAvatar = (function(){
       try { ts = +localStorage.getItem("hub-gacha-presence") || 0; } catch(e){}
       var open = Date.now() - ts < 4000;
       if (open !== lastOpen){ lastOpen = open; try { if (opts.onPresence) opts.onPresence(open); } catch(e){} }
+      /* 装備変更はガチャを閉じた時だけでなく、その場で他の参加者へ送り直す。
+         ガチャタブでの変更は storage イベントでも拾うが、tick の署名比較でも
+         漏れなく検知する（onPresence は現在の開閉状態のまま deco を再送する）。 */
+      var decoSig = JSON.stringify(myDeco() || {});
+      if (lastDecoSig === null) lastDecoSig = decoSig;
+      else if (decoSig !== lastDecoSig){
+        lastDecoSig = decoSig;
+        try {
+          if (opts.onDecoChange) opts.onDecoChange();
+          else if (opts.onPresence) opts.onPresence(lastOpen);
+        } catch(e){}
+      }
     }
     function updateCoins(){
       var el = document.getElementById("hubBarCoins");
@@ -846,7 +885,12 @@ window.HubAvatar = (function(){
     }
     window.addEventListener("hub-coins-changed", updateCoins);
     window.addEventListener("storage", function(e){
-      if (e.key && e.key.indexOf("deco-gacha-v1") === 0) updateCoins();
+      if (!e.key) return;
+      if (e.key.indexOf("deco-gacha-v1") === 0) updateCoins();
+      if (e.key === "deco-equip-v1" || e.key === "gamehub_profile_cache" ||
+          e.key === "deco-gacha-owner-v1"){
+        tick(); updateCoins();
+      }
     });
     /* ログイン済みなら一度だけサーバー状態を取り直してコイン表示を最新にする */
     if (accountName() && window.GameHubAccount && GameHubAccount.init) {

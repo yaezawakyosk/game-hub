@@ -291,9 +291,9 @@
     * { transition: none !important; }
   }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261223c">
-<script src="../shared/deco.js?v=20261223c"></script>
-<script src="../shared/hub-avatar.js?v=20261226l"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228d">
+<script src="../shared/deco.js?v=20261228d"></script>
+<script src="../shared/hub-avatar.js?v=20261228d"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保（ロゴを少し小さくして高さを相殺） */body{padding-top:66px}header{margin-bottom:6px}.logo{font-size:clamp(36px,10vw,62px)}.tagline{white-space:nowrap}@media(max-width:430px){.tagline{font-size:11px;letter-spacing:.04em;padding:3px 10px}}</style>
 <style>
 /* タイトル画面: 他ゲームの入室・ロビー骨格に寄せる（ロゴ・色はそのまま）。
@@ -798,6 +798,26 @@ function makeQuestion(){
     game.usedDex[a.dex] = true; game.usedDex[b.dex] = true;
     return { stat: stat, a: a, b: b, winner: a.stats[stat] > b.stats[stat] ? 0 : 1 };
   }
+  /* フォールバックでも同値・同じ組み合わせの再出題はしない。
+     まず未使用のポケモン同士、無ければ使用済みも含めて全探索する。 */
+  for (var pass = 0; pass < 2; pass++) {
+    for (var si = 0; si < 7; si++) {
+      for (var ai = 0; ai < pool.length; ai++) {
+        for (var bi = 0; bi < pool.length; bi++) {
+          var fa = pool[ai], fb = pool[bi];
+          if (fa.dex === fb.dex) continue;
+          if (fa.stats[si] === fb.stats[si]) continue;
+          var fkey = Math.min(fa.dex, fb.dex) + "-" + Math.max(fa.dex, fb.dex) + "-" + si;
+          if (game.usedPairs[fkey]) continue;
+          if (pass === 0 && (game.usedDex[fa.dex] || game.usedDex[fb.dex])) continue;
+          game.usedPairs[fkey] = true;
+          game.usedDex[fa.dex] = true; game.usedDex[fb.dex] = true;
+          return { stat: si, a: fa, b: fb, winner: fa.stats[si] > fb.stats[si] ? 0 : 1 };
+        }
+      }
+    }
+  }
+  /* 全組み合わせを使い切った場合のみ（通常の出題数では到達しない） */
   var a2 = pool[0], b2 = pool[1];
   return { stat: 0, a: a2, b: b2, winner: a2.stats[0] > b2.stats[0] ? 0 : 1 };
 }
@@ -847,7 +867,15 @@ function updateStatus(){
   $("progressBar").style.width = (game.qIndex / game.total * 100) + "%";
 }
 
+function blurGameButtons(){
+  /* クリックで残ったフォーカスが次の問題のカードに残ると、Spaceで
+     意図せずそのカードを選んでしまうため、節目で必ず外す */
+  [$("cardA"), $("cardB"), $("nextBtn")].forEach(function(el){
+    if (el && document.activeElement === el) el.blur();
+  });
+}
 function nextQuestion(){
+  blurGameButtons();
   game.current = makeQuestion();
   game.phase = "choose";
   var q = game.current;
@@ -883,6 +911,7 @@ function countUp(el, target){
 function choose(side){
   if (!game || game.phase !== "choose") return;
   game.phase = "revealing";
+  blurGameButtons();
   var q = game.current;
   var cards = [$("cardA"), $("cardB")];
   cards.forEach(function(c){ c.disabled = true; });
@@ -938,6 +967,7 @@ $("cardA").addEventListener("click", function(){ choose(0); });
 $("cardB").addEventListener("click", function(){ choose(1); });
 $("nextBtn").addEventListener("click", function(){
   if (!game || game.phase !== "revealed") return;
+  blurGameButtons();
   seTap();
   game.qIndex++;
   if (game.qIndex >= game.total) showResult();

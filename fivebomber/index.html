@@ -7,8 +7,8 @@
 <link rel="icon" href="data:," />
 <title>ファイブボンバー</title>
 <!-- build:20261222d 1人プレイ削除済み（オンライン2人以上のみ） -->
-<script src="../shared/peerjs.min.js?v=20261226l"></script>
-<script src="../shared/room-peer.js?v=20261228a"></script>
+<script src="../shared/peerjs.min.js?v=20261228d"></script>
+<script src="../shared/room-peer.js?v=20261228d"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
@@ -1122,11 +1122,11 @@
   .answer-form input:disabled{ opacity:.55; }
   .submit-btn:disabled{ opacity:.5; cursor:not-allowed; }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261226l">
-<script src="../shared/deco.js?v=20261226l"></script>
-<script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261227a"></script>
-<script src="../shared/coin-award.js?v=20261226l"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228d">
+<script src="../shared/deco.js?v=20261228d"></script>
+<script src="../shared/hub-avatar.js?v=20261228d"></script>
+<script src="../account.js?v=20261228d"></script>
+<script src="../shared/coin-award.js?v=20261228d"></script>
 </head>
 <body>
 <div class="stage-bg" aria-hidden="true">
@@ -1317,6 +1317,18 @@
   .panel h2.boom{ color:#ff5d73; text-shadow:0 3px 0 #6e0016, 0 0 30px rgba(255,40,70,.7); }
   .panel .sub-line{ margin:6px 0 0; font-weight:800; color:#dbe7ff; font-size:15px; }
   .panel .sub-line b{ color:var(--gold); font-size:1.25em; }
+  #sync-cover{ position:fixed; inset:0; z-index:940; display:grid; place-items:center;
+    background:rgba(5,8,32,.96); color:#ffe9a8; font-weight:900; font-size:24px; }
+  #sync-cover[hidden]{ display:none; }
+  .next-btn:disabled{ opacity:.45; cursor:not-allowed; }
+  /* ロビー縦スクロール圧縮: 骨格は変えず余白だけ詰める */
+  .lobby-panel{ padding:16px 18px 18px; }
+  .member{ padding:5px 12px; }
+  .member-list{ gap:6px; }
+  .lobby-rules{ padding:2px 12px 6px; }
+  .lobby-sec-lab{ margin:12px 0 8px; }
+  .seg button{ min-height:36px; padding:7px 16px; }
+  .lobby-actions .start-btn{ margin-top:10px; padding:14px 52px; }
   .next-btn{ margin-top:20px; border:0; border-radius:999px; padding:15px 52px;
     font-size:21px; font-weight:900; letter-spacing:.12em; color:#4a1c00;
     background:linear-gradient(180deg,#ffe98a,#ffb020 55%,#ff7a00);
@@ -1837,12 +1849,13 @@
 
   <form class="answer-form" id="answer-form" autocomplete="off">
     <label class="sr-only" for="answer-input">答えを入力</label>
-    <input id="answer-input" type="text" placeholder="答えを入力して Enter"
+    <input id="answer-input" type="text" maxlength="80" placeholder="答えを入力して Enter"
       autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" />
     <button class="submit-btn" id="submit-btn" type="submit">答える</button>
   </form>
 </section>
 
+<div id="sync-cover" hidden role="status">同期中…</div>
 <!-- ===== FINAL ===== -->
 <section class="screen" id="scr-final" aria-label="結果">
   <button class="icon-btn mute-btn" type="button" aria-label="音のオン・オフ"></button>
@@ -1853,6 +1866,7 @@
     <p class="sub-line" id="final-line" style="font-weight:800;color:#dbe7ff;"></p>
     <div class="result-list" id="result-list" style="width:100%;"></div>
     <div class="coin-slot" id="final-coin"></div>
+    <p class="sub-line" id="again-reason" style="font-weight:800;color:#ffb3c2;" aria-live="polite"></p>
     <div class="btn-row">
       <button class="next-btn" id="again-btn" type="button">もう一度遊ぶ</button>
       <button class="ghost-btn" id="to-lobby-btn" type="button">ロビーへ戻る</button>
@@ -4010,13 +4024,12 @@ var QUESTIONS = [
 { cat:"エンタメ", q:"京都アニメーションのテレビアニメ作品 5つ答えよ", answers:[
   ["AIR","エアー"], ["涼宮ハルヒの憂鬱","すずみやハルヒのゆううつ","ハルヒ"], ["Kanon","カノン"], ["らき☆すた","らきすた"], ["CLANNAD","クラナド"],
   ["CLANNAD ～AFTER STORY～","クラナドアフターストーリー"], ["空を見上げる少女の瞳に映る世界","そらをみあげるしょうじょのひとみにうつるせかい","空見上げ","そらみあげ"],
-  ["けいおん!","けいおん"], ["日常","にちじょう"], ["氷菓","ひょうか"], ["中二病でも恋がしたい！","ちゅうにびょうでもこいがしたい","中二病","ちゅうにびょう"], ["たまこまーけっと"],
+  ["けいおん!","けいおん","けいおん!!","けいおん2期","けいおんにき"], ["日常","にちじょう"], ["氷菓","ひょうか"], ["中二病でも恋がしたい！","ちゅうにびょうでもこいがしたい","中二病","ちゅうにびょう"], ["たまこまーけっと"],
   ["Free!","フリー"], ["境界の彼方","きょうかいのかなた"], ["甘城ブリリアントパーク","あまぎブリリアントパーク","甘ブリ","あまぶり"],
   ["響け！ユーフォニアム","ひびけユーフォニアム","ユーフォ"], ["無彩限のファントム・ワールド","むさいげんのファントムワールド","無彩限","むさいげん"],
   ["小林さんちのメイドラゴン","こばやしさんちのメイドラゴン","メイドラゴン"], ["ヴァイオレット・エヴァーガーデン"], ["ツルネ"], ["CITY THE ANIMATION","シティ"],
   ["二十世紀電氣目録-ユーレカ・エヴリカ-","にじゅっせいきでんきもくろく","二十世紀電氣目録","にじゅっせいきでんきもくろくゆーれかえゔりか"], ["フルメタル・パニック?ふもっふ","ふるめたるぱにっくふもっふ"],
-  ["フルメタル・パニック!The Second Raid","ふるめたるぱにっくざせかんどれいど"], ["けいおん!!","けいおん2期","けいおんにき"],
-  ["中二病でも恋がしたい!戀","ちゅうにびょうでもこいがしたいれん"], ["Free!-Eternal Summer-","ふりーえたーなるさまー"],
+  ["フルメタル・パニック!The Second Raid","ふるめたるぱにっくざせかんどれいど"], ["中二病でも恋がしたい!戀","ちゅうにびょうでもこいがしたいれん"], ["Free!-Eternal Summer-","ふりーえたーなるさまー"],
   ["Free!-Dive to the Future-","ふりーだいぶとぅざふゅーちゃー"], ["響け!ユーフォニアム2","ひびけゆーふぉにあむ2"], ["響け!ユーフォニアム3","ひびけゆーふぉにあむ3"],
   ["小林さんちのメイドラゴンS","こばやしさんちのめいどらごんえす"], ["ツルネ－つながりの一射－","つるねつながりのいっしゃ"]
  ]},
@@ -5440,11 +5453,13 @@ function scheduleBoomTimer(){
   if(!G.boomAt) return;
   var wait = G.boomAt - hostNow();
   if(wait <= 0) return; /* 既に過ぎていれば timerLoop / 同期側で処理 */
+  /* 時計推定のずれで wait が巨大になっても無上限に張らない。
+     最大5秒ごとに張り直して boomAt を再確認する */
   G.boomTimer = setTimeout(function(){
     if(!viewState || viewState.phase !== "question") return;
     if(hostNow() < G.boomAt - 20){ scheduleBoomTimer(); return; }
     if(isHost) hostTimeout(); else onTimeout();
-  }, wait);
+  }, Math.min(wait, 5000));
 }
 function stopTimer(){
   G.playing = false;
@@ -5666,7 +5681,7 @@ function setupQuestion(){
   var beginQuestion = function(){
     if(G.playing) return;
     if(hostNow() < G.beginAt - 30){
-      G.revealTimer = setTimeout(beginQuestion, G.beginAt - hostNow());
+      G.revealTimer = setTimeout(beginQuestion, Math.min(G.beginAt - hostNow(), 1000));
       return;
     }
     /* 時計補正で開始が早まった場合も全文表示してから始める */
@@ -5714,7 +5729,7 @@ function setupQuestion(){
       renderQText(qEl, qChars, qChars.length, true);
       qEl.removeAttribute("aria-label");
       fillGivenPlates();
-      G.revealTimer = setTimeout(beginQuestion, Math.max(0, G.beginAt - hostNow()));
+      G.revealTimer = setTimeout(beginQuestion, Math.min(Math.max(0, G.beginAt - hostNow()), 1000));
       return;
     }
     renderQText(qEl, qChars, shown);
@@ -5738,7 +5753,8 @@ function onCorrect(display){
   setTimeout(function(){ el.classList.remove("happy"); }, 600);
   SFX.correct();
   G.seat++;
-  input.value = "";
+  if(pendingAnswerRaw && input.value.trim() === pendingAnswerRaw) input.value = "";
+  clearPendingAnswer();
   syncAnswerInput();
   updateSeats();
   if(G.seat >= needCount()){ return; } /* クリア演出は phase=panel 同期で出す */
@@ -5764,7 +5780,8 @@ function onWrong(kind, raw){
   input.classList.add("err");
   setTimeout(function(){ input.classList.remove("err"); }, 460);
   if(kind==="dup") SFX.dup(); else SFX.wrong();
-  input.value = "";
+  if(pendingAnswerRaw && input.value.trim() === pendingAnswerRaw) input.value = "";
+  clearPendingAnswer();
   syncAnswerInput();
   if(isMyTurn()){ try{ input.focus({preventScroll:true}); }catch(e){} }
 }
@@ -5998,6 +6015,23 @@ function advanceFromPanel(manual){
   if(manual) SFX.click();
   hostNext(); /* 画面遷移は phase 同期で行う */
 }
+function updateAgainButton(){
+  var btn = $("again-btn"), reason = $("again-reason");
+  var players = viewState ? viewState.players : [];
+  var n = players.length;
+  var offline = players.some(function(pl){ return !pl.online; });
+  var gachaOpen = players.some(function(pl){ return pl.gachaOpen; });
+  var msg = "";
+  if(!isHost) msg = "";
+  else if(!soloMode && n !== MAX_PLAYERS)
+    msg = "もう一度遊ぶには5人必要です（現在" + n + "人）。ロビーに戻って集めてね。";
+  else if(offline) msg = "切断中のプレイヤーがいるよ。再接続を待つか、ロビーで外してね。";
+  else if(gachaOpen) msg = "ガチャを開いている人がいます。";
+  btn.disabled = !isHost || !!msg;
+  btn.textContent = isHost ? "もう一度遊ぶ" : "ホスト待ち…";
+  if(reason) reason.textContent = msg;
+  $("to-lobby-btn").disabled = !isHost;
+}
 function showFinal(){
   stopTension();
   showScreen("scr-final");
@@ -6027,9 +6061,7 @@ function showFinal(){
   });
   var coinEl = $("final-coin");
   coinEl.innerHTML = (window.HubCoins && viewState && viewState.coinAward) ? HubCoins.html(viewState.coinAward) : "";
-  $("again-btn").disabled = !isHost;
-  $("again-btn").textContent = isHost ? "もう一度遊ぶ" : "ホスト待ち…";
-  $("to-lobby-btn").disabled = !isHost;
+  updateAgainButton();
   if(G.clears >= G.qCount){ SFX.fanfare(); confetti(); }
 }
 /* Answering order for the next question. "random" reshuffles every
@@ -6301,24 +6333,30 @@ function submitAnswer(fromButton){
      returned and the button looked dead). */
   if(composing && !fromButton) return;
   composing = false;
-  if(!G.accepting){
+  function rejectLocal(msg){
     input.classList.add("err");
     setTimeout(function(){ input.classList.remove("err"); }, 460);
-    return;
+    toast(msg); /* 入力は消さずに理由を出す */
   }
+  if(pendingAnswerRaw){ rejectLocal("判定中…少し待ってね"); return; }
+  if(!G.accepting){ rejectLocal("まだ答えられないよ"); return; }
   var raw = input.value.trim();
-  if(!raw){
-    input.classList.add("err");
-    setTimeout(function(){ input.classList.remove("err"); }, 460);
-    return;
+  if(!raw){ rejectLocal("答えを入力してね"); return; }
+  if(!isMyTurn()){ rejectLocal("あなたの番じゃないよ"); return; }
+  /* 結果（lastAnswer 同期 or 拒否通知）が返るまで入力を保持する */
+  pendingAnswerRaw = raw;
+  syncAnswerInput();
+  clearTimeout(pendingAnswerTimer);
+  pendingAnswerTimer = setTimeout(function(){
+    if(!pendingAnswerRaw) return;
+    clearPendingAnswer();
+    toast("判定結果が届きませんでした。入力は残してあるので、もう一度試してね");
+    syncAnswerInput();
+  }, 5000);
+  if(!sendAction({ kind:"answer", raw:raw, sentAt:hostNow() })){
+    clearPendingAnswer();
+    syncAnswerInput();
   }
-  if(!isMyTurn()){
-    input.classList.add("err");
-    setTimeout(function(){ input.classList.remove("err"); }, 460);
-    return;
-  }
-  input.value = "";
-  sendAction({ kind:"answer", raw:raw, sentAt:hostNow() }); /* 判定結果は lastAnswer 同期で返る */
 }
 input.addEventListener("keydown", function(e){
   if(e.key!=="Enter") return;
@@ -6454,8 +6492,14 @@ function toast(msg, belowCode){
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
 }
+/* 受信した deco は必ず sanitizeEquip を通す */
+function cleanDeco(deco){
+  if(!deco) return null;
+  try{ if(window.Deco && Deco.sanitizeEquip) return Deco.sanitizeEquip(deco); }catch(e){}
+  return null;
+}
 function makePlayer(id,name,deco){
-  return { id:id, name:name, online:true, deco:deco||null, gachaOpen:false };
+  return { id:id, name:name, online:true, deco:cleanDeco(deco), gachaOpen:false };
 }
 function myDeco(){
   try{ return (window.HubAvatar && HubAvatar.myDeco) ? HubAvatar.myDeco() : null; }catch(e){ return null; }
@@ -6530,8 +6574,14 @@ function currentPlayerId(st){
 function isMyTurn(){
   return !!(viewState && viewState.phase === "question" && currentPlayerId(viewState) === myId);
 }
+var pendingAnswerRaw = null;
+var pendingAnswerTimer = null;
+function clearPendingAnswer(){
+  pendingAnswerRaw = null;
+  clearTimeout(pendingAnswerTimer);
+}
 function syncAnswerInput(){
-  var mine = isMyTurn() && G.playing && G.accepting;
+  var mine = isMyTurn() && G.playing && G.accepting && !pendingAnswerRaw;
   form.classList.toggle("myturn", !!mine);
   input.disabled = !mine;
   submitBtn.disabled = !mine;
@@ -6733,20 +6783,26 @@ function syncFromState(st){
   var syncKeyNow = st.gameSeq + ":" + st.phase + ":" + st.qIndex;
   if(showAt && syncKeyNow !== G.syncKey){
     var waitMs = showAt - hostNow();
-    if(waitMs > 20 && waitMs < 4000){
+    if(waitMs > 20){
+      /* 4秒以上先でも即表示して先バレさせない。同期中カバーのまま
+         1秒ごとに再確認し、表示時刻が来たら表示する */
       pendingSyncState = st;
       G.accepting = false; /* 表示待ち中は入力を受け付けない */
       if(st.phase === "panel") stopTimer(); /* クリア確定で時計を止める */
+      var cover = $("sync-cover");
+      if(cover) cover.hidden = waitMs < 4000;
       clearTimeout(pendingSyncTimer);
       pendingSyncTimer = setTimeout(function(){
         pendingSyncTimer = null;
         var pending = pendingSyncState; pendingSyncState = null;
         if(pending) syncFromState(pending);
-      }, waitMs);
+      }, Math.min(waitMs, 1000));
       viewState = st;
       return;
     }
   }
+  var coverEl = $("sync-cover");
+  if(coverEl) coverEl.hidden = true;
   if(pendingSyncTimer){ clearTimeout(pendingSyncTimer); pendingSyncTimer = null; pendingSyncState = null; }
   viewState = st;
   G.timeLimit = st.settings.timeLimit;
@@ -6856,7 +6912,15 @@ function syncFromState(st){
       var boomWait = G.boomAt - hostNow();
       clearTimeout(G.boomTimer);
       G.accepting = false; input.disabled = true; submitBtn.disabled = true;
-      if(boomWait > 0) G.boomTimer = setTimeout(onTimeout, boomWait);
+      if(boomWait > 0){
+        /* 上限クランプ: 早く発火したら boomAt まで張り直す（早爆発させない） */
+        var armBoom = function(){
+          var remainBoom = G.boomAt - hostNow();
+          if(remainBoom <= 0){ onTimeout(); return; }
+          G.boomTimer = setTimeout(armBoom, Math.min(remainBoom, 5000));
+        };
+        armBoom();
+      }
       else onTimeout();
       if(G.gameOverActive){
         /* ローカル爆発が先で GAME OVER 表示済みなら、コインとボタンを後追いで合わせる */
@@ -6882,9 +6946,7 @@ function syncFromState(st){
       $("overlay").classList.remove("on"); G.panelActive = false;
       showFinal();
     }else{
-      $("again-btn").disabled = !isHost;
-      $("again-btn").textContent = isHost ? "もう一度遊ぶ" : "ホスト待ち…";
-      $("to-lobby-btn").disabled = !isHost;
+      updateAgainButton();
     }
     renderTurnBanner(st);
     return;
@@ -6899,7 +6961,8 @@ function scheduleHostTimeout(){
      通信遅延で deadlineAt を過ぎて届いても、boomAt までなら
      受け付ける（全員の爆発は boomAt でそろう）。 */
   var ms = Math.max(0, (state.boomAt || state.deadlineAt + BOOM_DELAY_MS) - Date.now());
-  hostTimeoutTimer = setTimeout(hostTimeout, ms);
+  /* 上限クランプ（hostTimeout 側で boomAt 未達なら張り直す） */
+  hostTimeoutTimer = setTimeout(hostTimeout, Math.min(ms, 5000));
 }
 function hostStartGame(){
   if(!isHost || !state) return;
@@ -6937,7 +7000,9 @@ function hostBeginQuestion(){
   broadcast();
 }
 function beginQuestionState(){
-  activatePendingPlayers(); /* 再入室者は次の問題から参加 */
+  /* 順番発表（order）中に再入室した pending はここで席に入れない。
+     発表で見せた席と実際の席がずれるため、次の問題（hostNext）まで持ち越す。
+     panel→固定順で直接次問題へ行く場合は hostNext 側で activate 済み */
   var full = QUESTIONS[state.questionIndices[state.qIndex]];
   var qText = full.q;
   if(state.settings.mode === "hyper"){
@@ -6954,19 +7019,31 @@ function beginQuestionState(){
   state.phase = "question";
   scheduleHostTimeout();
 }
+function rejectAnswer(pid, reason){
+  if(pid === myId){
+    clearPendingAnswer();
+    toast(reason);
+    syncAnswerInput();
+    return;
+  }
+  try{ if(conns[pid]) conns[pid].send({ type:"answerRejected", reason:reason }); }catch(e){}
+}
 function hostAnswer(pid, raw, sentAt){
-  if(!isHost || !state || state.phase !== "question") return;
+  if(!isHost || !state) return;
+  if(state.phase !== "question"){ rejectAnswer(pid, "今は答えられないよ"); return; }
   var now = Date.now();
   /* 締切判定は送信時刻（ホスト時刻換算）で行う。締切前に押した
      答えは boomAt までに届けば受け付け、締切後に押した答えは
      受け付けない。時計推定の誤差ぶん開始直後は少し許容する。 */
   var sent = (typeof sentAt === "number" && isFinite(sentAt) && sentAt <= now + 250)
     ? sentAt : now;
-  if(sent < state.beginAt - 300 || sent >= state.deadlineAt) return;
-  if(now >= (state.boomAt || state.deadlineAt + BOOM_DELAY_MS)) return;
-  if(currentPlayerId(state) !== pid) return;
-  raw = String(raw || "").trim().slice(0, 40);
-  if(!raw) return;
+  if(sent < state.beginAt - 300){ rejectAnswer(pid, "まだ答えられないよ"); return; }
+  if(sent >= state.deadlineAt || now >= (state.boomAt || state.deadlineAt + BOOM_DELAY_MS)){
+    rejectAnswer(pid, "時間切れで受け付けられなかったよ"); return;
+  }
+  if(currentPlayerId(state) !== pid){ rejectAnswer(pid, "あなたの番じゃないよ"); return; }
+  raw = String(raw || "").trim().slice(0, 80); /* 最長別名49文字が届く上限 */
+  if(!raw){ rejectAnswer(pid, "答えを入力してね"); return; }
   var full = QUESTIONS[state.questionIndices[state.qIndex]];
   var map = buildAnswerMap(full);
   var candidates = map[normalize(raw)];
@@ -7098,6 +7175,8 @@ function backToEntry(msg){
   clearTimeout(reconnectTimer); clearTimeout(hostTimeoutTimer);
   G.syncKey = ""; G.appliedAnswerSeq = 0; lastEventSeen = -1;
   clearTimeout(pendingSyncTimer); pendingSyncTimer = null; pendingSyncState = null;
+  var cover = $("sync-cover"); if(cover) cover.hidden = true;
+  clearPendingAnswer();
   stopTimer();
   $("overlay").classList.remove("on"); G.panelActive = false;
   var go = $("gameover");
@@ -7238,6 +7317,11 @@ function connectToHost(callback){
       backupRejoinableIds = data.rejoinableIds || null;
     }else if(data.type === "joinError"){
       finish(false, data.message);
+    }else if(data.type === "answerRejected"){
+      clearPendingAnswer();
+      toast(data.reason || "受け付けられなかったよ。入力は残してあるよ");
+      syncAnswerInput();
+      try{ input.focus({preventScroll:true}); input.select(); }catch(e){}
     }else if(data.type === "kicked"){
       backToEntry("部屋から外されました。");
     }else if(data.type === "roomClosed"){
@@ -7279,7 +7363,7 @@ function hostAccept(conn){
       if(pid) handleHostAction(pid, data.action);
     }else if(data.type === "gacha"){
       var gp = conn._playerId ? playerById(state, conn._playerId) : null;
-      if(gp){ gp.gachaOpen = !!data.open; if(data.deco) gp.deco = data.deco; broadcast(); }
+      if(gp){ gp.gachaOpen = !!data.open; if(data.deco) gp.deco = cleanDeco(data.deco); broadcast(); }
     }else if(data.type === "leave"){
       var p = conn._playerId ? playerById(state, conn._playerId) : null;
       if(p) handlePlayerGone(p, false);
@@ -7323,7 +7407,7 @@ function handleJoin(conn, data){
   if(existing){
     cancelDisconnectTimer(pid);
     existing.online = true; existing.name = name; existing.gachaOpen = false;
-    if(data.deco) existing.deco = data.deco;
+    if(data.deco) existing.deco = cleanDeco(data.deco);
     conn._playerId = pid; conns[pid] = conn;
     pushEvent("info", name + "が再接続しました。");
     broadcast();
@@ -7341,7 +7425,7 @@ function handleJoin(conn, data){
     return;
   }
   if(rejoinKey) delete rejoinableIds[rejoinKey];
-  var newPlayer = makePlayer(pid, name, data.deco || null);
+  var newPlayer = makePlayer(pid, name, data.deco);
   if(state.phase !== "lobby") newPlayer.pendingJoin = true; /* 次の問題まで観戦 */
   state.players.push(newPlayer);
   conn._playerId = pid; conns[pid] = conn;
@@ -7472,7 +7556,7 @@ function attemptReconnect(){
   if(!reconnecting) return;
   reconnectTries++;
   if(reconnectTries > 20){
-    showReconnectBar("再接続できませんでした。", true);
+    showReconnectBar("再接続できませんでした。部屋を作り直すか、退室してコードを入れ直してね。", true);
     return;
   }
   if(!peer || peer.destroyed){

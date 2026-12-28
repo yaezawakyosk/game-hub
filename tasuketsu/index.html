@@ -840,14 +840,26 @@
   #reconnectBar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:120;display:none;padding:10px 18px;border-radius:999px;background:rgba(62,40,14,.94);border:1px solid rgba(255,233,168,.5);color:#fff6dc;font-weight:800;font-size:14px;white-space:nowrap}
   #reconnectBar.show{display:block}
   #reconnectBar button{margin-left:8px;padding:4px 12px;border-radius:999px;border:0;font:inherit;font-weight:800;cursor:pointer}
+  /* 結果画面：長い名前でカード・投票者チップ・順位表がはみ出さないようにする。
+     名前は折り返しを許し、カード高さは固定せず伸ばす */
+  #screen-game .players.state-result .p{height:auto;min-height:64px}
+  #screen-game .players.state-result .p .pick{height:auto;min-height:22px}
+  #screen-game .opt .voter{max-width:100%}
+  #screen-game .opt .voter .vname{min-width:0;overflow-wrap:anywhere;text-align:left}
+  #screen-game .opt .voter .vgain{flex:none}
+  #screen-game .q{overflow-wrap:anywhere}
+  #screen-game #main{overflow-y:auto}
+  .rank .rank-row{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;line-height:1.5;padding:2px 0}
+  .rank .rank-name{min-width:0;overflow-wrap:anywhere}
+  .rank .rank-pt{flex:none}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261226l">
-<script src="../shared/deco.js?v=20261226l"></script>
-<script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261227a"></script>
-<script src="../shared/peerjs.min.js?v=20261226l"></script>
-<script src="../shared/room-peer.js?v=20261228a"></script>
-<script src="../shared/coin-award.js?v=20261226l"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228d">
+<script src="../shared/deco.js?v=20261228d"></script>
+<script src="../shared/hub-avatar.js?v=20261228d"></script>
+<script src="../account.js?v=20261228d"></script>
+<script src="../shared/peerjs.min.js?v=20261228d"></script>
+<script src="../shared/room-peer.js?v=20261228d"></script>
+<script src="../shared/coin-award.js?v=20261228d"></script>
 </head>
 <body>
 <div class="sound-wrap"><button id="btn-sound" class="sound-toggle" type="button" aria-pressed="true" aria-label="効果音をオフにする" title="効果音 ON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
@@ -1272,6 +1284,7 @@ let audioCtx=null,seOn=true,lastTick=99;
 let peer=null,hostConn=null,conns={},roomState=null,hostGame=null,publicGame=null,isHost=false;
 let entryBusy=false,reconnecting=false,reconnectTimer=null,reconnectTries=0;
 let myPick=null,hostTickTimer=null,revealTimer=null,countdownTimer=null;
+let pickUnlockedEpoch=null,endAppliedAt=0,takeoverTimer=null;
 let resultSeEpoch=null,endSeGameSeq=null,lastMobile=window.innerWidth<=640;
 const $=id=>document.getElementById(id);
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -1453,8 +1466,19 @@ function setEntryBusy(on,label){
 }
 function copyCode(){
   se("click");
-  if(navigator.clipboard)navigator.clipboard.writeText(roomCode).catch(()=>{});
-  toast("部屋コードをコピーしました");
+  const done=ok=>toast(ok?"部屋コードをコピーしました":"コピーできませんでした。コードは "+roomCode+" です");
+  const fallback=()=>{
+    try{
+      const ta=document.createElement("textarea");
+      ta.value=roomCode;ta.style.position="fixed";ta.style.opacity="0";
+      document.body.appendChild(ta);ta.select();
+      const ok=document.execCommand("copy");
+      ta.remove();done(ok);
+    }catch(e){done(false)}
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(roomCode).then(()=>done(true)).catch(fallback);
+  }else fallback();
 }
 /* ===== 1人で試す（CPU対戦・コイン配布なし） ===== */
 function soloRoom(){
@@ -1569,27 +1593,30 @@ function resultMainHTML(o){
   +'<div class="q">'+esc(o.question)+'</div>'
   +(o.notice?'<p class="hint">'+esc(o.notice)+'</p>':"")
   +'<p class="hint big'+(o.soleTop&&!o.unanimous?"":" bad")+'">'
-  +(nobody?"誰も選ばなかった！ 全員 0点":o.unanimous?"全員一致！ 全員 0点":o.soleTop?"多数派「"+topNames+"」 "+max+"人　+1点":"同数！ 全員 0点")+"</p>"
+  +(nobody?"誰も選ばなかった！ 全員 0点":o.voterCount===1?"1人だけの投票のため得点なし":o.unanimous?"全員一致！ 全員 0点":o.soleTop?"多数派「"+topNames+"」 "+max+"人　+1点":"同数！ 全員 0点")+"</p>"
   +'<div class="opts">'+o.options.map((text,i)=>'<button class="opt '+(i===o.myPick?"sel ":"")
     +(counts[i]===max&&!nobody?"top":"dim")+'" disabled>'
     +'<span class="opt-head"><span>'+esc(text)+'</span><span class="cnt">'+counts[i]+"人</span>"
-    +(counts[i]===max&&!nobody?'<span class="badge">'+(o.unanimous?"全員一致":o.soleTop?"多数派":"同数")+"</span>":"")
+    +(counts[i]===max&&!nobody?'<span class="badge">'+(o.voterCount===1?"得点なし":o.unanimous?"全員一致":o.soleTop?"多数派":"同数")+"</span>":"")
     +"</span>"
     +'<span class="voters">'+o.voters.filter(pl=>o.picksMap[pl.id]===i)
-      .map(pl=>'<span class="voter">'+playerIcon(pl,voterSize)+esc(pl.name)
+      .map(pl=>'<span class="voter">'+playerIcon(pl,voterSize)+'<span class="vname">'+esc(pl.name)+'</span>'
         +((!pl.left&&(o.gainedMap[pl.id]||0)>0)?'<span class="vgain">+'+o.gainedMap[pl.id]+"</span>":"")+"</span>").join("")
     +"</span></button>").join("")+"</div>"
   +'<div class="row">'+o.buttonHtml+"</div>";
 }
 function scoreRound(roundIds,picksMap){
   const counts=[0,0,0,0];
-  roundIds.forEach(id=>{const pi=picksMap[id];if(pi!=null&&counts[pi]!=null)counts[pi]++});
+  /* 判定は実際に投票した人を基準にする。退室・未選択で人数が減って
+     1人だけの投票になった場合に、その1人が多数派として+1点にならないように */
+  const voterIds=roundIds.filter(id=>picksMap[id]!=null&&counts[picksMap[id]]!=null);
+  voterIds.forEach(id=>{counts[picksMap[id]]++});
   const max=Math.max(...counts);
-  const unanimous=max>0&&max===roundIds.length;
+  const unanimous=max>0&&max===voterIds.length;
   const soleTop=max>0&&counts.filter(c=>c===max).length===1;
   const gainedMap={};
-  roundIds.forEach(id=>{gainedMap[id]=(soleTop&&!unanimous&&counts[picksMap[id]]===max)?1:0});
-  return {counts,unanimous,soleTop,gainedMap};
+  roundIds.forEach(id=>{gainedMap[id]=(voterIds.length>=2&&soleTop&&!unanimous&&counts[picksMap[id]]===max)?1:0});
+  return {counts,unanimous,soleTop,gainedMap,voterCount:voterIds.length};
 }
 function resultSolo(mine,timeout){
   phase="result";syncHub();
@@ -1602,7 +1629,7 @@ function resultSolo(mine,timeout){
   $("main").innerHTML=resultMainHTML({
     roundLabel:"第"+(round+1)+" / "+settings.rounds+"ラウンド",
     question:t[0],options:shownOpts.map(o=>o.text),counts:r.counts,
-    picksMap,gainedMap:r.gainedMap,unanimous:r.unanimous,soleTop:r.soleTop,
+    picksMap,gainedMap:r.gainedMap,unanimous:r.unanimous,soleTop:r.soleTop,voterCount:r.voterCount,
     voters:players,myPick:mine,
     buttonHtml:'<button class="main" onclick="se(\'click\');'
       +(round<settings.rounds-1?"round++;nextSoloRound()":"finishSolo()")+'">'
@@ -1635,7 +1662,7 @@ function finishSolo(){
   const winners=st.sorted.filter(p=>p.score===top).map(p=>esc(p.name)).join("・");
   $("main").innerHTML='<div class="q">'+winners+" の優勝！</div>"
   +'<p class="hint">'+esc(myName)+'は '+rank+"位（"+me.score+"点）でした</p>"
-  +'<div class="rank">'+st.sorted.map(p=>st.rankOf(p)+"位　"+playerIcon(p,28)+esc(p.name)+"　<b>"+p.score+"点</b>").join("<br>")+"</div>"
+  +'<div class="rank">'+st.sorted.map(p=>'<div class="rank-row"><span>'+st.rankOf(p)+'位</span>'+playerIcon(p,28)+'<span class="rank-name">'+esc(p.name)+'</span><b class="rank-pt">'+p.score+'点</b></div>').join("")+"</div>"
   +'<div class="row"><button class="main" onclick="se(\'click\');soloLobby()">ロビーに戻る</button></div>';
   if(rank===1)launchConfetti();
 }
@@ -1681,20 +1708,44 @@ function clearPendingStates(){
   if(pendingStateTimer){clearTimeout(pendingStateTimer);pendingStateTimer=null}
 }
 function applyOnlineState(room,game){
-  if(game&&game.showAt&&game.phase!=="lobby"){
-    const wait=game.showAt-hostNowMs();
-    if(wait>20&&wait<4000){ /* 推定が大きく外れたら待たずに適用 */
+  const now=hostNowMs();
+  /* ロビー遷移は、未適用の最終結果（コイン配布）より先に適用しない。
+     ホストが結果表示直後にロビーへ戻しても、ゲストは結果を先に受け取る */
+  if(!game||room.phase==="lobby"){
+    const pendingEnd=pendingStates.filter(x=>x.game&&x.game.phase==="end").pop();
+    const endShowAt=pendingEnd?pendingEnd.game.showAt
+      :(publicGame&&publicGame.phase==="end"&&endAppliedAt?endAppliedAt:null);
+    if(!isHost&&endShowAt&&now<endShowAt+1500){
+      const lobbyGame={phase:"lobby",epoch:publicGame?publicGame.epoch:0,showAt:endShowAt+1500};
+      const idx=pendingStates.findIndex(x=>x.game&&x.game.phase==="lobby");
+      if(idx>=0)pendingStates[idx]={room,game:lobbyGame};
+      else pendingStates.push({room,game:lobbyGame});
+      pendingStates.sort((a,b)=>a.game.showAt-b.game.showAt);
+      schedulePendingStates();
+      return;
+    }
+    clearPendingStates();
+    applyOnlineStateNow(room,game);
+    return;
+  }
+  if(game.showAt&&game.phase!=="lobby"){
+    const wait=game.showAt-now;
+    if((wait>20&&wait<4000)||pendingStates.length){ /* 推定が大きく外れたら待たずに適用。ただし順序は守る */
       /* 同じ showAt の更新（ガチャ開閉等）は最新で置き換え、
          違う showAt（発表の次ステップ）は順番に積む */
       const idx=pendingStates.findIndex(x=>x.game&&x.game.showAt===game.showAt&&x.game.phase===game.phase&&x.game.epoch===game.epoch);
       if(idx>=0)pendingStates[idx]={room,game};
-      else pendingStates.push({room,game});
+      else{
+        const g2=clone(game);
+        if(pendingStates.length&&g2.showAt<=pendingStates[pendingStates.length-1].game.showAt)
+          g2.showAt=pendingStates[pendingStates.length-1].game.showAt+1;
+        pendingStates.push({room,game:g2});
+      }
       pendingStates.sort((a,b)=>a.game.showAt-b.game.showAt);
       schedulePendingStates();
       return;
     }
   }
-  if(!game||game.phase==="lobby")clearPendingStates();
   applyOnlineStateNow(room,game);
 }
 function schedulePendingStates(){
@@ -1716,7 +1767,7 @@ function applyOnlineStateNow(room,game){
   roomState=room;publicGame=game;roomCode=room.roomCode;
   isHost=room.hostId===myId;players=room.players;mode="online";
   if(game&&game.epoch!==prevEpoch){
-    myPick=null;lastTick=99;resultSeEpoch=null;
+    myPick=null;lastTick=99;resultSeEpoch=null;pickUnlockedEpoch=null;
     if(game.phase==="pick"&&game.round===0&&room.phase==="playing")se("start");
   }
   if(game&&game.phase==="reveal"){
@@ -1729,6 +1780,7 @@ function applyOnlineStateNow(room,game){
     const gained=(game.gained&&game.gained[myId])||0;
     setTimeout(()=>se(game.unanimous||!game.soleTop?"tie":gained>0?"win":"lose"),250);
   }
+  if(game&&game.phase==="end")endAppliedAt=hostNowMs();
   if(game&&game.phase==="end"&&endSeGameSeq!==room.gameSeq){
     endSeGameSeq=room.gameSeq;se("finish");
     const st=finalStandings(room.players);
@@ -1787,10 +1839,12 @@ function renderOnlineGame(){
     const me=playerById(myId);
     const inRound=(g.roundPlayerIds||[]).includes(myId);
     const alreadyPicked=(g.pickedIds||[]).includes(myId);
-    const canPick=g.phase==="pick"&&inRound&&myPick==null&&!alreadyPicked&&me&&!me.left;
+    const begun=!!g.beginAt&&hostNowMs()>=g.beginAt;
+    const canPick=g.phase==="pick"&&begun&&(!g.deadlineAt||hostNowMs()<=g.deadlineAt)&&inRound&&myPick==null&&!alreadyPicked&&me&&!me.left;
     let hint="";
     if(g.phase==="reveal")hint='<p class="hint reveal-note">みんなの答えは…</p>';
     else if(!inRound)hint='<p class="hint reveal-note">'+(me&&me.joiningNextRound?"次のラウンドから参加します":"観戦中")+'</p>';
+    else if(g.phase==="pick"&&!begun)hint='<p class="hint reveal-note">まもなく開始…</p>';
     else if(g.notice)hint='<p class="hint reveal-note">'+esc(g.notice)+'</p>';
     $("main").innerHTML='<div class="meta"><span>第'+(g.round+1)+' / '+g.rounds+'ラウンド</span><span id="sec">'
       +(g.phase==="reveal"?"発表":g.time+"秒")+'</span></div>'
@@ -1806,7 +1860,7 @@ function renderOnlineGame(){
       roundLabel:"第"+(g.round+1)+" / "+g.rounds+"ラウンド",
       question:g.question,options:g.options,counts:g.counts,
       picksMap:g.picks||{},gainedMap:g.gained||{},
-      unanimous:g.unanimous,soleTop:g.soleTop,voters,myPick,
+      unanimous:g.unanimous,soleTop:g.soleTop,voterCount:g.voterCount,voters,myPick,
       notice:g.notice||"",
       buttonHtml:isHost
         ?'<button class="main" onclick="se(\'click\');hostNext()">'+(g.round<g.rounds-1?"次のお題へ":"最終結果へ")+"</button>"
@@ -1822,7 +1876,7 @@ function renderOnlineGame(){
       +'<p class="hint">'+(me&&!me.left
           ?esc(me.name)+"は "+st.rankOf(me)+"位（"+me.score+"点）でした"
           :"あなたは退室扱いです")+"</p>"
-      +'<div class="rank">'+st.sorted.map(p=>st.rankOf(p)+"位　"+playerIcon(p,28)+esc(p.name)+"　<b>"+p.score+"点</b>").join("<br>")+"</div>"
+      +'<div class="rank">'+st.sorted.map(p=>'<div class="rank-row"><span>'+st.rankOf(p)+'位</span>'+playerIcon(p,28)+'<span class="rank-name">'+esc(p.name)+'</span><b class="rank-pt">'+p.score+'点</b></div>').join("")+"</div>"
       +coinHtml
       +'<div class="row">'+(isHost
           ?'<button class="main" onclick="se(\'click\');hostReturnLobby()">ロビーに戻る</button>'
@@ -1835,6 +1889,10 @@ function hostNowMs(){
 }
 function updateCountdown(){
   if(mode!=="online"||!publicGame||publicGame.phase!=="pick")return;
+  if(publicGame.beginAt&&hostNowMs()>=publicGame.beginAt&&pickUnlockedEpoch!==publicGame.epoch){
+    pickUnlockedEpoch=publicGame.epoch;
+    renderOnlineGame();return;
+  }
   const sec=$("sec"),bar=$("bar");if(!sec||!bar)return;
   if(!publicGame.deadlineAt){sec.textContent=publicGame.time+"秒";bar.style.width="100%";return}
   const remain=Math.max(0,(publicGame.deadlineAt-hostNowMs())/1000);
@@ -1847,14 +1905,21 @@ function startCountdown(){stopCountdown();countdownTimer=setInterval(updateCount
 function stopCountdown(){if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null}}
 function onlineChoose(i){
   const g=publicGame;if(!g||g.phase!=="pick"||myPick!=null)return;
-  if(g.beginAt&&hostNowMs()<g.beginAt)return; /* 開始時刻までは選べない */
+  if(!g.beginAt||hostNowMs()<g.beginAt)return; /* 開始時刻が確定するまでは選べない（ホスト移行直後も同じ） */
   if(!(g.roundPlayerIds||[]).includes(myId))return;
   myPick=i;se("pick");
   renderOnlineGame(); /* 自分の選択だけ印を付けて固定（他人の選択は出さない） */
-  if(isHost)handleHostPick(myId,{pick:i,epoch:g.epoch,round:g.round,sentAt:hostNowMs()});
-  else if(hostConn&&hostConn.open){
-    try{hostConn.send({type:"pick",pick:i,epoch:g.epoch,round:g.round,sentAt:hostNowMs()})}catch(e){}
-  }else toast("ホストに接続できていません。再接続を待ってね");
+  const fail=msg=>{
+    myPick=null;
+    toast(msg||"選択を送れませんでした。もう一度選んでね");
+    if(publicGame&&publicGame.phase==="pick")renderOnlineGame();
+  };
+  if(isHost){
+    if(!handleHostPick(myId,{pick:i,epoch:g.epoch,round:g.round,sentAt:hostNowMs()}))fail();
+  }else if(hostConn&&hostConn.open){
+    try{hostConn.send({type:"pick",pick:i,epoch:g.epoch,round:g.round,sentAt:hostNowMs()})}
+    catch(e){fail()}
+  }else fail("ホストに接続できていません。再接続を待ってから選んでね");
 }
 /* ===== ホスト側の進行 ===== */
 function startHostTick(){stopHostTick();hostTickTimer=setInterval(hostTick,250)}
@@ -1891,7 +1956,7 @@ function hostStartMatch(){
   hostGame={phase:"pick",round:0,rounds:ONLINE_ROUNDS,time:ONLINE_TIME,epoch:0,
     order:shuffle(TOPICS.map((_,i)=>i)).slice(0,ONLINE_ROUNDS),usedTopicIdxs:[],
     topicIdx:null,question:"",options:[],roundPlayerIds:[],picks:{},pickedIds:[],
-    revealed:[],counts:null,gained:null,unanimous:false,soleTop:false,
+    revealed:[],counts:null,gained:null,unanimous:false,soleTop:false,voterCount:0,
     beginAt:null,deadlineAt:null,showAt:0,notice:null,nextNotice:null};
   startHostRound(0,false);
 }
@@ -1910,7 +1975,7 @@ function startHostRound(r,delayDeadline){
   roomState.players.forEach(p=>{if(!p.left)p.joiningNextRound=false});
   g.roundPlayerIds=roomState.players.filter(p=>!p.left).map(p=>p.id);
   g.picks={};g.pickedIds=[];g.revealed=[];g.counts=null;g.gained=null;
-  g.unanimous=false;g.soleTop=false;g.phase="pick";g.epoch++;
+  g.unanimous=false;g.soleTop=false;g.voterCount=0;g.phase="pick";g.epoch++;
   g.notice=g.nextNotice||null;g.nextNotice=null;
   if(delayDeadline){g.beginAt=null;g.deadlineAt=null;g.showAt=0}
   else{
@@ -1923,24 +1988,31 @@ function startHostRound(r,delayDeadline){
   broadcastState();
 }
 function handleHostPick(pid,data){
-  if(!isHost||!hostGame||hostGame.phase!=="pick"||!data)return;
-  if(data.epoch!==hostGame.epoch||data.round!==hostGame.round)return;
+  const reject=()=>{
+    if(pid!==myId&&conns[pid]&&conns[pid].open){
+      try{conns[pid].send({type:"pickRejected",epoch:data?data.epoch:null,round:data?data.round:null})}catch(e){}
+    }
+    return false;
+  };
+  if(!isHost||!hostGame||hostGame.phase!=="pick"||!data)return reject();
+  if(data.epoch!==hostGame.epoch||data.round!==hostGame.round)return reject();
   const p=playerById(pid);
-  if(!p||p.left||!hostGame.roundPlayerIds.includes(pid))return;
+  if(!p||p.left||!hostGame.roundPlayerIds.includes(pid))return reject();
   const pick=data.pick;
-  if(!Number.isInteger(pick)||pick<0||pick>3)return;
+  if(!Number.isInteger(pick)||pick<0||pick>3)return reject();
   /* 締切判定はホスト時刻基準。締切前に押して通信で遅れた選択は
      hostTick の猶予（締切+400ms）内なら受け付け、締切後の選択は
      受け付けない。開始前の選択も受け付けない。 */
   const now=Date.now();
-  if(hostGame.beginAt&&now<hostGame.beginAt-300)return;
+  if(!hostGame.beginAt||now<hostGame.beginAt-300)return reject();
   const sentAt=(typeof data.sentAt==="number"&&isFinite(data.sentAt)&&data.sentAt<=now+250)?data.sentAt:now;
-  if(hostGame.deadlineAt&&(sentAt>hostGame.deadlineAt||now>hostGame.deadlineAt+400))return;
-  if(hostGame.picks[pid]!=null)return;
+  if(hostGame.deadlineAt&&(sentAt>hostGame.deadlineAt||now>hostGame.deadlineAt+400))return reject();
+  if(hostGame.picks[pid]!=null)return true; /* 既に受け付け済み */
   hostGame.picks[pid]=pick;
   if(!hostGame.pickedIds.includes(pid))hostGame.pickedIds.push(pid);
   broadcastState();
   checkPickCompletion();
+  return true;
 }
 function checkPickCompletion(){
   if(!isHost||!hostGame||hostGame.phase!=="pick")return;
@@ -1978,7 +2050,7 @@ function finishHostRound(){
   if(!isHost||!hostGame)return;
   const r=scoreRound(hostGame.roundPlayerIds,hostGame.picks);
   hostGame.counts=r.counts;hostGame.gained=r.gainedMap;
-  hostGame.unanimous=r.unanimous;hostGame.soleTop=r.soleTop;
+  hostGame.unanimous=r.unanimous;hostGame.soleTop=r.soleTop;hostGame.voterCount=r.voterCount;
   hostGame.roundPlayerIds.forEach(id=>{
     const p=playerById(id);if(p&&!p.left)p.score=(p.score||0)+(r.gainedMap[id]||0);
   });
@@ -2025,7 +2097,7 @@ function cleanupPeer(){
 function backToEntry(msg){
   cleanupPeer();
   roomState=null;hostGame=null;publicGame=null;isHost=false;
-  reconnecting=false;clearTimeout(reconnectTimer);hideReconnectBar();
+  reconnecting=false;clearTimeout(reconnectTimer);clearTimeout(takeoverTimer);takeoverTimer=null;hideReconnectBar();
   title(msg||"");
 }
 function makeRoomCode(){
@@ -2075,10 +2147,15 @@ function joinRoomCode(code,attempt){
     homeError("入室がタイムアウトしました。コードとホストの状態を確認してね。")}},15000);
   peer.on("open",()=>{
     if(connectStarted||joined)return;connectStarted=true;
-    connectToHost((ok,errMsg)=>{
-      clearTimeout(timeout);setEntryBusy(false);
-      if(ok){joined=true;toast("入室しました")}
-      else{cleanupPeer();homeError(errMsg||"入室できませんでした。")}
+    connectToHost((ok,errMsg,retryable)=>{
+      clearTimeout(timeout);
+      if(ok){setEntryBusy(false);joined=true;toast("入室しました")}
+      else if(retryable&&attempt<14){
+        cleanupPeer();
+        homeError("再接続しています…（そのまま待ってね）");
+        setTimeout(()=>joinRoomCode(code,attempt+1),2000);
+      }
+      else{setEntryBusy(false);cleanupPeer();homeError(errMsg||"入室できませんでした。")}
     });
   });
   peer.on("error",err=>{
@@ -2098,16 +2175,28 @@ function connectToHost(callback){
   hostConn=conn;
   let done=false;
   const connTimeout=setTimeout(()=>{if(!done){try{conn.close()}catch(e){}finish(false,"ホストに接続できませんでした。コードを確認してね。")}},8000);
-  function finish(ok,msg){if(!done){done=true;clearTimeout(connTimeout);callback(ok,msg)}}
+  function finish(ok,msg,retryable){if(!done){done=true;clearTimeout(connTimeout);callback(ok,msg,retryable)}}
   conn.on("open",()=>{try{conn.send({type:"join",playerId:myId,name:myName,deco:myDeco()})}catch(e){}
     if(conn.syncClock){try{conn.syncClock()}catch(e){}}});
   conn.on("data",data=>{
     if(!data)return;
     if(data.type==="state"){
+      const wasReconnecting=reconnecting;
       reconnecting=false;reconnectTries=0;hideReconnectBar();
+      clearTimeout(takeoverTimer);takeoverTimer=null;
+      /* 再接続の時点で自分の選択がホストに届いていなければ、選び直せるように戻す */
+      if(wasReconnecting&&data.game&&data.game.phase==="pick"
+         &&!(data.game.pickedIds||[]).includes(myId))myPick=null;
       applyOnlineState(data.room,data.game);
       finish(true);
-    }else if(data.type==="joinError")finish(false,data.message);
+    }else if(data.type==="pickRejected"){
+      if(publicGame&&publicGame.phase==="pick"&&data.epoch===publicGame.epoch
+         &&!(publicGame.pickedIds||[]).includes(myId)){
+        myPick=null;
+        toast("選択を受け付けられませんでした。もう一度選んでね");
+        renderOnlineGame();
+      }
+    }else if(data.type==="joinError")finish(false,data.message,data.retryable);
     else if(data.type==="kicked"){finish(false,"部屋から外されました。");backToEntry("部屋から外されました。")}
     else if(data.type==="roomClosed"){finish(false,"部屋が閉じられました。");backToEntry("部屋が閉じられました。")}
     else if(data.type==="hostLeaving")handleHostGone(data.successorId);
@@ -2163,8 +2252,8 @@ function handleJoin(conn,data){
   const pid=String(data.playerId||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,32);
   const name=String(data.name||"").slice(0,12)||"ゲスト";
   if(!pid){try{conn.close()}catch(e){}return}
-  const reject=msg=>{
-    try{conn.send({type:"joinError",message:msg})}catch(e){}
+  const reject=(msg,retryable)=>{
+    try{conn.send({type:"joinError",message:msg,retryable:!!retryable})}catch(e){}
     setTimeout(()=>{try{conn.close()}catch(e){}},300);
   };
   if((roomState.kickedIds||[]).includes(pid)||(roomState.kickedNames||[]).includes(name)){
@@ -2189,8 +2278,10 @@ function handleJoin(conn,data){
     toast(name+"が再接続しました");
     return;
   }
-  if(roomState.phase!=="lobby"){reject("ゲームが始まっている部屋には入室できません。");return}
-  if(roomState.players.length>=MAX_PLAYERS){reject("部屋が満員です（最大"+MAX_PLAYERS+"人）。");return}
+  /* 再読み込み直後は旧接続がまだ切断と判定されておらず、同名の席に
+     戻れないことがある。その場合は自動再試行で切断判定を待つ */
+  if(roomState.phase!=="lobby"){reject("ゲームが始まっている部屋には入室できません。",true);return}
+  if(roomState.players.length>=MAX_PLAYERS){reject("部屋が満員です（最大"+MAX_PLAYERS+"人）。",true);return}
   roomState.players.push({id:pid,name,deco:sanitizeDeco(data.deco),online:true,gachaOpen:false,
     score:0,left:false,joiningNextRound:false,disconnectedAt:null});
   conn._playerId=pid;conns[pid]=conn;
@@ -2230,10 +2321,24 @@ function kickPlayer(pid){
 /* ===== ホスト移行・再接続 ===== */
 function handleHostGone(successorId){
   if(isHost||!roomState||mode!=="online")return;
-  if(successorId===myId)becomeHost();
-  else startReconnect();
+  if(successorId===myId){becomeHost();return}
+  startReconnect();
+  /* 後継者も切断していて部屋コードを立て直せない場合に備え、
+     候補の順番に応じて次点が引き継ぐ（後継者の立て直し猶予を待ってから） */
+  const candidates=roomState.players
+    .filter(p=>p.online&&!p.left&&p.id!==roomState.hostId).map(p=>p.id);
+  if(!candidates.includes(myId))candidates.push(myId);
+  const rank=candidates.indexOf(myId);
+  if(rank>0){
+    clearTimeout(takeoverTimer);
+    takeoverTimer=setTimeout(()=>{
+      takeoverTimer=null;
+      if(!isHost&&roomState&&mode==="online"&&reconnecting)becomeHost();
+    },rank*25000);
+  }
 }
 function becomeHost(){
+  clearTimeout(takeoverTimer);takeoverTimer=null;
   const oldPeer=peer;peer=null;hostConn=null;
   if(oldPeer){try{oldPeer.destroy()}catch(e){}}
   const oldHost=playerById(roomState.hostId);

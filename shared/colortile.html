@@ -30,9 +30,9 @@
   }
   .card {
     --cols: 23; --rows: 15;
-    --bw: min(1080px, calc(100vw - 36px), calc((100dvh - 238px) * var(--cols) / var(--rows)));
+    --bw: max(184px, min(1080px, calc(100vw - 36px), calc((100dvh - 238px) * var(--cols) / var(--rows))));
     /* 盤面幅を列数(23)の倍数に丸め、1マスを整数pxにしてぼやけを防ぐ */
-    --bw: round(down, min(1080px, calc(100vw - 36px), calc((100dvh - 238px) * var(--cols) / var(--rows))), 23px);
+    --bw: max(184px, round(down, min(1080px, calc(100vw - 36px), calc((100dvh - 238px) * var(--cols) / var(--rows))), 23px));
     background: rgba(255,255,255,.94);
     border-radius: 20px;
     box-shadow: 0 14px 40px rgba(20,80,100,.22), inset 0 0 0 2px rgba(255,255,255,.8);
@@ -271,8 +271,8 @@
   @media (max-width: 640px) {
     .wrap { padding: 6px; }
     .card {
-      --bw: min(calc(100vw - 24px), calc((100dvh - 292px) * var(--cols) / var(--rows)));
-      --bw: round(down, min(calc(100vw - 24px), calc((100dvh - 292px) * var(--cols) / var(--rows))), 23px);
+      --bw: max(184px, min(calc(100vw - 24px), calc((100dvh - 292px) * var(--cols) / var(--rows))));
+      --bw: max(184px, round(down, min(calc(100vw - 24px), calc((100dvh - 292px) * var(--cols) / var(--rows))), 23px));
       padding: 10px 10px 10px; gap: 7px; border-radius: 16px;
     }
     .title span { width: 27px; height: 27px; font-size: 16px; border-radius: 7px; }
@@ -288,8 +288,13 @@
   }
   @media (max-height: 560px) {
     .howto { display: none; }
-    .card { --bw: min(1080px, calc(100vw - 36px), calc((100dvh - 196px) * var(--cols) / var(--rows)));
-            --bw: round(down, min(1080px, calc(100vw - 36px), calc((100dvh - 196px) * var(--cols) / var(--rows))), 23px); }
+    .card { --bw: max(184px, min(1080px, calc(100vw - 36px), calc((100dvh - 196px) * var(--cols) / var(--rows))));
+            --bw: max(184px, round(down, min(1080px, calc(100vw - 36px), calc((100dvh - 196px) * var(--cols) / var(--rows))), 23px)); }
+  }
+  @media (max-height: 420px) {
+    body { overflow-y: auto; }
+    .wrap { height: auto; min-height: 100dvh; }
+    .card { max-height: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     .cell.clearing, .stat.time .val.warn, .float-label { animation-duration: .01s; }
@@ -410,8 +415,8 @@
   var audioCtx = null;
   var volume = 0.8;
   try {
-    var savedVol = localStorage.getItem('karatairu-volume');
-    if (savedVol !== null) volume = Math.min(1, Math.max(0, parseFloat(savedVol)));
+    var savedVol = parseFloat(localStorage.getItem('karatairu-volume'));
+    if (isFinite(savedVol)) volume = Math.min(1, Math.max(0, savedVol));
   } catch (e) {}
 
   /* ---------- helpers ---------- */
@@ -510,13 +515,16 @@
 
   /* ---------- volume UI ---------- */
   function syncVolumeUI() {
+    if (!isFinite(volume)) volume = 0.8;
+    volume = Math.min(1, Math.max(0, volume));
     var pct = Math.round(volume * 100);
     $('volRange').value = pct;
     $('volVal').textContent = pct;
     $('soundBtn').classList.toggle('muted', volume <= 0);
   }
   $('volRange').addEventListener('input', function () {
-    volume = parseInt(this.value, 10) / 100;
+    var v = parseInt(this.value, 10) / 100;
+    volume = isFinite(v) ? Math.min(1, Math.max(0, v)) : volume;
     try { localStorage.setItem('karatairu-volume', String(volume)); } catch (e) {}
     syncVolumeUI();
   });

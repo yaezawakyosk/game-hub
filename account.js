@@ -97,7 +97,7 @@
   }
 
   var client = null;
-  var state = { user: null, profile: null, loading: true, busy: false };
+  var state = { user: null, profile: null, loading: true, busy: false, sessionKnown: false };
   var listeners = [];
 
   function emit() {
@@ -164,7 +164,9 @@
   function withTimeout(promise, ms) {
     return new Promise(function (resolve, reject) {
       var timer = setTimeout(function () {
-        reject(new Error('通信がタイムアウトしました。接続を確認して、もう一度押してください'));
+        var err = new Error('通信がタイムアウトしました。接続を確認して、もう一度押してください');
+        err.isTimeout = true;
+        reject(err);
       }, ms);
       Promise.resolve(promise).then(function (v) { clearTimeout(timer); resolve(v); },
         function (e) { clearTimeout(timer); reject(e); });
@@ -245,6 +247,14 @@
      日付が新しい方（同日なら連続日数が大きい方）を取る。base に無い・壊れている
      項目は other から補う（旧形式データの移行で初期値へ戻さない）。
      戻り値は base を書き換えたかどうか。 */
+  /* 未来日付が保存されていると、無料分・ログボが毎日復活してしまう。
+     端末時計が進んでいた／別端末の未来日付がマージで勝つ場合に備え、
+     日付キーは当日までに丸める（不正な形式は null）。 */
+  function clampDateKey(v) {
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+    var today = todayKey();
+    return v > today ? today : v;
+  }
   function numOrNull(v) {
     if (v == null || v === '' || typeof v === 'boolean') return null;
     var n = Number(v);
@@ -295,7 +305,7 @@
     function normBonus(lb) {
       if (!lb || typeof lb !== 'object') return null;
       var streak = Math.floor(Number(lb.streak)) || 0;
-      return { lastDate: typeof lb.lastDate === 'string' ? lb.lastDate : null,
+      return { lastDate: clampDateKey(lb.lastDate),
                streak: (streak >= 1 && streak <= 7) ? streak : 0 };
     }
     var bLb = normBonus(base.loginBonus), oLb = normBonus(other && other.loginBonus);
@@ -303,8 +313,8 @@
     if (oLb && (!bLb || String(oLb.lastDate || '') > String(bLb.lastDate || '') ||
         (oLb.lastDate === bLb.lastDate && oLb.streak > bLb.streak))) winLb = oLb;
     if (winLb) set('loginBonus', winLb);
-    var bFree = typeof base.lastFreeDate === 'string' ? base.lastFreeDate : null;
-    var oFree = other && typeof other.lastFreeDate === 'string' ? other.lastFreeDate : null;
+    var bFree = clampDateKey(base.lastFreeDate);
+    var oFree = other ? clampDateKey(other.lastFreeDate) : null;
     if (oFree && String(oFree) > String(bFree || '')) set('lastFreeDate', oFree);
     else if (base.lastFreeDate !== undefined && base.lastFreeDate !== bFree) set('lastFreeDate', bFree);
     /* 残高・天井など消費で減る項目は、新しい版の値を正とする。
@@ -551,6 +561,8 @@
     notifyCoinsChanged();
   }
   var syncTimer = null;
+  var syncDirty = false;   /* サーバーへ未送信の変更があるか（ログアウト時の待ち判定） */
+  var syncInFlight = 0;
   var syncChain = Promise.resolve(true); /* 同期を直列化し、古い送信が後から上書きしないようにする */
   var syncRetryTimer = null, syncRetryCount = 0;
   var pendingSyncState = null, pendingSyncUid = null; /* localStorage 保存に失敗した状態をメモリから送るための控え（所有者付き） */
@@ -570,9 +582,14 @@
   function syncGachaState() {
     if (DEMO_LOGIN || !state.user || !state.profile) return Promise.resolve(false);
     var uid = state.user.id;
+    syncInFlight++;
     var run = syncChain.then(function () { return syncGachaStateOnce(uid); });
     syncChain = run.catch(function () { return false; });
-    return run;
+    return run.then(function (ok) {
+      syncInFlight--;
+      if (ok && !syncTimer) syncDirty = false;
+      return ok;
+    }, function () { syncInFlight--; return false; });
   }
   function syncGachaStateOnce(uid) {
     if (DEMO_LOGIN || !state.user || state.user.id !== uid || !state.profile) return Promise.resolve(false);
@@ -657,6 +674,7 @@
       .catch(function () { scheduleSyncRetry(uid); return false; });
   }
   function queueSyncGachaState(stateObj) {
+    syncDirty = true;
     if (stateObj && typeof stateObj === 'object' && !Array.isArray(stateObj)) {
       pendingSyncState = cloneObj(stateObj);
       pendingSyncUid = activeDataUser || lsGet(OWNER_KEY) || dataUserId();
@@ -724,9 +742,32 @@
   }
 
   /* validate の例外も含め、必ず Promise の reject として返す
-     （同期例外だと呼び出し側の .catch に届かず、ボタンが無反応に見える） */
+     （同期例外だと呼び出し側の .catch に届かず、ボタンが無反応に見える）。
+     タイムアウトで呼び出し側へ失敗を返した後も裏の処理は監視し続け、
+     後から成功したら成功として扱う（表示更新＋結果通知＋
+     hub-auth-success イベントでモーダル／コインバナー側も追従させる）。 */
+  function notifyAuthSuccess(late) {
+    emit();
+    try {
+      window.dispatchEvent(new CustomEvent('hub-auth-success', { detail: { late: !!late } }));
+    } catch (e) { /* noop */ }
+    if (late) {
+      panelMessage = 'ログインしました';
+      renderPanel();
+      try { if (window.HubAvatar && HubAvatar.toast) HubAvatar.toast('ログインしました'); } catch (e) { /* noop */ }
+    }
+  }
+  function runAuth(opFn) {
+    var timedOut = false;
+    var op = Promise.resolve().then(opFn).then(function () { return state; });
+    op.then(function () { notifyAuthSuccess(timedOut); }, function () { /* 失敗は呼び出し側へ */ });
+    return withTimeout(op, 25000).catch(function (e) {
+      if (e && e.isTimeout) timedOut = true;
+      throw new Error(friendlyError(e));
+    });
+  }
   function signUp(name, password) {
-    return withTimeout(Promise.resolve().then(function () {
+    return runAuth(function () {
       name = validate(name, password);
       return loadSupabase().then(function () {
         return getClient().auth.signUp({
@@ -740,24 +781,33 @@
           throw new Error('アカウントは作られましたが、メール確認が有効なためログインできません。Supabaseダッシュボードで「Confirm email」をオフにしてください');
         }
         state.user = res.data.user;
+        state.sessionKnown = true;
         return fetchProfile().catch(function () { state.profile = null; activateLocalData(state.user.id, null, null); });
-      }).then(function () { emit(); return state; });
-    }), 25000).catch(function (e) { throw new Error(friendlyError(e)); });
+      });
+    });
   }
 
   function signIn(name, password) {
-    return withTimeout(Promise.resolve().then(function () {
+    return runAuth(function () {
       name = validate(name, password);
       return loadSupabase().then(function () {
         return getClient().auth.signInWithPassword({ email: nameToEmail(name), password: password });
       }).then(function (res) {
         if (res.error) throw res.error;
         state.user = res.data.user;
+        state.sessionKnown = true;
         return fetchProfile().catch(function () { state.profile = null; activateLocalData(state.user.id, null, null); });
-      }).then(function () { emit(); return state; });
-    }), 25000).catch(function (e) { throw new Error(friendlyError(e)); });
+      });
+    });
   }
 
+  function clearSessionLocal() {
+    if (syncRetryTimer) { clearTimeout(syncRetryTimer); syncRetryTimer = null; }
+    syncRetryCount = 0;
+    clearActiveData();
+    state.user = null; state.profile = null; state.sessionKnown = true;
+    cacheProfile(); emit();
+  }
   function signOut() {
     if (DEMO_LOGIN) {
       /* デモ終了: demoパラメータを外して通常状態に戻す */
@@ -768,19 +818,81 @@
       } catch (e) { state.user = null; state.profile = null; emit(); }
       return Promise.resolve();
     }
-    return loadSupabase().then(function () { return getClient().auth.signOut(); })
-      .then(function () {
-        if (syncRetryTimer) { clearTimeout(syncRetryTimer); syncRetryTimer = null; }
-        syncRetryCount = 0;
-        pendingSyncState = null; pendingSyncUid = null;
-        clearActiveData();
-        state.user = null; state.profile = null; cacheProfile(); emit();
+    /* 未送信の同期を流さない: 予約済み・送信中の同期があれば完了を待つ。
+       同期に失敗してもログアウト自体は進めるが、理由を呼び出し側へ返して
+       表示させる。データはユーザー別ローカル保存に残るので次回ログインで
+       マージされる（pendingSyncState も所有者付きで残す）。 */
+    var syncFailed = false;
+    var flush = Promise.resolve(true);
+    if (state.user && state.profile && (syncDirty || syncInFlight > 0 || pendingSyncState)) {
+      if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+      flush = withTimeout(syncGachaState(), 10000).catch(function () { return false; });
+    }
+    return flush.then(function (ok) {
+      syncFailed = !ok;
+      var timedOut = false;
+      var op = loadSupabase().then(function () { return getClient().auth.signOut(); })
+        .then(function (res) { if (res && res.error) throw res.error; });
+      /* タイムアウト後に裏でログアウトが完了したら、その時点で表示も合わせる */
+      op.then(function () {
+        if (timedOut && state.user) {
+          clearSessionLocal();
+          try { if (window.HubAvatar && HubAvatar.toast) HubAvatar.toast('ログアウトしました'); } catch (e) { /* noop */ }
+        }
+      }, function () { /* noop */ });
+      return withTimeout(op, 15000).catch(function (e) {
+        if (e && e.isTimeout) timedOut = true;
+        throw new Error(friendlyError(e));
       });
+    }).then(function () {
+      if (!syncFailed) { pendingSyncState = null; pendingSyncUid = null; syncDirty = false; }
+      clearSessionLocal();
+      if (syncFailed) {
+        throw new Error('ログアウトしましたが、データの同期に失敗しました。データはこの端末に残っているので、次回ログイン時に同期されます');
+      }
+    });
   }
 
   var initPromise = null;
+  var authListenerRegistered = false;
+  /* 認証変化の監視は初期化の成否によらず一度だけ登録する。
+     別タブでのログアウト／ユーザー切替や、開いたままのセッション失効を
+     onChange 経由で各画面（ガチャのガード等）へ伝えるため。 */
+  function ensureAuthListener() {
+    if (DEMO_LOGIN || authListenerRegistered) return;
+    loadSupabase().then(function () {
+      if (authListenerRegistered) return;
+      authListenerRegistered = true;
+      getClient().auth.onAuthStateChange(function (_event, session) {
+        var nextUser = (session && session.user) || null;
+        if (!nextUser && _event === 'SIGNED_OUT' && !state.user) {
+          state.sessionKnown = true; emit(); return;
+        }
+        if ((nextUser && nextUser.id) !== (state.user && state.user.id)) {
+          state.user = nextUser;
+          state.sessionKnown = true;
+          if (!nextUser) {
+            /* ログアウト／失効: 展開中データを退避してから未ログイン表示へ */
+            clearActiveData();
+            state.profile = null; cacheProfile(); emit();
+            return;
+          }
+          withTimeout(fetchProfile(), 8000)
+            .catch(function () { state.profile = null; if (state.user) activateLocalData(state.user.id, null, null); })
+            .then(emit);
+        }
+      });
+    }).catch(function () { /* 次回 init で再試行 */ });
+  }
   function init() {
-    if (initPromise) return initPromise;
+    if (initPromise) {
+      /* 別タブでユーザーが切り替わっていたら、古い結果を使い回さず再確認する */
+      var cached = getCachedProfile();
+      var cachedId = DEMO_LOGIN ? 'demo' : (cached && cached.id) || null;
+      var knownId = (state.user && state.user.id) || null;
+      if (state.loading || cachedId === knownId) return initPromise;
+      initPromise = null;
+    }
     initPromise = initOnce();
     return initPromise;
   }
@@ -788,30 +900,40 @@
     if (DEMO_LOGIN) {
       state.user = { id: 'demo', user_metadata: { name: 'デモ' } };
       state.profile = demoProfile();
+      state.sessionKnown = true;
       activateLocalData('demo', null, null);
       state.loading = false;
       emit();
       return Promise.resolve(state);
     }
+    ensureAuthListener();
     /* セッション確認やプロフィール取得が返ってこないと、呼び出し側が
-       「ログインを確認中」のまま固まるため、必ず時間切れで終わらせる */
+       「ログインを確認中」のまま固まるため、必ず時間切れで終わらせる。
+       ただしタイムアウトは「未ログイン確定」ではないので、その場合は
+       initPromise を破棄して次回 init() で再確認できるようにする
+       （sessionKnown=false のまま返す。ガチャ側の確認待ち10秒と合わせ、
+       セッション確認は9秒で打ち切る）。 */
+    var sessionChecked = false;
     return withTimeout(loadSupabase().then(function () {
       return getClient().auth.getSession();
-    }), 12000).then(function (res) {
+    }), 9000).then(function (res) {
+      sessionChecked = true;
+      state.sessionKnown = true;
       state.user = (res.data && res.data.session && res.data.session.user) || null;
+      if (!state.user) {
+        /* セッション失効・別タブログアウト後: キャッシュ表示を残さない */
+        clearActiveData();
+        state.profile = null; cacheProfile();
+        return null;
+      }
       return withTimeout(fetchProfile(), 8000).catch(function () { state.profile = null; if (state.user) activateLocalData(state.user.id, null, null); });
     }).then(function () {
       state.loading = false; emit();
-      getClient().auth.onAuthStateChange(function (_event, session) {
-        var nextUser = (session && session.user) || null;
-        if ((nextUser && nextUser.id) !== (state.user && state.user.id)) {
-          state.user = nextUser;
-          withTimeout(fetchProfile(), 8000).catch(function () { state.profile = null; if (state.user) activateLocalData(state.user.id, null, null); }).then(emit);
-        }
-      });
+      if (!sessionChecked || (state.user && !state.profile)) initPromise = null;
       return state;
     }).catch(function () {
       state.loading = false; emit();
+      initPromise = null; /* タイムアウト後は再確認できるようにする */
       return state;
     });
   }
@@ -853,7 +975,7 @@
     /* 旧初期値30000の強制リセットは撤去（正当に貯めたコインを更新で減らさない） */
     if (numOrNull(g.gems) == null) g.gems = 1000;
     if (!Array.isArray(g.coinAwards)) g.coinAwards = [];
-    if (awardId && g.coinAwards.indexOf(awardId) >= 0) return false;
+    if (awardId && g.coinAwards.indexOf(awardId) >= 0) return 'already';
     g.gems = numOrNull(g.gems) + amount;
     if (awardId) g.coinAwards.push(awardId); /* 切り捨てると古い配布が再加算されうるので残す */
     g.updatedAt = Math.max(Date.now(), (numOrNull(g.updatedAt) || 0) + 1);
@@ -880,12 +1002,17 @@
     amount = Number(amount);
     if ([10, 50, 100, 150, 200, 250].indexOf(amount) < 0) /* 10はファイブボンバー失敗時 */ return Promise.resolve(false);
     return init().then(function () {
-      if (DEMO_LOGIN) { activateLocalData('demo', null, null); return applyCoinAward(amount, awardId); }
+      if (DEMO_LOGIN) { activateLocalData('demo', null, null); return !!applyCoinAward(amount, awardId); }
       if (!state.user) return false; /* 未ログインは対象外 */
       var ready = state.profile ? Promise.resolve() : fetchProfile().catch(function () { return null; });
       return ready.then(function () {
         if (!state.profile) return false;
-        if (!applyCoinAward(amount, awardId)) return false;
+        var applied = applyCoinAward(amount, awardId);
+        if (!applied) return false;
+        if (applied === 'already') return true; /* 配布済み＝受取成功として扱う */
+        /* ローカル加算が済めば受取成功。サーバー同期が失敗しても
+           再試行タイマーと次回ログイン時のマージで送られるため、
+           ここで失敗扱いにして二重加算の余地を作らない。 */
         return syncGachaState().then(function () { return true; });
       });
     }).catch(function () { return false; });
@@ -897,7 +1024,7 @@
     var ready = DEMO_LOGIN ? Promise.resolve() : fetchProfile();
     return ready.then(function () {
       if (!state.profile) throw new Error('ログインしてください');
-      if (state.profile.last_daily_claim === todayKey()) {
+      if (clampDateKey(state.profile.last_daily_claim) === todayKey()) {
         throw new Error('今日のデイリーコインはもう受け取り済みです');
       }
       var balance = getCoinBalance();
@@ -1474,8 +1601,9 @@
         .catch(function (e) { setBusy(false, friendlyError(e)); });
     });
     on('gh-logout', function () {
-      setBusy(true, '');
-      signOut().then(function () { lastResult = null; setBusy(false, 'ログアウトしました'); });
+      setBusy(true, 'ログアウト中…');
+      signOut().then(function () { lastResult = null; setBusy(false, 'ログアウトしました'); })
+        .catch(function (e) { lastResult = null; setBusy(false, friendlyError(e)); });
     });
     on('gh-daily', function () {
       setBusy(true, '');

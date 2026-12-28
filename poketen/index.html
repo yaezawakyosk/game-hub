@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261228a"></script>
+<script src="../shared/peerjs.min.js?v=20261228d"></script>
+<script src="../shared/room-peer.js?v=20261228d"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -190,7 +190,8 @@
   .winner-label{ text-align:center; font-weight:900; letter-spacing:.2em; color:var(--muted); margin:14px 0 0; }
   .winner-name{
     text-align:center; font-family:"M PLUS Rounded 1c",sans-serif; font-weight:800; line-height:1.3;
-    font-size:clamp(34px,8vw,56px); margin:6px 0 4px; color:var(--red);
+    font-size:clamp(28px,7.5vw,56px); margin:6px 0 4px; color:var(--red);
+    max-width:100%; overflow-wrap:anywhere; word-break:break-word;
     animation:pop-in .55s .2s both cubic-bezier(.2,1.6,.4,1);
   }
   @media (max-width:640px){
@@ -516,11 +517,11 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261223c">
-<script src="../shared/deco.js?v=20261223c"></script>
-<script src="../shared/hub-avatar.js?v=20261226l"></script>
-<script src="../account.js?v=20261227a"></script>
-<script src="../shared/coin-award.js?v=20261223c"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228d">
+<script src="../shared/deco.js?v=20261228d"></script>
+<script src="../shared/hub-avatar.js?v=20261228d"></script>
+<script src="../account.js?v=20261228d"></script>
+<script src="../shared/coin-award.js?v=20261228d"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
 .members[hidden]{display:none!important}
@@ -1260,7 +1261,7 @@ var me = {
   name:"", id:null, isHost:false, roomCode:"",
   peer:null, hostConn:null, backup:null, migrating:false,
   mySecret:"", mySalt:"", secretSent:false,
-  myAnswer:null, myAnswerQ:-1, revealSent:false,
+  myAnswer:null, myAnswerQ:-1, revealSent:false, secretSentAt:0, answerSentAt:0, pendingCheckGuess:null, commitResendKey:"", answerResendKey:"",
   state:null
 };
 try {
@@ -1293,7 +1294,10 @@ var host = {
   reveals:{},         // childId -> {name, verified, disconnected}
   childGuesses:{},    // guesserId -> {targetId:ポケモン名}（他の子の予想。結果発表まで非公開）
   disconnectTimers:{},// playerId -> 切断後30秒の退室タイマー
-  rejoinableIds:{}    // 退室扱い後に再入室できる playerId -> 名前
+  rejoinableIds:{},   // 退室扱い後に再入室できる playerId -> 名前
+  roundStartScores:null, // ラウンド開始時点のスコア（親切断でやり直すとき戻す）
+  reenteredSecrets:{},   // 秘密を再入力した子（公開時のverifiedを落とす）
+  pendingEarlyActions:[], pendingEarlyTimer:null // beginAt前に届いた操作の保留
 };
 /* 切断後30秒は席・ポイント・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
    同じ部屋コードで再入室できる（ポイント初期化・次のラウンドから参加）。 */
@@ -1805,7 +1809,8 @@ function broadcast(){
   if (succ && host.conns[succ] && host.conns[succ].open){
     try {
       host.conns[succ].send({ type:"backup", state:snapshot, priv:{
-        commitments:host.commitments, pendingAnswers:host.pendingAnswers, reveals:host.reveals, childGuesses:host.childGuesses, rejoinableIds:host.rejoinableIds
+        commitments:host.commitments, pendingAnswers:host.pendingAnswers, reveals:host.reveals, childGuesses:host.childGuesses, rejoinableIds:host.rejoinableIds,
+        roundStartScores:host.roundStartScores, reenteredSecrets:host.reenteredSecrets
       }});
     } catch(e){}
   }
@@ -1824,6 +1829,8 @@ function resetRoundFields(){
   G.secretDone = []; G.questions = []; G.currentQ = null;
   G.decided = {}; G.revealDone = []; G.results = null;
   host.commitments = {}; host.pendingAnswers = {}; host.reveals = {}; host.childGuesses = {};
+  host.reenteredSecrets = {}; host.pendingEarlyActions = [];
+  if (host.pendingEarlyTimer){ clearTimeout(host.pendingEarlyTimer); host.pendingEarlyTimer = null; }
   cpuSecrets = {}; cpuChildGuessed = {};
   if (cpuTimer){ clearTimeout(cpuTimer); cpuTimer = null; cpuTimerKey = ""; }
 }
@@ -1833,8 +1840,36 @@ function setupRound(){
   if (!playerById(G, G.parentId) || !playerById(G, G.parentId).connected) G.parentId = active[0].id;
   G.activeIds = active.map(function(p){ return p.id; });
   G.childIds = G.activeIds.filter(function(id){ return id !== G.parentId; });
+  if (!G.childIds.length) return false;
   resetRoundFields();
+  /* やり直し時に得点を二重化しないため、開始時点のスコアを控える */
+  host.roundStartScores = JSON.parse(JSON.stringify(G.scores || {}));
   G.lastParentId = G.parentId;
+  return true;
+}
+function restoreRoundStartScores(){
+  if (host.roundStartScores) G.scores = JSON.parse(JSON.stringify(host.roundStartScores));
+}
+/* 子が0人になったラウンドは中止して自動復旧する（秘密入力で詰まない） */
+function abortRoundIfNoChildren(){
+  if (!me.isHost || !G) return false;
+  if (["secret","question","final","reveal","parentReveal"].indexOf(G.phase) < 0) return false;
+  if (G.childIds && G.childIds.length) return false;
+  restoreRoundStartScores();
+  if (parentRevealTimer){ clearTimeout(parentRevealTimer); parentRevealTimer = null; }
+  activatePendingPlayers();
+  G.activeIds = []; G.childIds = []; G.rouletteCandidates = [];
+  resetRoundFields();
+  if (connectedPlayers().length >= MIN_PLAYERS){
+    G.parentCandidates = parentCandidateIds();
+    if (!G.parentCandidates.length) G.parentCandidates = [me.id];
+    G.phase = "parentPick";
+  } else {
+    G.phase = "lobby"; G.round = 1; G.totalRounds = null;
+    G.parentCandidates = [me.id];
+  }
+  stampBeginAt();
+  broadcast();
   return true;
 }
 /* 親エリアにいる接続中のプレイヤー */
@@ -1911,20 +1946,38 @@ function setVerdict(childId, correct, disconnected){
   d.verdictAt = Date.now(); /* 判定演出の同時開始の基準（ホスト時刻） */
   stampBeginAt(); /* 演出開始まで盤面の○/×更新も待たせて先バレを防ぐ */
 }
-/* 公開フェーズで、切断済みの子は「正解扱い」で自動確定させる */
+/* 公開フェーズで、切断済みの子は「正解扱い」で自動確定させる。
+   childIds から消さないので結果行は残る */
 function settleDisconnectedReveals(){
+  if (!G || G.phase !== "reveal") return;
   G.childIds.forEach(function(cid){
     if (G.revealDone.indexOf(cid) >= 0) return;
     var p = playerById(G, cid);
     if (p && !p.connected){
       host.reveals[cid] = { name:"", verified:false, disconnected:true };
       G.revealDone.push(cid);
+      if (G.decided[cid] && G.decided[cid].correct === null) setVerdict(cid, true, true);
     }
   });
 }
+/* 最終回答の判定待ちで切断した子は、正解扱いで即時確定させる */
+function settleDisconnectedVerdicts(){
+  if (!G) return false;
+  var changed = false;
+  Object.keys(G.decided || {}).forEach(function(cid){
+    var d = G.decided[cid];
+    var p = playerById(G, cid);
+    if (d && d.correct === null && p && !p.connected){
+      setVerdict(cid, true, true);
+      changed = true;
+    }
+  });
+  if (changed) advance();
+  return changed;
+}
 /* 回答・判定のたびに進行を進める */
 function advance(){
-  if (!G.childIds.length) return;
+  if (!G.childIds.length){ abortRoundIfNoChildren(); return; }
   var unresolved = undecidedIds(G);
   if (!unresolved.length){
     G.currentQ = null; host.pendingAnswers = {};
@@ -1934,6 +1987,7 @@ function advance(){
     if (allKnown && (G.phase === "question" || G.phase === "final")){
       G.phase = "reveal";
       stampBeginAt();
+      settleDisconnectedReveals();
       finishRevealIfReady();
     }
     return;
@@ -1981,6 +2035,7 @@ function recordGuess(childId, guess, stage){
 /* 全員の公開がそろったら、公開名から○/×を再計算して確定する。
    途中判定と食い違う場合は再計算を正としてスコアを自動修正する。 */
 function finishRevealIfReady(){
+  settleDisconnectedReveals();
   var allIn = G.childIds.every(function(id){ return G.revealDone.indexOf(id) >= 0; });
   if (!allIn || G.phase !== "reveal") return;
   G.results = G.childIds.map(function(cid){
@@ -2007,7 +2062,7 @@ function finishRevealIfReady(){
     });
     return {
       childId:cid, answer:rev.name, guess:d.guess, correct:correct,
-      stage:d.stage, verified:!!rev.verified,
+      stage:d.stage, verified:!!rev.verified && !host.reenteredSecrets[cid],
       corrected:corrected, disconnected:!!rev.disconnected || !!d.disconnected,
       parentPoints:parentPoints, childPoints:childPoints,
       childGuesses:Object.keys(host.childGuesses).filter(function(gid){
@@ -2030,6 +2085,21 @@ function handleAction(senderId, msg){
   if (!sender || !sender.connected) return;
   var isParent = senderId === G.parentId;
   var isChild = G.childIds.indexOf(senderId) >= 0;
+  /* 開始時刻（beginAt）前の操作を無言で捨てない。短時間だけ保留し、
+     開始時刻に再判定する（入力済み表示とホスト受付を食い違わせない） */
+  if (["commit","question","answer","finalGuesses"].indexOf(msg.type) >= 0
+      && G.beginAt && Date.now() < G.beginAt && G.beginAt - Date.now() <= 3000){
+    var earlyKey = senderId + ":" + msg.type;
+    host.pendingEarlyActions = host.pendingEarlyActions.filter(function(a){ return a.key !== earlyKey; });
+    host.pendingEarlyActions.push({ key:earlyKey, senderId:senderId, msg:msg });
+    if (host.pendingEarlyTimer) clearTimeout(host.pendingEarlyTimer);
+    host.pendingEarlyTimer = setTimeout(function(){
+      host.pendingEarlyTimer = null;
+      var queued = host.pendingEarlyActions; host.pendingEarlyActions = [];
+      queued.forEach(function(a){ handleAction(a.senderId, a.msg); });
+    }, G.beginAt - Date.now() + 5);
+    return;
+  }
 
   switch (msg.type){
     case "setSetting": // 部屋設定。ホストだけ・ロビーでのみ変更可、全員に同期
@@ -2078,15 +2148,25 @@ function handleAction(senderId, msg){
       break;
 
     case "commit": // 名前は送られない。ハッシュだけ
-      if (G.phase !== "secret" || !isChild || Date.now() < (G.beginAt || 0)) return;
+      if (!isChild) return;
       if (typeof msg.commitment !== "string" || msg.commitment.length > 200) return;
-      if (G.secretDone.indexOf(senderId) >= 0) return;
+      var alreadyCommitted = G.secretDone.indexOf(senderId) >= 0;
+      if (alreadyCommitted && !msg.recommit) return;
+      if (!alreadyCommitted && G.phase !== "secret") return;
+      if (alreadyCommitted && ["secret","question","final"].indexOf(G.phase) < 0) return;
+      /* 再読み込み等で秘密を失った場合の再入力を許可する。
+         commitment不一致のまま詰まらせず、再入力したことは公開時に示す */
+      if (alreadyCommitted) host.reenteredSecrets[senderId] = true;
       host.commitments[senderId] = msg.commitment;
-      G.secretDone.push(senderId);
-      if (G.childIds.every(function(id){ return G.secretDone.indexOf(id) >= 0; })){
+      if (!alreadyCommitted) G.secretDone.push(senderId);
+      if (G.phase === "secret" && G.childIds.length &&
+          G.childIds.every(function(id){ return G.secretDone.indexOf(id) >= 0; })){
         G.phase = "question"; G.currentQ = null; stampBeginAt();
       }
       broadcast();
+      if (G.decided[senderId] && G.decided[senderId].correct === null){
+        requestVerdict(senderId, G.decided[senderId].guess);
+      }
       break;
 
     case "question":
@@ -2119,6 +2199,8 @@ function handleAction(senderId, msg){
       if (!cg) return;
       if (!host.childGuesses[senderId]) host.childGuesses[senderId] = {};
       host.childGuesses[senderId][msg.targetId] = cg;
+      /* 後継者バックアップへ子の予想を載せるため、状態が変わらなくても配信する */
+      broadcast();
       break;
 
     case "finalGuesses": // 質問終了後、未確定の全員分を一括回答
@@ -2132,6 +2214,14 @@ function handleAction(senderId, msg){
       }
       targets.forEach(function(cid){
         G.decided[cid] = { guess:canon[cid], correct:null, stage:"final", resolved:true };
+      });
+      advance();
+      broadcast();
+      targets.forEach(function(cid){
+        var tp = playerById(G, cid);
+        if (G.decided[cid].correct === null && tp && !tp.connected){
+          setVerdict(cid, true, true);
+        }
       });
       advance();
       broadcast();
@@ -2154,6 +2244,7 @@ function handleAction(senderId, msg){
       var rname = canonicalPokemon(msg.name);
       var rsalt = String(msg.salt || "").slice(0, 64);
       if (!rname) return;
+      if (msg.reentered) host.reenteredSecrets[senderId] = true;
       verifyCommitment(host.commitments[senderId], rname, rsalt).then(function(verified){
         if (G.phase !== "reveal" || G.revealDone.indexOf(senderId) >= 0) return;
         host.reveals[senderId] = { name:rname, verified:verified };
@@ -2304,9 +2395,41 @@ function enterGameScreen(){
   $("btn-copy-code").style.display = soloMode ? "none" : "";
   window.scrollTo(0, 0);
 }
+function secretStorageKey(state){
+  var st = state || me.state;
+  if (!me.roomCode || !st) return "";
+  return "poketen-secret:" + me.roomCode + ":" + me.id + ":" + st.round + ":" + (st.parentId || "");
+}
+function saveMySecret(state){
+  try {
+    var key = secretStorageKey(state);
+    if (key && me.mySecret) sessionStorage.setItem(key, JSON.stringify({
+      secret:me.mySecret, salt:me.mySalt, sent:!!me.secretSent
+    }));
+  } catch(e){}
+}
+function clearSavedSecret(state){
+  try { var key = secretStorageKey(state); if (key) sessionStorage.removeItem(key); } catch(e){}
+}
+function restoreMySecret(state){
+  if (me.mySecret || !state || state.childIds.indexOf(me.id) < 0) return false;
+  try {
+    var key = secretStorageKey(state);
+    if (!key) return false;
+    var raw = sessionStorage.getItem(key);
+    if (!raw) return false;
+    var saved = JSON.parse(raw);
+    if (!saved || !canonicalPokemon(saved.secret)) return false;
+    me.mySecret = canonicalPokemon(saved.secret);
+    me.mySalt = String(saved.salt || "");
+    me.secretSent = !!saved.sent && state.secretDone.indexOf(me.id) >= 0;
+    return true;
+  } catch(e){ return false; }
+}
 function resetMyRoundSecrets(){
-  me.mySecret = ""; me.mySalt = ""; me.secretSent = false;
-  me.myAnswer = null; me.myAnswerQ = -1; me.revealSent = false;
+  me.mySecret = ""; me.mySalt = ""; me.secretSent = false; me.secretSentAt = 0;
+  me.myAnswer = null; me.myAnswerQ = -1; me.revealSent = false; me.pendingCheckGuess = null;
+  me.commitResendKey = ""; me.answerResendKey = "";
   ui.confirmGuess = null; ui.confirmFinal = null; ui.confirmContinue = false;
   ui.error = ""; ui.myChildGuesses = {}; ui.showHints = false; ui.drafts = {}; ui.seenVerdicts = {}; ui.overlayQueue = [];
 }
@@ -2315,6 +2438,41 @@ var lastSeenRoundPhase = "";
 function noteState(state){
   var key = state.round + ":" + state.phase;
   if (state.phase === "secret" && lastSeenRoundPhase !== key) resetMyRoundSecrets();
+  /* 結果・ロビーでは秘密は不要。前試合の秘密を次試合で復元しない */
+  if (state.phase === "result" || state.phase === "finalResult" || state.phase === "lobby"){
+    clearSavedSecret(state);
+  }
+  /* 再読み込み後も sessionStorage から秘密を復元する */
+  restoreMySecret(state);
+  var iAmChildState = state.childIds.indexOf(me.id) >= 0;
+  if (iAmChildState && state.phase === "secret" && state.secretDone.indexOf(me.id) < 0){
+    /* ホスト未受領なら送信済みフラグを戻し、保存済み秘密は再送する */
+    if (me.secretSent && Date.now() - (me.secretSentAt || 0) > 1500) me.secretSent = false;
+    if (!me.secretSent && me.mySecret && me.mySalt){
+      var commitKey = state.round + ":" + state.parentId + ":" + (state.beginAt || 0);
+      if (me.commitResendKey !== commitKey){
+        me.commitResendKey = commitKey;
+        var secretToSend = me.mySecret, saltToSend = me.mySalt;
+        makeCommitment(secretToSend, saltToSend).then(function(commitment){
+          me.secretSent = true; me.secretSentAt = Date.now(); saveMySecret(state);
+          sendAction({ type:"commit", commitment:commitment });
+        });
+      }
+    }
+  }
+  if (iAmChildState && state.phase === "reveal" && state.revealDone.indexOf(me.id) < 0){
+    me.revealSent = false; /* 未受領なら公開を再送できるようにする */
+  }
+  if (iAmChildState && state.phase === "question" && state.currentQ
+      && state.currentQ.answeredBy.indexOf(me.id) < 0
+      && me.myAnswer && me.myAnswerQ === state.questions.length + 1
+      && Date.now() - (me.answerSentAt || 0) > 1500){
+    var answerKey = state.round + ":" + me.myAnswerQ + ":" + state.currentQ.text;
+    if (me.answerResendKey !== answerKey){
+      me.answerResendKey = answerKey;
+      sendAction({ type:"answer", answer:me.myAnswer });
+    }
+  }
   /* 待ち時間サブゲームは、フェーズが変わったときだけでなく、親の
      最終回答が入った瞬間（判定待ちで phase はまだ final）にも閉じる。
      判定演出・答え合わせがサブゲームの裏で進んで見逃すのを防ぐ。
@@ -2530,6 +2688,14 @@ function onGuestMessage(conn, msg){
     if (existing && G.decided[pid] && G.decided[pid].correct === null){
       requestVerdict(pid, G.decided[pid].guess);
     }
+    if (existing && G.phase === "reveal" && G.childIds.indexOf(pid) >= 0
+        && G.revealDone.indexOf(pid) < 0){
+      sendTo(pid, { type:"requestReveal", round:G.round });
+    }
+    if (existing && G.phase === "secret" && G.childIds.indexOf(pid) >= 0
+        && G.secretDone.indexOf(pid) < 0){
+      sendTo(pid, { type:"requestCommit", round:G.round });
+    }
     return;
   }
   var senderId = host.connPid[conn.peer];
@@ -2541,6 +2707,20 @@ function hostKickPlayer(id, skipConfirm){
   var p = playerById(G, id);
   if (!p) return;
   if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
+  /* 公開待ち・判定待ちの子は結果行を残したまま即時確定する */
+  if (G.childIds.indexOf(id) >= 0
+      && (G.phase === "reveal" || (G.decided[id] && G.decided[id].correct === null))){
+    cancelDisconnectTimer(id);
+    try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
+    delete host.conns[id];
+    p.connected = false; p.gachaOpen = false; p.kicked = true;
+    settleDisconnectedVerdicts();
+    settleDisconnectedReveals();
+    if (G.phase === "reveal") finishRevealIfReady();
+    advance();
+    broadcast();
+    return;
+  }
   cancelDisconnectTimer(id);
   try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
   delete host.conns[id];
@@ -2567,7 +2747,9 @@ function hostKickPlayer(id, skipConfirm){
     return;
   }
   if (wasParent){
-    /* 親がいなくなったラウンドは、新しい親でやり直す */
+    /* 親がいなくなったラウンドは、新しい親でやり直す。
+       途中で付いた得点を戻して二重化を防ぐ */
+    restoreRoundStartScores();
     var active = connectedPlayers();
     if (active.length < MIN_PLAYERS){ G.phase = "lobby"; broadcast(); return; }
     G.parentCandidates = [active[0].id];
@@ -2575,12 +2757,14 @@ function hostKickPlayer(id, skipConfirm){
     broadcast();
     return;
   }
+  if (abortRoundIfNoChildren()) return;
   if (G.phase === "secret" && G.childIds.length &&
       G.childIds.every(function(cid){ return G.secretDone.indexOf(cid) >= 0; })){
     G.phase = "question"; G.currentQ = null; stampBeginAt();
   } else {
+    settleDisconnectedVerdicts();
     advance();
-    if (G.phase === "reveal") finishRevealIfReady();
+    if (G.phase === "reveal"){ settleDisconnectedReveals(); finishRevealIfReady(); }
   }
   broadcast();
 }
@@ -2596,6 +2780,9 @@ function onGuestDisconnect(conn){
   if (!p) return;
   p.connected = false; p.gachaOpen = false;
   scheduleDisconnectExpiry(pid);
+  /* 公開待ち・最終回答判定待ちは30秒待たず、結果行を残して即時確定 */
+  settleDisconnectedVerdicts();
+  if (G.phase === "reveal"){ settleDisconnectedReveals(); finishRevealIfReady(); }
   broadcast();
 }
 
@@ -2628,6 +2815,9 @@ function becomeHost(attempt){
     host.reveals = me.backup.priv.reveals || {};
     host.childGuesses = me.backup.priv.childGuesses || {};
     host.rejoinableIds = me.backup.priv.rejoinableIds || {};
+    host.roundStartScores = me.backup.priv.roundStartScores || null;
+    host.reenteredSecrets = me.backup.priv.reenteredSecrets || {};
+    host.pendingEarlyActions = [];
     host.disconnectTimers = {};
     host.conns = {}; host.connPid = {};
     G.hostId = me.id;
@@ -2641,7 +2831,49 @@ function becomeHost(attempt){
     /* 旧ホストを含む切断中の人は、引き継ぎ時点から30秒復帰を待つ */
     G.players.forEach(function(p){ if (!p.connected && !isCpuId(p.id)) scheduleDisconnectExpiry(p.id); });
     showBanner("ホストが切断したため、あなたがホストを引き継ぎました。");
+    /* 自分の送信済みフラグをホスト状態と照合して戻す */
+    if (G.childIds.indexOf(me.id) >= 0){
+      if (G.phase === "secret" && G.secretDone.indexOf(me.id) < 0) me.secretSent = false;
+      if (G.phase === "reveal" && G.revealDone.indexOf(me.id) < 0) me.revealSent = false;
+    }
+    settleDisconnectedVerdicts();
+    if (G.phase === "reveal"){ settleDisconnectedReveals(); finishRevealIfReady(); }
     broadcast();
+    if (abortRoundIfNoChildren()) return;
+    /* 未受領の判定・公開・commit を再送要求する */
+    Object.keys(G.decided || {}).forEach(function(cid){
+      if (G.decided[cid] && G.decided[cid].correct === null){
+        var cp = playerById(G, cid);
+        if (cp && cp.connected) requestVerdict(cid, G.decided[cid].guess);
+      }
+    });
+    if (G.phase === "reveal"){
+      G.childIds.forEach(function(cid){
+        if (G.revealDone.indexOf(cid) >= 0) return;
+        if (cid === me.id){ me.revealSent = false; maybeAutoReveal(G); }
+        else {
+          var rp = playerById(G, cid);
+          if (rp && rp.connected) sendTo(cid, { type:"requestReveal", round:G.round });
+        }
+      });
+    }
+    if (G.phase === "secret"){
+      G.childIds.forEach(function(cid){
+        if (G.secretDone.indexOf(cid) >= 0) return;
+        if (cid === me.id){
+          me.secretSent = false;
+          if (me.mySecret && me.mySalt){
+            makeCommitment(me.mySecret, me.mySalt).then(function(commitment){
+              me.secretSent = true; me.secretSentAt = Date.now(); saveMySecret(G);
+              handleAction(me.id, { type:"commit", commitment:commitment });
+            });
+          }
+        } else {
+          var sp = playerById(G, cid);
+          if (sp && sp.connected) sendTo(cid, { type:"requestCommit", round:G.round });
+        }
+      });
+    }
     scheduleParentReveal(); /* ルーレット中なら残り時間で自動遷移を再予約 */
   });
   peer.on("error", function(){
@@ -2674,8 +2906,31 @@ function connectToHost(onWelcome, onFail){
     } else if (msg.type === "backup"){
       me.backup = { state:msg.state, priv:msg.priv };
     } else if (msg.type === "checkGuess"){
-      var correct = !!me.mySecret && canonicalPokemon(me.mySecret) === canonicalPokemon(msg.guess);
-      sendAction({ type:"verdict", correct:correct });
+      if (!me.mySecret){
+        /* 秘密が失われている間は誤判定を返さず、再入力後に判定する */
+        me.pendingCheckGuess = msg.guess;
+        restoreMySecret(me.state);
+        if (me.mySecret){
+          var restoredCorrect = canonicalPokemon(me.mySecret) === canonicalPokemon(msg.guess);
+          me.pendingCheckGuess = null;
+          sendAction({ type:"verdict", correct:restoredCorrect });
+        } else {
+          ui.error = "秘密のポケモンを再入力してください";
+          render();
+        }
+      } else {
+        var correct = canonicalPokemon(me.mySecret) === canonicalPokemon(msg.guess);
+        sendAction({ type:"verdict", correct:correct });
+      }
+    } else if (msg.type === "requestReveal"){
+      me.revealSent = false;
+      restoreMySecret(me.state);
+      if (me.state) { render(); maybeAutoReveal(me.state); }
+    } else if (msg.type === "requestCommit"){
+      me.secretSent = false; me.commitResendKey = "";
+      restoreMySecret(me.state);
+      if (me.state) noteState(me.state);
+      render();
     }
   });
   conn.on("close", function(){
@@ -3036,7 +3291,24 @@ function decidedLinesHtml(s){
   return html + '</div>';
 }
 function hostToolsHtml(s){
-  return "";
+  if (!me.isHost) return "";
+  var targets = s.players.filter(function(p){ return p.id !== me.id && !isCpuId(p.id); });
+  if (!targets.length) return "";
+  return '<div class="host-tools" style="margin-top:18px;border-top:2px dashed var(--line);padding-top:12px;">' +
+    '<p class="small" style="margin:0 0 8px;">ホスト操作</p>' +
+    targets.map(function(p){
+      return '<span style="display:inline-flex;gap:6px;align-items:center;margin:0 8px 8px 0;">' +
+        esc(p.name) + (p.connected ? "" : '<span class="tag-off">接続切れ</span>') +
+        '<button class="kick-btn" data-kick="' + esc(p.id) + '">キック</button></span>';
+    }).join("") + '</div>';
+}
+function secretRestoreHtml(s){
+  return '<div class="confirm-box" style="margin-top:18px;">' +
+    '<p class="big">秘密のポケモンを再入力してください</p>' +
+    '<p class="small">再読み込みなどで秘密が失われたため、もう一度入力すると進行できます。</p>' +
+    '<div class="form-row"><div class="grow">' + pokemonInputHtml("restore-secret-input", "例：ピカチュウ") + '</div>' +
+    '<button class="btn btn-red" data-action="restore-secret">決定</button></div>' +
+    (ui.error ? '<p class="error-text">' + esc(ui.error) + '</p>' : '') + '</div>';
 }
 function waitingHtml(text){
   return '<div class="waiting"><p class="big">' + esc(text) + '</p>' +
@@ -3157,6 +3429,8 @@ function phaseHtml(s){
           
           (!p.connected ? '<span class="tag-off">接続切れ</span>' : '') +
           (p.gachaOpen ? '<span class="tag-off">ガチャ中</span>' : '') +
+          (me.isHost && p.id !== me.id && !isCpuId(p.id)
+            ? '<button class="kick-btn" data-kick="' + esc(p.id) + '">キック</button>' : '') +
           '</li>';
       }).join("") + '</ul>';
     html += roleAreasHtml(s);
@@ -3184,13 +3458,18 @@ function phaseHtml(s){
       var candP = (s.parentCandidates || []).filter(function(id){
         var p = playerById(s, id); return p && p.connected;
       }).length;
+      var countP = s.players.filter(function(p){ return p.connected; }).length;
+      var canDecide = candP >= 1 && countP >= MIN_PLAYERS && !s.players.some(function(p){ return p.gachaOpen; });
       htmlP += '<button class="btn btn-green btn-block" style="margin-top:22px;min-height:60px;font-size:19px" data-action="decide-parent" ' +
-        (candP >= 1 ? "" : "disabled") + '>' +
-        (candP >= 2 ? "ルーレットで親を決める" : candP === 1 ? "この親で開始" : "親エリアに1人以上入ってください") + '</button>';
+        (canDecide ? "" : "disabled") + '>' +
+        (s.players.some(function(p){ return p.gachaOpen; }) ? "ガチャを開いている人がいます"
+          : countP < MIN_PLAYERS ? "あと" + (MIN_PLAYERS - countP) + "人必要です（2人から開始できます）"
+          : candP < 1 ? "親エリアに1人以上入ってください"
+          : candP >= 2 ? "ルーレットで親を決める" : "この親で開始") + '</button>';
     } else {
       htmlP += waitingHtml("親決めを待っています");
     }
-    return htmlP;
+    return htmlP + hostToolsHtml(s);
   }
 
   if (s.phase === "parentReveal"){
@@ -3218,12 +3497,12 @@ function phaseHtml(s){
     } else {
       htmlR += waitingHtml("まもなく開始");
     }
-    return htmlR;
+    return htmlR + hostToolsHtml(s);
   }
 
   if (s.phase === "secret"){
     var html2 = "";
-    if (iAmChild && !me.secretSent){
+    if (iAmChild && !me.secretSent && s.secretDone.indexOf(me.id) < 0){
       html2 += '<p class="role-guide child">あなたは子です。ポケモンを決めて、質問に正確に答えてください</p>' +
         '<h2 class="phase-title">あなたのポケモン</h2>' +
         '<div class="form-row"><div class="grow">' + pokemonInputHtml("secret-input", "例：ピカチュウ") + '</div>' +
@@ -3233,6 +3512,8 @@ function phaseHtml(s){
         secretPreviewHtml(ui.drafts["secret-input"] || "") + '</div>' +
         (ui.error ? '<p class="error-text">' + esc(ui.error) + '</p>' : '') +
         '<p class="small" style="margin-top:14px;">正式名称のみ。ひらがなで打つと候補が出ます</p>';
+    } else if (iAmChild && !me.mySecret){
+      html2 += secretRestoreHtml(s);
     } else if (iAmChild){
       html2 += myPokemonCardHtml() + waitingHtml("全員の入力待ち");
     } else {
@@ -3249,8 +3530,12 @@ function phaseHtml(s){
     if (s.currentQ){
       html3 += '<div class="question-banner"><div class="qnum">Q' + qnum + '</div>' +
         '<div class="qtext">' + esc(s.currentQ.text) + '</div></div>';
+      if (iAmChild && !me.mySecret && s.secretDone.indexOf(me.id) >= 0){
+        html3 += secretRestoreHtml(s);
+      }
       if (iAmChild && !isResolved(s, me.id)){
-        var answered = s.currentQ.answeredBy.indexOf(me.id) >= 0;
+        var answered = s.currentQ.answeredBy.indexOf(me.id) >= 0
+          || (me.myAnswer && me.myAnswerQ === qnum);
         html3 += '<div class="answers">' + ANSWERS.map(function(a){
           var chosen = answered && me.myAnswer === a.key && me.myAnswerQ === qnum;
           return '<button class="ans-btn ' + a.cls + (chosen ? " chosen" : "") +
@@ -3287,6 +3572,7 @@ function phaseHtml(s){
     var html4 = '<h2 class="phase-title">最終回答</h2>' + progressHtml(s);
     if (iAmChild && me.mySecret) html4 += myPokemonCardHtml();
     html4 += decidedLinesHtml(s);
+    if (iAmChild && !me.mySecret && s.secretDone.indexOf(me.id) >= 0) html4 += secretRestoreHtml(s);
     var rest = undecidedIds(s);
     if (iAmParent && rest.length && ui.confirmFinal){
       html4 += '<div class="confirm-box" style="margin-top:18px;">' +
@@ -3330,7 +3616,8 @@ function phaseHtml(s){
   if (s.phase === "reveal"){
     var html5 = '<h2 class="phase-title">答え合わせ</h2>' + decidedLinesHtml(s);
     if (iAmChild && me.mySecret) html5 += myPokemonCardHtml();
-    html5 += waitingHtml("公開中");
+    if (iAmChild && !me.mySecret && s.revealDone.indexOf(me.id) < 0) html5 += secretRestoreHtml(s);
+    else html5 += waitingHtml("公開中");
     return html5 + hostToolsHtml(s);
   }
 
@@ -3375,7 +3662,7 @@ function phaseHtml(s){
     } else {
       html6 += waitingHtml("次のラウンド待ち");
     }
-    return html6;
+    return html6 + hostToolsHtml(s);
   }
 
   if (s.phase === "finalResult"){
@@ -3396,7 +3683,7 @@ function phaseHtml(s){
     } else {
       htmlF += waitingHtml("ホストの選択待ち");
     }
-    return htmlF;
+    return htmlF + hostToolsHtml(s);
   }
 
   return waitingHtml("読み込み中");
@@ -3496,6 +3783,7 @@ function maybeAutoReveal(s){
   if (s.phase !== "reveal") return;
   if (s.childIds.indexOf(me.id) < 0) return;
   if (me.revealSent || s.revealDone.indexOf(me.id) >= 0) return;
+  if (!me.mySecret) restoreMySecret(s);
   if (!me.mySecret) return;
   me.revealSent = true;
   sendAction({ type:"reveal", name:me.mySecret, salt:me.mySalt });
@@ -3624,10 +3912,11 @@ $("phase-panel").addEventListener("click", function(e){
     btn.disabled = true;
     me.mySecret = canon;
     me.mySalt = randomSalt();
+    saveMySecret(s);
     makeCommitment(canon, me.mySalt).then(function(commitment){
-      me.secretSent = true;
+      me.secretSent = true; me.secretSentAt = Date.now(); saveMySecret(s);
       ui.error = ""; delete ui.drafts["secret-input"];
-      sendAction({ type:"commit", commitment:commitment }); // 名前・saltは送らない
+      sendAction({ type:"commit", commitment:commitment, recommit:!!(s && s.secretDone.indexOf(me.id) >= 0) }); // 名前・saltは送らない
       render();
     });
   } else if (action === "toggle-hints"){
@@ -3638,16 +3927,56 @@ $("phase-panel").addEventListener("click", function(e){
     render();
     var qi = $("question-input");
     if (qi){ qi.value = btn.getAttribute("data-text"); qi.focus(); }
+  } else if (action === "restore-secret"){
+    var restoreInput = $("restore-secret-input");
+    var restoreCanon = canonicalPokemon(restoreInput ? restoreInput.value : "");
+    if (!restoreCanon){
+      ui.error = "正式名称を選んでください";
+      render();
+      var rel = $("restore-secret-input");
+      if (rel){ rel.focus(); updateSuggest(rel); }
+      return;
+    }
+    btn.disabled = true;
+    me.mySecret = restoreCanon;
+    me.mySalt = randomSalt();
+    me.secretSent = true; me.secretSentAt = Date.now(); saveMySecret(s);
+    ui.error = ""; delete ui.drafts["restore-secret-input"];
+    if (s && s.phase === "reveal"){
+      me.revealSent = true;
+      sendAction({ type:"reveal", name:restoreCanon, salt:me.mySalt, reentered:true });
+    } else {
+      makeCommitment(restoreCanon, me.mySalt).then(function(commitment){
+        sendAction({ type:"commit", commitment:commitment, recommit:true });
+      });
+      if (me.pendingCheckGuess){
+        var pendingGuess = me.pendingCheckGuess; me.pendingCheckGuess = null;
+        sendAction({ type:"verdict", correct:canonicalPokemon(me.mySecret) === canonicalPokemon(pendingGuess) });
+      }
+    }
+    render();
   } else if (action === "ask"){
     var q = $("question-input");
     var text = q.value.trim();
     if (!text){ q.focus(); return; }
+    if (s && s.beginAt && hostNow() < s.beginAt){
+      ui.error = "まもなく開始します。少し待ってから質問してください";
+      render();
+      var q2 = $("question-input");
+      if (q2){ q2.value = text; q2.focus(); }
+      return;
+    }
     q.value = "";
     ui.showHints = false;
     sendAction({ type:"question", text:text });
   } else if (action === "answer"){
+    var answerQ = s ? s.questions.length + 1 : -1;
+    /* 二重クリックで表示だけ逆にならないよう、最初の選択で固定する */
+    if (me.myAnswer && me.myAnswerQ === answerQ) return;
+    if (s && s.currentQ && s.currentQ.answeredBy.indexOf(me.id) >= 0) return;
     me.myAnswer = btn.getAttribute("data-key");
-    me.myAnswerQ = s ? s.questions.length + 1 : -1;
+    me.myAnswerQ = answerQ;
+    me.answerSentAt = Date.now(); me.answerResendKey = "";
     sendAction({ type:"answer", answer:me.myAnswer });
     render();
   } else if (action === "submit-final"){
@@ -3670,6 +3999,11 @@ $("phase-panel").addEventListener("click", function(e){
     hideSuggests();
     render();
   } else if (action === "confirm-final"){
+    if (s && s.beginAt && hostNow() < s.beginAt){
+      ui.error = "まもなく開始します。少し待ってから回答してください";
+      render();
+      return;
+    }
     var cf = ui.confirmFinal;
     ui.confirmFinal = null;
     if (cf){ ui.drafts = {}; sendAction({ type:"finalGuesses", guesses:cf }); }
@@ -3691,12 +4025,15 @@ $("phase-panel").addEventListener("click", function(e){
     sendAction({ type:"reveal", name:me.mySecret, salt:me.mySalt });
     render();
   } else if (action === "next-round"){
+    clearSavedSecret(s);
     resetMyRoundSecrets();
     sendAction({ type:"nextRound" });
   } else if (action === "rematch"){
+    clearSavedSecret(s);
     resetMyRoundSecrets();
     sendAction({ type:"rematch" });
   } else if (action === "back-lobby"){
+    clearSavedSecret(s);
     resetMyRoundSecrets();
     sendAction({ type:"backToLobby" });
   }
@@ -3729,8 +4066,8 @@ $("phase-panel").addEventListener("click", function(e){
   function pauseFrame(){
     /* Pause the game inside the frame too, so it does not keep
        falling (or keep voicing) behind the PokeHunt screen. */
-    try{ frame.contentWindow.postMessage({type:"poketen-minigame-pause"},"*"); }catch(e){}
-    try{ frame.contentWindow.postMessage({type:"colortile-pause"},"*"); }catch(e){}
+    try{ frame.contentWindow.postMessage({type:"poketen-minigame-pause"},window.location.origin); }catch(e){}
+    try{ frame.contentWindow.postMessage({type:"colortile-pause"},window.location.origin); }catch(e){}
   }
   window.closeMiniGame=function(){
     testOpen=false; /* TEST-ONLY */
@@ -3746,8 +4083,8 @@ $("phase-panel").addEventListener("click", function(e){
       /* 同じサブゲームを開き直すときは一時停止を解除する。
          カラータイルはタイマーが続きから再開し、暇つぶしは
          一時停止画面の「つづける」を押せるようになる */
-      try{ frame.contentWindow.postMessage({type:"colortile-resume"},"*"); }catch(e){}
-      try{ frame.contentWindow.postMessage({type:"poketen-minigame-resume"},"*"); }catch(e){}
+      try{ frame.contentWindow.postMessage({type:"colortile-resume"},window.location.origin); }catch(e){}
+      try{ frame.contentWindow.postMessage({type:"poketen-minigame-resume"},window.location.origin); }catch(e){}
     }
     ov.classList.add("open"); btnEl.blur();
   }
@@ -3760,8 +4097,8 @@ $("phase-panel").addEventListener("click", function(e){
     if(typeof finalAnswerDone==="function"&&finalAnswerDone(st)) return false;
     return true;
   }
-  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261223c",btn); });
-  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261223c",ctBtn); });
+  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261228d",btn); });
+  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261228d",ctBtn); });
   /* TEST-ONLY START: 入室画面のテスト入口（本番公開前に削除する）。
      本編と同じオーバーレイ・同じURLで開くので、子の待ち時間と
      同じ画面・同じ再開／一時停止の動きを確認できる。 */
@@ -3769,8 +4106,8 @@ $("phase-panel").addEventListener("click", function(e){
     el.addEventListener("click",function(){
       testOpen=true;
       openMini(el.getAttribute("data-test-mini")==="colortile"
-        ? "../shared/colortile.html?v=20261223c"
-        : "minigame.html?v=20261223c", el);
+        ? "../shared/colortile.html?v=20261228d"
+        : "minigame.html?v=20261228d", el);
     });
   });
   /* TEST-ONLY END */
