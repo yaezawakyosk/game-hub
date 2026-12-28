@@ -136,6 +136,7 @@ input[type="text"]:focus{border-color:var(--gold2);box-shadow:0 0 0 4px rgba(232
 .code-input{text-transform:uppercase;letter-spacing:.35em;text-align:center;font-size:22px!important}
 .btn{border:none;border-radius:14px;padding:12px 24px;font:inherit;font-weight:900;font-size:17px;min-height:52px;display:inline-flex;align-items:center;justify-content:center}
 .btn:active{transform:translateY(2px)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .btn-green{background:#1f9d63;color:#fff;box-shadow:0 5px 0 #11663e}
 .btn-blue{background:#2f7de1;color:#fff;box-shadow:0 5px 0 #1c56a3}
 .btn-yellow{background:#ffd95e;color:#4e2c10;box-shadow:0 5px 0 #c79500}
@@ -1372,6 +1373,7 @@ body.answer-reveal #timer,body.answer-reveal #quitBtn{display:none}
   color:#fff3d6;font-weight:900;font-size:16px;padding:4px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.answer-reveal #revealHint{display:grid;place-items:center}
 .slot.revealable{cursor:pointer}
+.slot.reveal-waiting{cursor:default}
 .slot .peekHint{flex:none;font-size:11px;font-weight:900;letter-spacing:.04em;color:#ffe9d2;background:rgba(214,58,47,.88);border:1px solid rgba(255,217,160,.85);border-radius:999px;padding:2px 9px;white-space:nowrap}
 body[data-pattern="a"] .slot.revealable{border-style:dashed;border-left-style:solid}
 body[data-pattern="a"] .slot.revealable .nm2.hidden .nmTxt{color:#ffd9a0}
@@ -2234,7 +2236,7 @@ let settings={order:"points",special:false,end:"immediate",games:5,quit:true};
 let round=0,matchThemes=[],theme=null,alive=[],roundOrder=[],used=new Set(),opened=new Set(),turnPos=0,busy=false;
 let quitSet=new Set(),deadSet=new Set(),retiredSet=new Set(),pendingSet=new Set(),openedBy={},answeredCount=[],bonusDone=false,roundOver=false;
 let specialRounds=[];let matchBoards=[],tiebreakBoard=null;
-let peeked=new Set(),answerReveal=false,revealNextAction=null;
+let peeked=new Set(),answerReveal=false,revealNextAction=null,revealNextLabel="",answerRevealPending=false,revealPendingRanks=new Set();
 let totalScore=[],roundScore=[],gamePts=[],gameDobon=[],bonusCount=[];
 let prevThemeTitles=new Set(),initialOrder=[];
 let isSpecial=false,specialUsed=false,currentDecoys=[],candNames=[];
@@ -2438,7 +2440,8 @@ function renderBoard(){
     const hiddenCount=entries.length-visibleCount;
     const cls=visibleCount===entries.length?"open":visibleCount>0?"partial":"closed";
     const just=entries.some(t=>t[0]===justOpened)?"just":"";
-    const revealable=answerReveal&&hiddenCount>0;
+    const revealable=answerReveal&&hiddenCount>0&&isHost;
+    const revealWaiting=answerReveal&&hiddenCount>0&&!isHost;
     let hintShown=false;
     const names=entries.map(t=>{
       if(opened.has(t[0]))
@@ -2453,7 +2456,7 @@ function renderBoard(){
     const slotValue=visibleCount>0&&entries[0][1]
       ?`<span class="vl slotValue">${esc(entries[0][1])}</span>`:"";
     const attrs=revealable?` tabindex="0" role="button" aria-label="${r}位の答えを見る"`:"";
-    html+=`<div class="slot ${cls} ${just} ${entries.length>1?"tie":""} ${revealable?"revealable":""}" data-rank="${r}"${attrs}><span class="rk">${r}位</span><div class="names">${names}</div>${slotValue}${visibleCount>0?`<span class="meta"><span class="pts">${pts}pt</span></span>`:""}${entries.length>1?`<span class="tieBadge">同率${entries.length}</span>`:""}</div>`;
+    html+=`<div class="slot ${cls} ${just} ${entries.length>1?"tie":""} ${revealable?"revealable":revealWaiting?"reveal-waiting":""}" data-rank="${r}"${attrs}><span class="rk">${r}位</span><div class="names">${names}</div>${slotValue}${visibleCount>0?`<span class="meta"><span class="pts">${pts}pt</span></span>`:""}${entries.length>1?`<span class="tieBadge">同率${entries.length}</span>`:""}</div>`;
   }
   $("board").innerHTML=html;
   fitAll();
@@ -2468,35 +2471,71 @@ function hiddenRankCount(){
   }
   return n;
 }
-function syncOverlayBtn(){const b=$("againBtn");if(!isHost&&b.style.display!=="none"){b.disabled=true;b.dataset.label=b.textContent;b.textContent="ホスト待ち…";}else{b.disabled=false;}}
+/* 進行操作（答えを見る／次のゲームへ／結果へ／タイブレーク開始／
+   もう一度／ロビーに戻る）はホストだけ。ゲスト側は暗くして押せなくし、
+   ホストの操作がアクションで全員へ届く。 */
+function syncOverlayBtn(){
+  const b=$("againBtn");
+  if(!isHost){
+    if(b.style.display!=="none"){
+      if(b.textContent!=="ホスト待ち…")b.dataset.label=b.textContent;
+      b.disabled=true;b.textContent="ホスト待ち…";
+    }
+  }else{
+    b.disabled=false;
+    if(b.textContent==="ホスト待ち…"&&b.dataset.label)b.textContent=b.dataset.label;
+  }
+  $("peekBtn").disabled=!isHost;
+  const next=$("revealNextBtn");
+  next.disabled=!isHost;
+  next.textContent=isHost?(revealNextLabel||next.textContent):"ホスト待ち…";
+  const again=$("btn-again"),lobby=$("btn-to-lobby");
+  again.disabled=!isHost;again.textContent=isHost?"もう一度":"ホスト待ち…";
+  lobby.disabled=!isHost;lobby.textContent=isHost?"ロビーに戻る":"ホスト待ち…";
+}
 function offerAnswerReveal(nextLabel,nextAction){
+  revealNextLabel=nextLabel;revealNextAction=nextAction;
   const btn=$("peekBtn");
   const can=!!theme&&hiddenRankCount()>0;
   btn.style.display=can?"":"none";
-  btn.onclick=can?()=>enterAnswerReveal(nextLabel,nextAction):null;
+  btn.onclick=can?()=>requestAnswerReveal():null;
   syncOverlayBtn();
+}
+function requestAnswerReveal(){
+  if(!isHost||answerReveal||answerRevealPending||!theme||hiddenRankCount()<=0)return;
+  answerRevealPending=true;
+  $("peekBtn").disabled=true;$("againBtn").disabled=true;
+  hostBroadcastAction({kind:"answerReveal"});
 }
 function revealHintText(left){
   if(!left)return "全部開いたよ";
+  if(!isHost)return `ホストが答えを開くよ（あと${left}枠）`;
   return window.innerWidth<=640
     ?`伏せた枠をクリックで答え（あと${left}枠）`
     :`伏せた枠をクリックすると答えが見られるよ（あと${left}枠）`;
 }
 function enterAnswerReveal(nextLabel,nextAction){
-  answerReveal=true;revealNextAction=nextAction;
+  answerReveal=true;answerRevealPending=false;revealNextLabel=nextLabel;revealNextAction=nextAction;
   document.body.classList.add("answer-reveal");
   $("overlay").classList.remove("show");
-  $("revealNextBtn").textContent=nextLabel;
+  syncOverlayBtn();
   document.querySelectorAll(".cand").forEach(b=>b.disabled=true);
   setEventMsg("");
   $("revealHint").textContent=revealHintText(hiddenRankCount());
   renderBoard();renderPlayers();updateQuitBtn();
 }
 function exitAnswerReveal(){
-  answerReveal=false;revealNextAction=null;
+  answerReveal=false;answerRevealPending=false;revealNextAction=null;revealNextLabel="";revealPendingRanks.clear();
   document.body.classList.remove("answer-reveal");
 }
 function revealRank(r){
+  /* 伏せ枠を開くのもホストだけ。開いた結果は全員へ配信する */
+  if(!isHost||!answerReveal||!theme||revealPendingRanks.has(r))return;
+  revealPendingRanks.add(r);
+  hostBroadcastAction({kind:"revealRank",rank:r});
+}
+function applyRevealRank(r){
+  revealPendingRanks.delete(r);
   if(!answerReveal||!theme)return;
   let changed=false;
   theme.top.forEach((t,i)=>{
@@ -2922,8 +2961,7 @@ function showResult(championIdx,note){
   }).join("");
   $("resultTable").innerHTML=`<table class="final g${gamePts.length}">${head}${rows}</table>`;
   $("resultCoin").innerHTML=(window.HubCoins&&roomState&&roomState.coinAward)?HubCoins.html(roomState.coinAward):"";
-  $("btn-again").disabled=!isHost;$("btn-again").textContent=isHost?"もう一度":"ホスト待ち…";
-  $("btn-to-lobby").disabled=!isHost;$("btn-to-lobby").textContent=isHost?"ロビーに戻る":"ホスト待ち…";
+  syncOverlayBtn();
   if(roomState)roomState.phase="result";
   showScreen("screen-result");
   sWin();
@@ -3266,6 +3304,8 @@ function executeAction(action,seq){
     tiebreak.positions[pIdx]=action.pos;tiebreak.nomIdx++;
     $("againBtn").style.display="";nominateNext(beginAt);
   }
+  else if(action.kind==="answerReveal"){if(revealNextAction)enterAnswerReveal(revealNextLabel,revealNextAction);}
+  else if(action.kind==="revealRank"){applyRevealRank(action.rank);}
   else if(action.kind==="nextRound"){exitAnswerReveal();$("overlay").classList.remove("show");if(roomState)roomState.players.forEach(p=>{p.joiningNextRound=false;});round++;startRound(beginAt);}
   else if(action.kind==="rejoin"){applyRejoin(action);}
   else if(action.kind==="reconnect"){applyReconnect(action);}
@@ -3355,7 +3395,8 @@ function makeSnapshot(){
     initialOrder,isSpecial,specialUsed,specialRounds,matchBoards,tiebreakBoard,currentDecoys,candNames,
     tiebreak:tiebreak?{participants:tiebreak.participants,score:tiebreak.score,themeTitle:tiebreak.theme.title,nominators:tiebreak.nominators,positions:tiebreak.positions,nomIdx:tiebreak.nomIdx}:null,
     screen:document.querySelector(".screen.active")?document.querySelector(".screen.active").id:"screen-lobby",
-    overlay:$("overlay").classList.contains("show")?{title:$("ovTitle").textContent,sub:$("ovSub").innerHTML,againText:$("againBtn").textContent,againDisplay:$("againBtn").style.display}:null,
+    peeked:[...peeked],answerReveal,revealNextLabel,
+    overlay:($("overlay").classList.contains("show")||answerReveal)?{title:$("ovTitle").textContent,sub:$("ovSub").innerHTML,againText:$("againBtn").textContent==="ホスト待ち…"?($("againBtn").dataset.label||"次へ"):$("againBtn").textContent,againDisplay:$("againBtn").style.display,show:$("overlay").classList.contains("show")}:null,
     result:document.getElementById("screen-result").classList.contains("active")?{title:$("resultTitle").textContent,sub:$("resultSub").textContent,table:$("resultTable").innerHTML}:null,
     /* 時刻同期の引き継ぎ: 締切・演出終了・適用待ちアクション（ホスト時刻） */
     sync:{turnBeginAt,turnDeadlineAt,introBeginAt,introEndsAt,introKind,busyUntilAt,
@@ -3381,7 +3422,7 @@ function applySnapshotInner(snap){
   myIdx=Math.max(0,PLAYERS.findIndex(p=>p.id===myId));
   round=snap.round;matchThemes=snap.matchThemeTitles.map(t=>THEMES.find(x=>x.title===t)).filter(Boolean);
   theme=snap.themeTitle?THEMES.find(t=>t.title===snap.themeTitle):null;
-  alive=snap.alive;roundOrder=snap.roundOrder;used=new Set(snap.used);opened=new Set(snap.opened);
+  alive=snap.alive;roundOrder=snap.roundOrder;used=new Set(snap.used);opened=new Set(snap.opened);peeked=new Set(snap.peeked||[]);
   turnPos=snap.turnPos;quitSet=new Set(snap.quitSet);deadSet=new Set(snap.deadSet);retiredSet=new Set(snap.retiredSet);pendingSet=new Set(snap.pendingSet||[]);roundOver=!!snap.roundOver;
   openedBy=snap.openedBy;answeredCount=snap.answeredCount;bonusDone=snap.bonusDone;
   totalScore=snap.totalScore;roundScore=snap.roundScore;gamePts=snap.gamePts;gameDobon=snap.gameDobon;bonusCount=snap.bonusCount;
@@ -3400,7 +3441,7 @@ function applySnapshotInner(snap){
     $("resultTitle").textContent=snap.result.title;$("resultSub").textContent=snap.result.sub;
     $("resultTable").innerHTML=snap.result.table;
     $("resultCoin").innerHTML=(window.HubCoins&&roomState.coinAward)?HubCoins.html(roomState.coinAward):"";
-    $("btn-again").disabled=!isHost;$("btn-to-lobby").disabled=!isHost;
+    syncOverlayBtn();
     showScreen("screen-result");return;
   }
   showScreen("screen-game");
@@ -3416,12 +3457,16 @@ function applySnapshotInner(snap){
   renderBoard();renderPlayers();updateQuitBtn();
   if(snap.overlay){
     $("ovTitle").textContent=snap.overlay.title;$("ovSub").innerHTML=snap.overlay.sub;
-    $("againBtn").textContent=snap.overlay.againText;$("againBtn").style.display=snap.overlay.againDisplay;
+    $("againBtn").textContent=snap.overlay.againText;$("againBtn").dataset.label=snap.overlay.againText;$("againBtn").style.display=snap.overlay.againDisplay;
     /* 進行ボタンはホストのみ。押すと次の状態はアクションで届く */
     $("againBtn").onclick=()=>{if(isHost)hostAdvanceFromOverlay();};
-    syncOverlayBtn();
-    offerAnswerReveal(snap.overlay.againText,()=>{if(isHost)hostAdvanceFromOverlay();});
-    $("overlay").classList.add("show");
+    offerAnswerReveal(snap.revealNextLabel||snap.overlay.againText,()=>{if(isHost)hostAdvanceFromOverlay();});
+    if(snap.answerReveal){
+      enterAnswerReveal(snap.revealNextLabel||snap.overlay.againText,()=>{if(isHost)hostAdvanceFromOverlay();});
+    }else if(snap.overlay.show!==false){
+      syncOverlayBtn();
+      $("overlay").classList.add("show");
+    }
     return;
   }
   if(tiebreak&&tiebreak.nomIdx<tiebreak.nominators.length){nominateNext(hostNow());return;}
@@ -3788,7 +3833,7 @@ function becomeHost(){
   })();
   if(roomState.phase==="lobby")renderLobby();
   syncOverlayBtn();
-  $("btn-again").disabled=false;$("btn-to-lobby").disabled=false;
+  if(answerReveal&&theme){renderBoard();$("revealHint").textContent=revealHintText(hiddenRankCount());}
 }
 function startReconnect(){
   if(reconnecting)return;
@@ -3893,10 +3938,10 @@ $("board").addEventListener("keydown",e=>{
   if(slot){e.preventDefault();revealRank(+slot.dataset.rank);}
 });
 $("revealNextBtn").onclick=()=>{
+  if(!isHost)return;
   const action=revealNextAction;
   exitAnswerReveal();
-  if(isHost&&action)action();
-  else if(!isHost){$("overlay").classList.add("show");syncOverlayBtn();toast("ホスト待ち…");}
+  if(action)action();
 };
 $("btn-to-lobby").onclick=()=>{if(!isHost)return;sTap();hostAdvance("lobby",{});};
 $("btn-again").onclick=()=>{if(!isHost)return;sTap();hostAdvance("again",{});};
