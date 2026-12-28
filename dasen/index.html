@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261228f"></script>
-<script src="../shared/room-peer.js?v=20261228f"></script>
+<script src="../shared/peerjs.min.js?v=20261228g"></script>
+<script src="../shared/room-peer.js?v=20261228g"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -425,11 +425,11 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228f">
-<script src="../shared/deco.js?v=20261228f"></script>
-<script src="../shared/hub-avatar.js?v=20261228f"></script>
-<script src="../account.js?v=20261228f"></script>
-<script src="../shared/coin-award.js?v=20261228f"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228g">
+<script src="../shared/deco.js?v=20261228g"></script>
+<script src="../shared/hub-avatar.js?v=20261228g"></script>
+<script src="../account.js?v=20261228g"></script>
+<script src="../shared/coin-award.js?v=20261228g"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
 </head>
 <body>
@@ -1436,8 +1436,47 @@ function hostAdvancePhase(){
   }
   hostReveal();
 }
-function hostForceAdvance(){
-  if (!me.isHost) return;
+/* 「強制的に進める」は通常進行では出さない。必須の人が切断中で未完了のまま
+   進行が止まっているときだけ出す（接続中の人が考えている間は出さない。
+   切断者は30秒の復帰待ち・キックでも進むので、これは待ちを短くする手段）。
+   打順予想モードでは監督だけが進められる：
+   - 投票中は監督が未発表なので、出すと監督が漏れるため誰にも出さない
+   - 監督が組み立て中（arrange）は監督の提出で進むので誰にも出さない
+     （監督が切断した場合は30秒期限切れ・キックでラウンド無効になる）
+   - 予想中（guess）は、切断した予想者がいて止まっているときだけ監督に出す
+   他のモードはホストだけ。表示側とホスト側の判定で同じ関数を使う */
+function forceAdvanceBlockers(state){
+  if (!state || (state.phase!=="vote" && state.phase!=="arrange" && state.phase!=="guess")) return [];
+  var requiredIds, doneIds;
+  if (state.phase==="vote"){
+    requiredIds = state.players.filter(function(p){ return !p.pendingJoin; })
+      .map(function(p){ return p.id; });
+    doneIds = state.votedIds || [];
+  } else if (state.mode==="guess" && state.phase==="arrange"){
+    requiredIds = state.repId ? [state.repId] : [];
+    doneIds = state.submittedIds || [];
+  } else if (state.mode==="guess" && state.phase==="guess"){
+    requiredIds = state.players.filter(function(p){ return !p.pendingJoin && p.id!==state.repId; })
+      .map(function(p){ return p.id; });
+    doneIds = state.submittedIds || [];
+  } else {
+    requiredIds = state.players.filter(function(p){ return !p.pendingJoin; })
+      .map(function(p){ return p.id; });
+    doneIds = state.submittedIds || [];
+  }
+  return state.players.filter(function(p){
+    return requiredIds.indexOf(p.id) >= 0
+      && doneIds.indexOf(p.id) < 0
+      && !p.connected && !p.isCpu;
+  });
+}
+function canForceAdvance(state, pid){
+  if (!state || !pid || !forceAdvanceBlockers(state).length) return false;
+  if (state.mode==="guess") return state.phase==="guess" && pid===state.repId;
+  return pid===state.hostId;
+}
+function hostForceAdvance(pid){
+  if (!me.isHost || !canForceAdvance(G, pid)) return;
   if (host.decideTimer){ clearTimeout(host.decideTimer); host.decideTimer = null; }
   if (host.revealTimer){ clearTimeout(host.revealTimer); host.revealTimer = null; }
   if (G.phase==="vote"){ hostDecideGenre(); return; }
@@ -1580,7 +1619,7 @@ function hostHandleAction(pid, msg){
     broadcast();
   }
   else if (msg.type==="start" && pid===me.id){ hostStartGame(); }
-  else if (msg.type==="force" && pid===me.id){ hostForceAdvance(); }
+  else if (msg.type==="force"){ hostForceAdvance(pid); }
   else if (msg.type==="startArrange" && pid===me.id){ hostStartArrange(); }
   else if (msg.type==="next" && pid===me.id){ hostNext(); }
   else if (msg.type==="lobby" && pid===me.id){ hostBackToLobby(); }
@@ -2398,7 +2437,7 @@ function sidePanelHtml(state){
     }
     html += '</div>';
   });
-  if (me.isHost && (state.phase==="vote" || state.phase==="arrange" || state.phase==="guess")){
+  if (canForceAdvance(state, me.id)){
     html += '<div class="submit-row" style="margin-top:14px"><button class="btn btn-yellow" id="btn-force">強制的に進める</button></div>';
   }
   if (state.mode==="allmatch"){
@@ -2859,8 +2898,8 @@ document.addEventListener("click", function(e){
   var kickBtn = e.target.closest ? e.target.closest("[data-kick]") : null;
   if (kickBtn){ hostKickPlayer(kickBtn.dataset.kick); return; }
   var forceBtn = e.target.closest ? e.target.closest("#btn-force") : null;
-  if (forceBtn && me.isHost){
-    if (window.confirm("未完了の人がいても強制的に進めますか？")) sendAction({ type:"force" });
+  if (forceBtn){
+    if (window.confirm("切断中の人が未完了でも強制的に進めますか？")) sendAction({ type:"force" });
   }
 });
 function bindPhaseEvents(state){
