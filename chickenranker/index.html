@@ -2,7 +2,7 @@
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChickenRanker | ゲーム置き場</title>
 <script src="../shared/peerjs.min.js?v=20261226l"></script>
-<script src="../shared/room-peer.js?v=20261227b"></script>
+<script src="../shared/room-peer.js?v=20261228a"></script>
 <link rel="stylesheet" href="../shared/deco.css?v=20261226l">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -41,7 +41,7 @@ body.in-game #hubBar .self .nm{display:none}
 #volPop{position:absolute;right:6px;top:56px;background:rgba(11,18,34,.92);border:1px solid rgba(255,255,255,.28);border-radius:14px;padding:12px 8px;display:none}
 .sound-wrap:hover #volPop,.sound-wrap:focus-within #volPop{display:block}
 #volPop input{writing-mode:vertical-lr;direction:rtl;height:110px;width:28px;accent-color:#ffd95e}
-#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:200;background:rgba(20,14,40,.95);color:#ffe9a8;border:1px solid #c9a24a;border-radius:12px;padding:12px 20px;font-weight:800;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:200;background:rgba(20,14,40,.95);color:#ffe9a8;border:1px solid #c9a24a;border-radius:12px;padding:12px 20px;font-weight:800;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 /* ===== ロゴ ChickenRanker（Cチキン案のみ） ===== */
 #heroLogo{text-align:center;line-height:0}
 #heroLogo .logo-svg{width:min(var(--lw,640px),92vw);height:auto;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
@@ -2369,7 +2369,7 @@ function renderPlayers(gainIdx,gainPts,bonusIdxs){
       ${isDead?'<div class="deadBadge">脱落</div>':isQuit?'<div class="quitBadge">終了</div>':""}
       ${gain!=null?`<div class="gain ${gain<0?"neg":""}">${gain>=0?"+":""}${gain}pt</div>`:""}
       ${liveIdx===i?`<div class="turnBadge ${i===myIdx?"me":""}">${i===myIdx?"あなたの番！":"この人の番"}</div>`:""}
-      <div class="face">${playerIconHTML(p,54)}</div>${p.left?'<div class="deadBadge">退室</div>':p.online===false?'<div class="deadBadge">接続切れ</div>':""}
+      <div class="face">${playerIconHTML(p,36)}</div>${p.left?'<div class="deadBadge">退室</div>':p.online===false?'<div class="deadBadge">接続切れ</div>':""}
       <div class="nm">${esc(p.name)}</div>
       <div class="score">${totalScore[i]}<small> pt</small></div>
       <div class="rscore">${sub}</div>${isHost&&p.online===false&&!p.left&&p.id&&p.id!==myId?`<button class="kick-btn" type="button" data-kick="${esc(p.id)}">キック</button>`:""}</div>`;

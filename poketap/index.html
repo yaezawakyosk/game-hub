@@ -107,6 +107,7 @@
   body.in-game .title{display:none}
   body.in-game main{max-width:1440px;padding-top:14px}
   body.in-game #question{min-height:300px;font-size:clamp(26px,4.2vw,40px);line-height:1.85}
+  @media(max-height:850px){body.in-game #question{min-height:170px;font-size:clamp(22px,3.4vw,32px);line-height:1.65}}
   body.finished #question{min-height:0}
   body.in-game .card{padding:30px}
   #buzz,#next{display:none;flex-direction:column;align-items:center;gap:8px}
@@ -366,7 +367,7 @@
 .rankRow.wrong .name{color:#ffb3c2}
 </style>
 <script src="../shared/peerjs.min.js?v=20261223c"></script>
-<script src="../shared/room-peer.js?v=20261227b"></script>
+<script src="../shared/room-peer.js?v=20261228a"></script>
 <link rel="stylesheet" href="../shared/deco.css?v=20261223c">
 <script src="../shared/deco.js?v=20261223c"></script>
 <script src="../shared/hub-avatar.js?v=20261226l"></script>

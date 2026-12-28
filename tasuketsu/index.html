@@ -749,6 +749,7 @@
   #screen-game .p .gain.plus{background:#3e7a32;color:#fff6dc}
   #screen-game .p .nm{display:flex;align-items:center}
   #screen-game .p .nm-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  #screen-game .players.state-result .p .nm-text{white-space:normal;overflow:visible;text-overflow:clip;word-break:break-all;line-height:1.25}
   #screen-game .p .sc,#screen-game .p .gain{flex:none}
   @media(max-width:640px){
     #screen-game .players.state-result .p{gap:8px;padding:10px}
@@ -845,7 +846,7 @@
 <script src="../shared/hub-avatar.js?v=20261226l"></script>
 <script src="../account.js?v=20261227a"></script>
 <script src="../shared/peerjs.min.js?v=20261226l"></script>
-<script src="../shared/room-peer.js?v=20261227b"></script>
+<script src="../shared/room-peer.js?v=20261228a"></script>
 <script src="../shared/coin-award.js?v=20261226l"></script>
 </head>
 <body>
@@ -1341,7 +1342,7 @@ function drawPlayers(state,ctx){
       pickText=pi==null?"未選択":(options[pi]!=null?options[pi]:"");
       if(state==="result"){
         const g=gainedMap[p.id]||0;
-        gainHtml='<span class="gain'+(g>0?" plus":"")+'">'+(g>0?"+"+g+"点":"0点")+"</span>";
+        gainHtml='<span class="gain'+(g>0?" plus":"")+'">'+(g>0?"+"+g+"点":"±0点")+"</span>";
         cls+=(g>0?" hit":" miss");
       }else cls+=" revealing";
     }else if(state==="pick"||state==="reveal"){

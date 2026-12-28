@@ -57,7 +57,12 @@
     localAcceptMs: 1500,       /* ローカル経路でホストの応答を待つ時間 */
     realConnectMs: 3500,       /* PeerJS経路で接続完了を待つ時間 */
     pingMs: 2000,             /* 死活＋時刻同期ping。推定を新鮮に保つため短め */
-    deadMs: 120000             /* ping/data が120秒途絶えたら切断とみなす（全経路共通） */
+    deadMs: 20000,            /* ping/data が20秒途絶えたら切断とみなす（全経路共通）。
+                                 pongはイベント駆動で相手タブが裏でも返るため、
+                                 10回連続無応答は実質「相手が消えた／回線断」。
+                                 旧120秒ではホスト消失の検知に約2分かかった */
+    presenceSuspectMs: 6000,  /* Presence leave後、応答が無ければ切断とみなすまでの確認時間 */
+    wakeGraceMs: 6000         /* 自分のタイマー停止から復帰後、無音を許す時間 */
   };
 
   function rand(n){
@@ -172,7 +177,7 @@
   }
   function sbChannel(topic){
     if (!sb.channels[topic])
-      sb.channels[topic] = { joined:false, joining:false, listeners:[], queue:[], joinCbs:[] };
+      sb.channels[topic] = { joined:false, joining:false, listeners:[], queue:[], joinCbs:[], trackId:null, presenceListeners:[], joinRef:null };
     return sb.channels[topic];
   }
   function sbRaw(obj){
@@ -186,11 +191,34 @@
     if (ch.joined || ch.joining) return;
     if (!sb.ws || sb.ws.readyState !== 1) return;
     ch.joining = true;
+    ch.joinRef = String(++sb.refSeq);
     sbRaw({
       topic: topic, event: "phx_join",
-      payload: { config: { broadcast: { ack:false, self:false }, presence: { key:"" }, private:false } },
-      ref: String(++sb.refSeq), join_ref: String(sb.refSeq)
+      payload: { config: { broadcast: { ack:false, self:false },
+        presence: { enabled:true, key: ch.trackId || "" }, private:false } },
+      ref: ch.joinRef, join_ref: ch.joinRef
     });
+  }
+  /* Presence: 自分のIDをtrackし、相手のソケット消失をサーバー側検知で知る。
+     pagehideの退室フレームがフラッシュされなくても、TCP切断をサーバーが
+     掴んだ時点で presence_diff leaves が飛ぶ。 */
+  function sbTrack(topic){
+    var ch = sbChannel(topic);
+    if (!ch.joined || !ch.trackId) return;
+    sbRaw({ topic:topic, event:"presence",
+      payload:{ type:"presence", event:"track", payload:{ id: ch.trackId } },
+      ref:String(++sb.refSeq), join_ref: ch.joinRef });
+  }
+  function presenceIds(obj){
+    var ids = [];
+    if (!obj) return ids;
+    Object.keys(obj).forEach(function(key){
+      var metas = (obj[key] && obj[key].metas) || [];
+      var found = false;
+      metas.forEach(function(m){ if (m && m.id){ ids.push(m.id); found = true; } });
+      if (!found && key) ids.push(key);
+    });
+    return ids;
   }
   function sbEnsure(){
     if (sb.ws && (sb.ws.readyState === 0 || sb.ws.readyState === 1)) return;
@@ -221,6 +249,7 @@
       if (msg.event === "phx_reply" && msg.payload && msg.payload.status === "ok"){
         if (ch && !ch.joined){
           ch.joined = true; ch.joining = false;
+          sbTrack(msg.topic);
           var q = ch.queue; ch.queue = [];
           q.forEach(function(payload){ sbSend(msg.topic, payload); });
           var cbs = ch.joinCbs; ch.joinCbs = [];
@@ -235,6 +264,14 @@
           if (ch.listeners.length) setTimeout(function(){ sbJoinSend(msg.topic); }, 800);
         }
         sbNotifyState();
+        return;
+      }
+      if ((msg.event === "presence_state" || msg.event === "presence_diff") && ch){
+        var ev = msg.event === "presence_state"
+          ? { joins:[], leaves:[], state: presenceIds(msg.payload) }
+          : { joins: presenceIds(msg.payload && msg.payload.joins),
+              leaves: presenceIds(msg.payload && msg.payload.leaves), state:null };
+        ch.presenceListeners.slice().forEach(function(fn){ try { fn(ev); } catch(e){} });
         return;
       }
       if (msg.event === "broadcast" && msg.payload && msg.payload.event === "gh" && ch){
@@ -266,10 +303,13 @@
   }
   /* チャンネルに参加する。listener は broadcast 受信時に呼ばれる。
      戻り値は離脱用関数。onJoined は参加完了時（再接続時も）に呼ばれる。 */
-  function sbJoin(topic, listener, onJoined){
+  function sbJoin(topic, listener, onJoined, opts){
     var ch = sbChannel(topic);
     ch.listeners.push(listener);
     if (onJoined) ch.joinCbs.push(onJoined);
+    if (opts && opts.trackId) ch.trackId = opts.trackId;
+    if (opts && opts.onPresence) ch.presenceListeners.push(opts.onPresence);
+    if (ch.joined && opts && opts.trackId) sbTrack(topic);
     sbEnsure();
     if (ch.joined){
       if (onJoined) setTimeout(function(){ try { onJoined(); } catch(e){} }, 0);
@@ -283,6 +323,10 @@
       if (!c) return;
       var i = c.listeners.indexOf(listener);
       if (i >= 0) c.listeners.splice(i, 1);
+      if (opts && opts.onPresence){
+        var j = c.presenceListeners.indexOf(opts.onPresence);
+        if (j >= 0) c.presenceListeners.splice(j, 1);
+      }
       if (!c.listeners.length){
         sbRaw({ topic:topic, event:"phx_leave", payload:{}, ref:String(++sb.refSeq) });
         delete sb.channels[topic];
@@ -382,6 +426,7 @@
     this._iceTimer = null;
     this._localPost = null;     /* ローカル: 相手チャンネルへの送信専用 */
     this._leaveTarget = null;   /* Supabase: 相手チャンネル離脱関数 */
+    this._suspectTimer = null;  /* Presence leave後の確認タイマー */
   }
   Conn.prototype.on = function(ev, fn){
     (this._h[ev] = this._h[ev] || []).push(fn);
@@ -487,7 +532,22 @@
   Conn.prototype._receive = function(data){
     if (this._closed) return;
     this._lastSeen = Date.now();
+    this._clearSuspect();
     this._emit("data", data);
+  };
+  /* Presence leave = 相手ソケット消失の疑い。生きていればpingにpongが
+     返って解除される。presenceSuspectMs 無応答なら切断とみなす。 */
+  Conn.prototype._markSuspect = function(){
+    if (this._closed || !this.open || this._suspectTimer) return;
+    var self = this;
+    this._sendPing();
+    this._suspectTimer = setTimeout(function(){
+      self._suspectTimer = null;
+      if (!self._closed && self.open) self._remoteClose();
+    }, TIMING.presenceSuspectMs);
+  };
+  Conn.prototype._clearSuspect = function(){
+    if (this._suspectTimer){ clearTimeout(this._suspectTimer); this._suspectTimer = null; }
   };
   Conn.prototype._cleanup = function(){
     clearTimeout(this._sbTimer);
@@ -499,6 +559,7 @@
     clearInterval(this._resendTimer);
     (this._clockBurstTimers || []).forEach(clearTimeout); this._clockBurstTimers = [];
     clearTimeout(this._iceTimer); this._iceTimer = null;
+    this._clearSuspect();
     if (this._localPost){ try { this._localPost.close(); } catch(e){} this._localPost = null; }
     if (this._leaveTarget){ try { this._leaveTarget(); } catch(e){} this._leaveTarget = null; }
     var owner = this._owner;
@@ -545,13 +606,13 @@
      ゲーム側へは渡さない。戻り値 true なら通常データとして渡す。 */
   function handleRealData(conn, data){
     if (data && data.__ghPing){
-      conn._pingSeen = true; conn._lastSeen = Date.now();
+      conn._pingSeen = true; conn._lastSeen = Date.now(); conn._clearSuspect();
       /* 時刻付きping（新版相手）にだけpongを返す。旧版相手へ未知データを送らない。 */
       if (typeof data.t0 === "number") conn._sendPong(data.t0, Date.now());
       return false;
     }
     if (data && data.__ghPong){
-      conn._pingSeen = true; conn._lastSeen = Date.now();
+      conn._pingSeen = true; conn._lastSeen = Date.now(); conn._clearSuspect();
       conn._clock.add(data.t0, data.t1, data.t2, Date.now());
       return false;
     }
@@ -639,7 +700,7 @@
       self._sbJoined = true;
       self._updateDisconnected();
       self._maybeOpen();
-    });
+    }, { trackId: this.sbId, onPresence: function(ev){ self._onPresence(ev); } });
     this._sbStateListener = function(){
       if (self.destroyed) return;
       self._sbJoined = sbTopicJoined(topicOf(self.sbId));
@@ -872,10 +933,35 @@
     if (!this._openEmitted && !this._anyPath()) this._emit("error", err);
   };
 
+  /* Presence通知: leavesは疑い→ping確認、joins/stateは疑い解除 */
+  RoomPeer.prototype._onPresence = function(ev){
+    if (this.destroyed || !ev) return;
+    var self = this;
+    (ev.leaves || []).forEach(function(id){
+      if (id === self.sbId) return;
+      self._allConns.forEach(function(conn){
+        if (conn.peer === id && conn._transport === "sb") conn._markSuspect();
+      });
+    });
+    (ev.joins || []).concat(ev.state || []).forEach(function(id){
+      self._allConns.forEach(function(conn){
+        if (conn.peer === id) conn._clearSuspect();
+      });
+    });
+  };
+
   /* --- Supabase／ローカル経路の受信（transport: "sb" | "local"） --- */
   RoomPeer.prototype._onBusMessage = function(msg, transport){
     if (this.destroyed || !msg || !msg.kind) return;
+    var self = this;
     var conn;
+    /* pagehide時の最小退室通知（connIdなし・ホストが自トピックへ1フレーム） */
+    if (msg.kind === "close" && !msg.connId && msg.from && msg.from !== this.sbId){
+      this._allConns.slice().forEach(function(c){
+        if (c.peer === msg.from) c._remoteClose();
+      });
+      return;
+    }
     if (msg.kind === "connect"){
       conn = this._sbConns[msg.connId];
       if (!conn){
@@ -889,7 +975,8 @@
         this._allConns.push(conn);
         if (transport === "sb"){
           /* 相手チャンネルに参加してから accept を返す */
-          conn._leaveTarget = sbJoin(topicOf(msg.from), function(){}, null);
+          conn._leaveTarget = sbJoin(topicOf(msg.from), function(){}, null,
+            { trackId: this.sbId, onPresence: function(ev){ self._onPresence(ev); } });
           sbSend(topicOf(msg.from), { kind:"accept", from:this.sbId, connId:msg.connId });
         } else {
           conn._localSend({ kind:"accept", from:this.sbId, connId:msg.connId });
@@ -911,6 +998,7 @@
     /* 別経路で開通済みの接続へ、使わなかった経路から届いた分は捨てる */
     if (conn.open && conn._transport !== transport) return;
     conn._lastSeen = Date.now();
+    conn._clearSuspect();
     if (msg.kind === "accept"){
       if (!conn.open) conn._setOpen(transport);
     } else if (msg.kind === "data"){
@@ -945,8 +1033,17 @@
     var timerGap = this._lastHeartbeatAt ? now - this._lastHeartbeatAt : 0;
     this._lastHeartbeatAt = now;
     if (timerGap > TIMING.pingMs * 3){
-      this._allConns.forEach(function(conn){ if (conn.open) conn._lastSeen = now; });
+      /* スリープ／間引きからの復帰。無音を全免除すると、検知側が裏タブの
+         間は永久に検知できず、復帰後もさらにdeadMs待つことになる。
+         「復帰後 wakeGraceMs 以内に何か届かなければ切断」まで巻き戻す。 */
+      var floor = now - (TIMING.deadMs - TIMING.wakeGraceMs);
+      this._allConns.forEach(function(conn){
+        if (conn.open && conn._lastSeen < floor) conn._lastSeen = floor;
+      });
     }
+    /* 自分のSupabase経路が落ちている間の無音は相手のせいにしない
+       （自分の回線断で全員切断扱いになるのを防ぐ） */
+    var sbDown = !(sb.ws && sb.ws.readyState === 1 && sbTopicJoined(topicOf(self.sbId)));
     this._allConns.slice().forEach(function(conn){
       if (conn._closed || !conn.open) return;
       conn._sendPing(); /* 死活確認＋時刻同期（pongでオフセット更新） */
@@ -954,6 +1051,10 @@
          （キャッシュで旧版のままの相手を無音だけで切らないため）。
          ブラウザを閉じた場合は退室通知・ICE切断・closeで検知する。 */
       if (conn._transport === "real" && !conn._pingSeen) return;
+      if (conn._transport === "sb" && sbDown){
+        conn._lastSeen = Math.max(conn._lastSeen, now - TIMING.pingMs);
+        return;
+      }
       if (now - conn._lastSeen > TIMING.deadMs) conn._remoteClose();
     });
   };
@@ -1066,7 +1167,8 @@
     /* 相手（ホスト）チャンネルに参加して connect を送る。
        ホストがまだいない場合に備えて accept が来るまで再送する。 */
     if (!conn._leaveTarget)
-      conn._leaveTarget = sbJoin(topicOf(conn._targetId), function(){}, null);
+      conn._leaveTarget = sbJoin(topicOf(conn._targetId), function(){}, null,
+        { trackId: self.sbId, onPresence: function(ev){ self._onPresence(ev); } });
     function sendConnect(){
       if (conn.open || conn._closed) return;
       sbSend(topicOf(conn._targetId), {
@@ -1191,13 +1293,23 @@
   RoomPeer.prototype._notifyLeave = function(){
     if (this.destroyed || this._leaveNotified) return;
     this._leaveNotified = true;
+    /* pagehide直後は送信バッファのフラッシュ保証が無いため、退室フレーム
+       だけを最小限送って終わりにする（phx_leave連打・destroyで競合させない）。
+       届かなくても Presence leave＋ping途絶20秒で検知できる。 */
+    var self = this;
+    if (this._isHost){
+      /* 全ゲストがホストトピックにjoin済みなので1フレームで全員に届く */
+      sbBroadcastNow(topicOf(this.sbId), { kind:"close", from:this.sbId, connId:null });
+    }
     this._allConns.slice().forEach(function(conn){
       conn._leaving = true;
-      try { conn.close(); } catch(e){}
+      if (!self._isHost && (conn._transport === "sb" || conn._triedSb))
+        sbBroadcastNow(topicOf(conn.peer), { kind:"close", from:self.sbId, connId:conn._connId });
+      if (conn._transport === "local" || conn._triedLocal)
+        conn._localSend({ kind:"close", from:self.sbId, connId:conn._connId });
+      if (conn._real){ try { conn._real.send({ __ghLeave:1 }); } catch(e){} }
     });
     if (this._isHost) this._unregisterLocal();
-    if (this._leaveOwn){ try { this._leaveOwn(); } catch(e){} this._leaveOwn = null; }
-    if (this._real){ try { this._real.destroy(); } catch(e){} this._real = null; }
   };
   function notifyAllLeave(){
     livePeers.slice().forEach(function(peer){
@@ -1209,6 +1321,14 @@
       if (ev && ev.persisted) return;
       notifyAllLeave();
     });
+    if (typeof document !== "undefined" && document.addEventListener){
+      document.addEventListener("visibilitychange", function(){
+        if (document.visibilityState !== "visible") return;
+        livePeers.slice().forEach(function(peer){
+          try { peer._heartbeat(); } catch(e){}
+        });
+      });
+    }
   }
 
   window.RoomPeer = RoomPeer;
