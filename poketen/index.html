@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261228d"></script>
-<script src="../shared/room-peer.js?v=20261228d"></script>
+<script src="../shared/peerjs.min.js?v=20261228e"></script>
+<script src="../shared/room-peer.js?v=20261228e"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -517,11 +517,11 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228d">
-<script src="../shared/deco.js?v=20261228d"></script>
-<script src="../shared/hub-avatar.js?v=20261228d"></script>
-<script src="../account.js?v=20261228d"></script>
-<script src="../shared/coin-award.js?v=20261228d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228e">
+<script src="../shared/deco.js?v=20261228e"></script>
+<script src="../shared/hub-avatar.js?v=20261228e"></script>
+<script src="../account.js?v=20261228e"></script>
+<script src="../shared/coin-award.js?v=20261228e"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
 .members[hidden]{display:none!important}
@@ -1259,7 +1259,7 @@ function searchPokemon(query){
 /* ---------- 自分の状態 ---------- */
 var me = {
   name:"", id:null, isHost:false, roomCode:"",
-  peer:null, hostConn:null, backup:null, migrating:false,
+  peer:null, hostConn:null, backup:null, migrating:false, kicked:false, migrationStartedAt:0,
   mySecret:"", mySalt:"", secretSent:false,
   myAnswer:null, myAnswerQ:-1, revealSent:false, secretSentAt:0, answerSentAt:0, pendingCheckGuess:null, commitResendKey:"", answerResendKey:"",
   state:null
@@ -1295,10 +1295,30 @@ var host = {
   childGuesses:{},    // guesserId -> {targetId:ポケモン名}（他の子の予想。結果発表まで非公開）
   disconnectTimers:{},// playerId -> 切断後30秒の退室タイマー
   rejoinableIds:{},   // 退室扱い後に再入室できる playerId -> 名前
+  kickedIds:{},       // キックした人 playerId -> 名前（ロビーでも再入室不可）
   roundStartScores:null, // ラウンド開始時点のスコア（親切断でやり直すとき戻す）
   reenteredSecrets:{},   // 秘密を再入力した子（公開時のverifiedを落とす）
   pendingEarlyActions:[], pendingEarlyTimer:null // beginAt前に届いた操作の保留
 };
+function isKickedPlayer(id, name, existing){
+  if (host.kickedIds[id]) return true;
+  /* 名前だけの一致は、現在いる別人の再接続を巻き込まないよう新規入室のときだけ見る。
+     ただし結果行を残したままキックされた人は existing でも id 一致で弾かれる */
+  if (existing) return false;
+  if (!name) return false;
+  return Object.keys(host.kickedIds).some(function(k){ return host.kickedIds[k] === name; });
+}
+function snapshotCoinEligible(){
+  /* ゲーム開始時点の参加者（id+名前）だけコイン対象。途中参加・観戦者は対象外 */
+  G.coinEligible = G.players.filter(function(p){ return p.connected && !isCpuId(p.id); })
+    .map(function(p){ return { id:p.id, name:p.name }; });
+}
+function isCoinEligibleMe(state){
+  var list = (state && state.coinEligible) || [];
+  var meP = state ? playerById(state, me.id) : null;
+  var myNameNow = meP ? meP.name : me.name;
+  return list.some(function(e){ return e.id === me.id || (!!myNameNow && e.name === myNameNow); });
+}
 /* 切断後30秒は席・ポイント・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
    同じ部屋コードで再入室できる（ポイント初期化・次のラウンドから参加）。 */
 var DISCONNECT_GRACE_MS = 30000;
@@ -1316,8 +1336,9 @@ function expireDisconnectedPlayer(id){
   if (!me.isHost || !G) return;
   var p = playerById(G, id);
   if (!p || p.connected || isCpuId(id)) return;
-  host.rejoinableIds[id] = p.name;
-  hostKickPlayer(id, true); /* 既存の退室処理で進行を進める */
+  if (!isKickedPlayer(id, p.name, null)) host.rejoinableIds[id] = p.name;
+  else delete host.rejoinableIds[id];
+  hostKickPlayer(id, true, true); /* 期限切れ退室。再入室権は残すのでキック扱いにしない */
 }
 function activatePendingPlayers(){
   if (G) G.players.forEach(function(p){ p.pendingJoin = false; });
@@ -1667,7 +1688,7 @@ function newPublicState(){
     questions:[],            // {text, answers:{childId:key}}
     currentQ:null,           // {text, answeredBy:[childId]}
     decided:{},              // childId -> {guess, correct:null|bool, stage, award, disconnected}
-    revealDone:[], results:null, coinAward:null
+    revealDone:[], results:null, coinAward:null, coinEligible:[]
   };
 }
 
@@ -1809,7 +1830,7 @@ function broadcast(){
   if (succ && host.conns[succ] && host.conns[succ].open){
     try {
       host.conns[succ].send({ type:"backup", state:snapshot, priv:{
-        commitments:host.commitments, pendingAnswers:host.pendingAnswers, reveals:host.reveals, childGuesses:host.childGuesses, rejoinableIds:host.rejoinableIds,
+        commitments:host.commitments, pendingAnswers:host.pendingAnswers, reveals:host.reveals, childGuesses:host.childGuesses, rejoinableIds:host.rejoinableIds, kickedIds:host.kickedIds,
         roundStartScores:host.roundStartScores, reenteredSecrets:host.reenteredSecrets
       }});
     } catch(e){}
@@ -1918,9 +1939,13 @@ function startMatch(){
   var active = connectedPlayers();
   if (active.length < MIN_PLAYERS) return false;
   G.players.forEach(function(p){
-    if (!p.connected && !isCpuId(p.id)){ host.rejoinableIds[p.id] = p.name; cancelDisconnectTimer(p.id); }
+    if (!p.connected && !isCpuId(p.id)){
+      if (!isKickedPlayer(p.id, p.name, null)) host.rejoinableIds[p.id] = p.name;
+      cancelDisconnectTimer(p.id);
+    }
   });
   G.players = active;
+  snapshotCoinEligible(); /* 開始時点の参加者だけコイン対象（再戦で取り直す） */
   G.scores = {};
   G.players.forEach(function(p){ G.scores[p.id] = 0; });
   G.round = 1;
@@ -2287,6 +2312,8 @@ function handleAction(senderId, msg){
     case "backToLobby":
       if (senderId !== me.id) return;
       if (parentRevealTimer){ clearTimeout(parentRevealTimer); parentRevealTimer = null; }
+      /* 結果行を残したままキックされた人はロビーでは外す（キック記録自体は残す） */
+      G.players = G.players.filter(function(p){ return !host.kickedIds[p.id]; });
       activatePendingPlayers();
       G.phase = "lobby"; G.activeIds = []; G.childIds = [];
       G.parentCandidates = parentCandidateIds();
@@ -2520,8 +2547,8 @@ function startSolo(){
   soloMode = true;
   if (me.peer){ try { me.peer.destroy(); } catch(e){} me.peer = null; }
   me.isHost = true; me.roomCode = "SOLO"; me.hostConn = null;
-  me.backup = null; me.migrating = false;
-  host.conns = {}; host.connPid = {};
+  me.backup = null; me.migrating = false; me.kicked = false; me.migrationStartedAt = 0;
+  host.conns = {}; host.connPid = {}; host.kickedIds = {}; host.rejoinableIds = {};
   host.commitments = {}; host.pendingAnswers = {}; host.reveals = {}; host.childGuesses = {};
   cpuSecrets = {}; cpuChildGuessed = {};
   G = newPublicState();
@@ -2612,7 +2639,8 @@ function createRoom(attempt, netRetry){
     opened = true;
     settled = true;
     clearTimeout(timer);
-    me.isHost = true; me.roomCode = code;
+    me.isHost = true; me.roomCode = code; me.kicked = false; me.migrationStartedAt = 0;
+    host.kickedIds = {}; host.rejoinableIds = {}; /* 部屋を作り直したときだけキック記録を消す */
     G = newPublicState();
     G.hostId = me.id;
     G.parentCandidates = [me.id];
@@ -2660,6 +2688,11 @@ function onGuestMessage(conn, msg){
     var name = String(msg.name || "").trim().slice(0, 12) || "ゲスト";
     var pid = String(msg.playerId || conn.peer);
     var existing = playerById(G, pid);
+    if (isKickedPlayer(pid, name, existing)){
+      conn.send({ type:"reject", reason:"部屋から外されたため入室できません。" });
+      setTimeout(function(){ try { conn.close(); } catch(e){} }, 300);
+      return;
+    }
     if (!existing && G.phase !== "lobby" && !host.rejoinableIds[pid]){
       conn.send({ type:"reject", reason:"ゲームがすでに始まっています。" });
       setTimeout(function(){ try { conn.close(); } catch(e){} }, 300);
@@ -2702,18 +2735,25 @@ function onGuestMessage(conn, msg){
   if (senderId && host.conns[senderId] === conn) handleAction(senderId, msg);
 }
 /* 接続切れの人を追い出して進行を再開する（ホストのみ） */
-function hostKickPlayer(id, skipConfirm){
+function hostKickPlayer(id, skipConfirm, isExpiry){
   if (!me.isHost || id === me.id) return;
   var p = playerById(G, id);
   if (!p) return;
   if (!skipConfirm && !confirm(p.name + " を部屋から追い出しますか？")) return;
+  if (!isExpiry){
+    /* キックはロビーでも戻れないよう id+名前で記録し、本人へ通知して再接続を止める。
+       記録はロビーへ戻る／再戦では消さず、部屋を作り直したときだけ消える */
+    host.kickedIds[id] = p.name;
+    delete host.rejoinableIds[id];
+    try { if (host.conns[id]) host.conns[id].send({ type:"kicked" }); } catch(e){}
+  }
   /* 公開待ち・判定待ちの子は結果行を残したまま即時確定する */
   if (G.childIds.indexOf(id) >= 0
       && (G.phase === "reveal" || (G.decided[id] && G.decided[id].correct === null))){
     cancelDisconnectTimer(id);
     try { if (host.conns[id]) host.conns[id].close(); } catch(e){}
     delete host.conns[id];
-    p.connected = false; p.gachaOpen = false; p.kicked = true;
+    p.connected = false; p.gachaOpen = false; if (!isExpiry) p.kicked = true;
     settleDisconnectedVerdicts();
     settleDisconnectedReveals();
     if (G.phase === "reveal") finishRevealIfReady();
@@ -2786,6 +2826,19 @@ function onGuestDisconnect(conn){
   broadcast();
 }
 
+function backToHome(message){
+  /* me.kicked はここでは消さない（閉じた接続の close で再接続・引き継ぎをしないため）。
+     次に部屋を作る／入るときに消す */
+  me.migrating = false; me.migrationStartedAt = 0;
+  try { if (me.peer) me.peer.destroy(); } catch(e){}
+  me.peer = null; me.hostConn = null; me.isHost = false; me.backup = null; me.state = null;
+  $("screen-game").hidden = true;
+  $("screen-home").hidden = false;
+  var hero = $("hero"); if (hero) hero.hidden = false;
+  setHomeButtonsEnabled(true);
+  showBanner("");
+  if (message) showHomeError(message);
+}
 /* ホストが切断したら後継者が部屋コードを引き継ぐ */
 function becomeHost(attempt){
   attempt = attempt || 0;
@@ -2810,11 +2863,25 @@ function becomeHost(attempt){
     Object.keys(G.decided || {}).forEach(function(cid){
       if (G.decided[cid] && G.decided[cid].verdictAt) G.decided[cid].verdictAt += clockDelta;
     });
+    /* 移行中は時計を止める。質問・回答自体に制限時間はないが、開始待ち・
+       ルーレット終了（phaseEndAt）・判定演出の残りは移行分だけずらして引き継ぐ */
+    var migStart = me.migrationStartedAt || Date.now();
+    var migShift = Math.max(0, Date.now() - migStart);
+    if (migShift){
+      if (G.beginAt > migStart) G.beginAt += migShift;
+      if (G.phaseEndAt > migStart) G.phaseEndAt += migShift;
+      Object.keys(G.decided || {}).forEach(function(cid){
+        var d = G.decided[cid];
+        if (d && d.verdictAt && d.verdictAt + 4000 > migStart) d.verdictAt += migShift;
+      });
+    }
+    me.migrationStartedAt = 0;
     host.commitments = me.backup.priv.commitments || {};
     host.pendingAnswers = me.backup.priv.pendingAnswers || {};
     host.reveals = me.backup.priv.reveals || {};
     host.childGuesses = me.backup.priv.childGuesses || {};
     host.rejoinableIds = me.backup.priv.rejoinableIds || {};
+    host.kickedIds = me.backup.priv.kickedIds || {};
     host.roundStartScores = me.backup.priv.roundStartScores || null;
     host.reenteredSecrets = me.backup.priv.reenteredSecrets || {};
     host.pendingEarlyActions = [];
@@ -2886,7 +2953,7 @@ function becomeHost(attempt){
 function connectToHost(onWelcome, onFail){
   if (!me.peer || me.peer.destroyed) return null;
   if (me.peer.disconnected){
-    setTimeout(function(){ if (!me.isHost) connectToHost(onWelcome, onFail); }, 2000);
+    setTimeout(function(){ if (!me.isHost && !me.kicked) connectToHost(onWelcome, onFail); }, 2000);
     return null;
   }
   var conn = me.peer.connect(PEER_PREFIX + me.roomCode, { reliable:true });
@@ -2901,6 +2968,15 @@ function connectToHost(onWelcome, onFail){
       if (onWelcome) onWelcome();
     } else if (msg.type === "reject"){
       if (onFail) onFail(msg.reason || "入室できませんでした。");
+      else {
+        /* 再接続中に拒否された（キック等）ら、自動再接続を繰り返さずホームへ戻す */
+        me.kicked = true;
+        backToHome(msg.reason || "入室できませんでした。");
+      }
+    } else if (msg.type === "kicked"){
+      /* キックされたら後継者移行も再接続もしない */
+      me.kicked = true;
+      backToHome("部屋から外されました。");
     } else if (msg.type === "state"){
       onStateReceived(msg.state);
     } else if (msg.type === "backup"){
@@ -2934,15 +3010,16 @@ function connectToHost(onWelcome, onFail){
     }
   });
   conn.on("close", function(){
-    if (!welcomed || me.isHost) return;
+    if (!welcomed || me.isHost || me.kicked) return;
     var state = me.state;
     if (state && successorId(state) === me.id && me.backup && !me.migrating){
       me.migrating = true;
+      me.migrationStartedAt = Date.now();
       showBanner("ホストが切断しました。ホストを引き継いでいます…");
       setTimeout(function(){ becomeHost(0); }, 1200);
     } else {
       showBanner("ホストとの接続が切れました。再接続しています…");
-      setTimeout(function(){ if (!me.isHost) connectToHost(null, null); }, 2500);
+      setTimeout(function(){ if (!me.isHost && !me.kicked) connectToHost(null, null); }, 2500);
     }
   });
   conn.on("error", function(){
@@ -2976,7 +3053,7 @@ function joinRoom(code, attempt){
       function(){ joinRoom(code); });
     return;
   }
-  me.peer = peer; me.isHost = false; me.roomCode = code;
+  me.peer = peer; me.isHost = false; me.roomCode = code; me.kicked = false; me.migrationStartedAt = 0;
   keepPeerConnected(peer);
   var settled = false;
   var welcomed = false;
@@ -3674,7 +3751,7 @@ function phaseHtml(s){
       '<p class="winner-label">' + (winners.length > 1 ? "同点優勝" : "優勝") + '</p>' +
       '<p class="winner-name" style="animation-delay:' + (-elapsedFin) + 's">' + winners.map(function(p){ return esc(p.name); }).join("・") + 'さん！</p>' +
       '<p class="result-sub">' + maxScore + '点</p>' +
-      rankingHtml(s, "最終順位") + (window.HubCoins ? HubCoins.html(s.coinAward) : '') + '</div>';
+      rankingHtml(s, "最終順位") + (window.HubCoins && !soloMode && isCoinEligibleMe(s) ? HubCoins.html(s.coinAward) : '') + '</div>';
     if (me.isHost){
       var connectedF = s.players.filter(function(p){ return p.connected; }).length;
       htmlF += '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:24px;">' +
@@ -4097,8 +4174,8 @@ $("phase-panel").addEventListener("click", function(e){
     if(typeof finalAnswerDone==="function"&&finalAnswerDone(st)) return false;
     return true;
   }
-  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261228d",btn); });
-  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261228d",ctBtn); });
+  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261228e",btn); });
+  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261228e",ctBtn); });
   /* TEST-ONLY START: 入室画面のテスト入口（本番公開前に削除する）。
      本編と同じオーバーレイ・同じURLで開くので、子の待ち時間と
      同じ画面・同じ再開／一時停止の動きを確認できる。 */
@@ -4106,8 +4183,8 @@ $("phase-panel").addEventListener("click", function(e){
     el.addEventListener("click",function(){
       testOpen=true;
       openMini(el.getAttribute("data-test-mini")==="colortile"
-        ? "../shared/colortile.html?v=20261228d"
-        : "minigame.html?v=20261228d", el);
+        ? "../shared/colortile.html?v=20261228e"
+        : "minigame.html?v=20261228e", el);
     });
   });
   /* TEST-ONLY END */

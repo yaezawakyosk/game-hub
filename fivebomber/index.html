@@ -7,8 +7,8 @@
 <link rel="icon" href="data:," />
 <title>ファイブボンバー</title>
 <!-- build:20261222d 1人プレイ削除済み（オンライン2人以上のみ） -->
-<script src="../shared/peerjs.min.js?v=20261228d"></script>
-<script src="../shared/room-peer.js?v=20261228d"></script>
+<script src="../shared/peerjs.min.js?v=20261228e"></script>
+<script src="../shared/room-peer.js?v=20261228e"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
@@ -1122,11 +1122,11 @@
   .answer-form input:disabled{ opacity:.55; }
   .submit-btn:disabled{ opacity:.5; cursor:not-allowed; }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228d">
-<script src="../shared/deco.js?v=20261228d"></script>
-<script src="../shared/hub-avatar.js?v=20261228d"></script>
-<script src="../account.js?v=20261228d"></script>
-<script src="../shared/coin-award.js?v=20261228d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228e">
+<script src="../shared/deco.js?v=20261228e"></script>
+<script src="../shared/hub-avatar.js?v=20261228e"></script>
+<script src="../account.js?v=20261228e"></script>
+<script src="../shared/coin-award.js?v=20261228e"></script>
 </head>
 <body>
 <div class="stage-bg" aria-hidden="true">
@@ -5407,8 +5407,19 @@ function timerLoop(){
   /* 残り時間は毎フレーム deadlineAt - hostNow() で出す。開始時に
      performance.now() へ写し取ると、その後の時計推定の補正が
      反映されず、端末ごとに締切・爆発がずれていく。 */
-  var remain = G.deadlineAt ? (G.deadlineAt - hostNow())/1000
+  /* 回答者切断中・ホスト移行中は残り時間を止める。締切はホストが
+     timerPausedAt で凍結し、再開時に止まっていた分だけ後ろへずらす。
+     移行中のゲストは再接続開始時点のホスト時刻で凍結する。 */
+  var hn = hostNow(), effNow = hn, timerFrozen = false;
+  if(viewState && viewState.timerPausedAt){ effNow = Math.min(hn, viewState.timerPausedAt); timerFrozen = true; }
+  else if(reconnecting && !isHost && timerFrozenAtHost){ effNow = Math.min(hn, timerFrozenAtHost); timerFrozen = true; }
+  var remain = G.deadlineAt ? (G.deadlineAt - effNow)/1000
                              : (G.deadline - now)/1000;
+  if(timerFrozen && remain > 0){
+    try{ drawTimer(remain/G.timeLimit, remain); }catch(e){}
+    G.raf = requestAnimationFrame(timerLoop);
+    return;
+  }
   if(remain <= 0){ try{ drawTimer(0,0); }catch(e){}
     G.accepting = false; input.disabled = true; submitBtn.disabled = true;
     /* クリア同期が表示待ち（showAt）中なら爆発させない */
@@ -5419,6 +5430,7 @@ function timerLoop(){
        同期が遅れても boomAt でローカルに爆発し、後から来た同期は
        onTimeout のガードで二重再生しない。直前にクリア同期が来れば
        onClear が止めるので、ここではまだ爆発しない。 */
+    if(timerFrozen){ G.raf = requestAnimationFrame(timerLoop); return; }
     if(hostNow() >= (G.boomAt || G.deadlineAt + BOOM_DELAY_MS)){
       if(isHost) hostTimeout(); else onTimeout();
       return;
@@ -5451,12 +5463,15 @@ function timerLoop(){
 function scheduleBoomTimer(){
   clearTimeout(G.boomTimer);
   if(!G.boomAt) return;
+  if(viewState && viewState.timerPausedAt) return; /* 停止中は爆発させない */
+  if(reconnecting && !isHost) return; /* 移行中は爆発させない */
   var wait = G.boomAt - hostNow();
   if(wait <= 0) return; /* 既に過ぎていれば timerLoop / 同期側で処理 */
   /* 時計推定のずれで wait が巨大になっても無上限に張らない。
      最大5秒ごとに張り直して boomAt を再確認する */
   G.boomTimer = setTimeout(function(){
     if(!viewState || viewState.phase !== "question") return;
+    if(viewState.timerPausedAt || (reconnecting && !isHost)) return;
     if(hostNow() < G.boomAt - 20){ scheduleBoomTimer(); return; }
     if(isHost) hostTimeout(); else onTimeout();
   }, Math.min(wait, 5000));
@@ -5886,7 +5901,7 @@ function showGameOver(){
      stays disabled for ~600ms so the Enter that submitted the last
      answer (or a stray tap) cannot skip straight past. */
   var coinEl = $("gameover-coin");
-  coinEl.innerHTML = (window.HubCoins && viewState && viewState.coinAward) ? HubCoins.html(viewState.coinAward) : "";
+  coinEl.innerHTML = (window.HubCoins && coinEligible(viewState)) ? HubCoins.html(viewState.coinAward) : "";
   var btn = $("gameover-btn");
   btn.textContent = isHost ? "ロビーへ戻る" : "ホスト待ち…";
   btn.disabled = true;
@@ -6060,7 +6075,7 @@ function showFinal(){
     list.appendChild(row);
   });
   var coinEl = $("final-coin");
-  coinEl.innerHTML = (window.HubCoins && viewState && viewState.coinAward) ? HubCoins.html(viewState.coinAward) : "";
+  coinEl.innerHTML = (window.HubCoins && coinEligible(viewState)) ? HubCoins.html(viewState.coinAward) : "";
   updateAgainButton();
   if(G.clears >= G.qCount){ SFX.fanfare(); confetti(); }
 }
@@ -6392,12 +6407,69 @@ var state = null;        /* ホスト時は全状態、ゲスト時は受信し�
 var viewState = null;    /* 描画用（答えを伏せたビュー） */
 var backupState = null;  /* 後継者用バックアップ（全文） */
 var backupRejoinableIds = null;
+var backupKickedIds = null;
 /* 切断後30秒は席・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
    同じ部屋コードで再入室できる（次の問題から席に参加）。個人ポイントはない協力系。
    IDは再読み込みで変わるため名前でも照合する。 */
 var DISCONNECT_GRACE_MS = 30000;
 var disconnectTimers = {};
 var rejoinableIds = {}; /* playerId -> 名前 */
+/* キックされた人はロビー含め再入室不可（部屋を作り直すまで記録を消さない）。
+   30秒期限切れ・自主退室の再入室権（rejoinableIds）とは分ける。 */
+var kickedIds = {}; /* playerId -> 名前 */
+function isKicked(pid,name){
+  if(kickedIds[pid]) return true;
+  var keys = Object.keys(kickedIds);
+  for(var i=0;i<keys.length;i++) if(kickedIds[keys[i]] === name) return true;
+  return false;
+}
+var timerFrozenAtHost = 0; /* 移行中のゲスト表示凍結用（旧ホスト時刻） */
+var migrationPendingId = null, migrationPendingTimer = null;
+function clearMigrationPending(){
+  if(migrationPendingTimer){ clearTimeout(migrationPendingTimer); migrationPendingTimer = null; }
+  migrationPendingId = null;
+}
+/* 現在の回答者が切断中／移行で未再接続の間、爆発タイマーを止める。
+   再開時は止まっていた分だけ開始・締切・爆発を後ろへずらし、
+   残り時間をそのまま引き継ぐ（全員同じ締切を見る）。 */
+function updateTimerPause(){
+  if(!isHost || !state) return;
+  if(state.phase !== "question"){ state.timerPausedAt = 0; return; }
+  var pid = currentPlayerId(state);
+  var p = pid ? playerById(state, pid) : null;
+  var waiting = !!(migrationPendingId && pid === migrationPendingId && !conns[pid]);
+  if(!p || !p.online || waiting){
+    if(!state.timerPausedAt) state.timerPausedAt = Math.max(Date.now(), state.beginAt || 0);
+    clearTimeout(hostTimeoutTimer);
+  }else if(state.timerPausedAt){
+    var shift = Math.max(0, Date.now() - state.timerPausedAt);
+    if(shift){
+      if(state.beginAt) state.beginAt += shift;
+      if(state.showAt) state.showAt += shift;
+      if(state.deadlineAt) state.deadlineAt += shift;
+      if(state.boomAt) state.boomAt += shift;
+    }
+    state.timerPausedAt = 0;
+    scheduleHostTimeout();
+  }
+}
+function expireMigrationPending(pid){
+  if(migrationPendingId !== pid) return;
+  clearMigrationPending();
+  if(!isHost || !state || conns[pid]) return;
+  var p = playerById(state, pid);
+  if(!p) return;
+  p.online = false;
+  expireDisconnectedPlayer(pid); /* 退室扱い（キックではない）で席を担当し直し、タイマー再開 */
+}
+/* コインはゲーム開始時点の参加者だけ（途中参加・観戦は対象外）。
+   切断→再接続（IDが変わっても名前が同じ）は対象のまま。 */
+function coinEligible(st){
+  if(soloMode || !st || !st.coinAward) return false;
+  var list = st.coinParticipants || [];
+  for(var i=0;i<list.length;i++) if(list[i].id === myId || list[i].name === myName) return true;
+  return false;
+}
 function cancelDisconnectTimer(id){
   if(disconnectTimers[id]){ clearTimeout(disconnectTimers[id]); delete disconnectTimers[id]; }
 }
@@ -6413,7 +6485,7 @@ function expireDisconnectedPlayer(id){
   var p = playerById(state, id);
   if(!p || p.online) return;
   rejoinableIds[id] = p.name;
-  kickPlayer(id); /* 既存の退室処理で席を担当し直して進行を進める */
+  kickPlayer(id, true); /* 期限切れはキック扱いにせず、既存の退室処理で進行を進める */
 }
 function rejoinableKey(pid, name){
   if(rejoinableIds[pid]) return pid;
@@ -6518,7 +6590,7 @@ function newLobbyState(code, hostPlayer){
     questionIndices:[], current:null, qIndex:0, seat:0,
     usedIndices:{}, given:[], clears:0, results:[],
     beginAt:0, deadlineAt:0, boomAt:0, showAt:0, orderAt:0, hostSentAt:0, remainingAtEnd:0,
-    answerSeq:0, lastAnswer:null, coinAward:null,
+    answerSeq:0, lastAnswer:null, coinAward:null, coinParticipants:[], timerPausedAt:0,
     eventId:0, lastEvent:{ id:0, kind:"info", text:"" }
   };
 }
@@ -6554,7 +6626,7 @@ function broadcast(){
     if(c && c.open){
       try{ c.send({ type:"state", state:sanitizeFor(state,pid) }); }catch(e){}
       if(pid === state.successorId){
-        try{ c.send({ type:"backup", state:clone(state), rejoinableIds:clone(rejoinableIds) }); }catch(e){}
+        try{ c.send({ type:"backup", state:clone(state), rejoinableIds:clone(rejoinableIds), kickedIds:clone(kickedIds) }); }catch(e){}
       }
     }
   });
@@ -6581,7 +6653,8 @@ function clearPendingAnswer(){
   clearTimeout(pendingAnswerTimer);
 }
 function syncAnswerInput(){
-  var mine = isMyTurn() && G.playing && G.accepting && !pendingAnswerRaw;
+  var mine = isMyTurn() && G.playing && G.accepting && !pendingAnswerRaw
+    && !reconnecting && !(viewState && viewState.timerPausedAt);
   form.classList.toggle("myturn", !!mine);
   input.disabled = !mine;
   submitBtn.disabled = !mine;
@@ -6867,6 +6940,7 @@ function syncFromState(st){
   if(st.phase === "question"){
     G.beginAt = st.beginAt; G.deadlineAt = st.deadlineAt; G.showAt = st.showAt || 0;
     G.boomAt = st.boomAt || st.deadlineAt + BOOM_DELAY_MS;
+    scheduleBoomTimer(); /* 締切の後ろ倒し・停止を爆発タイマーへ反映 */
     if(phaseChanged){
       requestTimeSync();
       G.syncKey = key;
@@ -6928,7 +7002,7 @@ function syncFromState(st){
         gb2.textContent = isHost ? "ロビーへ戻る" : "ホスト待ち…";
         if(!isHost) gb2.disabled = true;
         else if(G.gameOverReady) gb2.disabled = false;
-        if(window.HubCoins && viewState && viewState.coinAward)
+        if(window.HubCoins && coinEligible(viewState))
           $("gameover-coin").innerHTML = HubCoins.html(viewState.coinAward);
       }
     }else if(G.gameOverActive){
@@ -6957,6 +7031,7 @@ function syncFromState(st){
 function scheduleHostTimeout(){
   clearTimeout(hostTimeoutTimer);
   if(!isHost || !state || state.phase !== "question") return;
+  if(state.timerPausedAt) return; /* 回答者切断中・移行中は止める */
   /* 締切ではなく boomAt で確定させる。締切前に送信された答えが
      通信遅延で deadlineAt を過ぎて届いても、boomAt までなら
      受け付ける（全員の爆発は boomAt でそろう）。 */
@@ -6984,6 +7059,8 @@ function hostStartGame(){
   state.qIndex = 0; state.clears = 0; state.results = [];
   state.seat = 0; state.given = []; state.usedIndices = {};
   state.current = null; state.coinAward = null; state.lastAnswer = null;
+  state.coinParticipants = soloMode ? [] : state.players.map(function(p){ return { id:p.id, name:p.name }; });
+  state.timerPausedAt = 0; clearMigrationPending();
   state.phase = "order";
   state.orderAt = Date.now() + phaseLeadMs(); /* 順番発表の開始を全員同時に */
   pushEvent("start", "ゲーム開始！");
@@ -7016,7 +7093,9 @@ function beginQuestionState(){
   state.beginAt = state.showAt + questionTypeMs(full);
   state.deadlineAt = state.beginAt + state.settings.timeLimit * 1000;
   state.boomAt = state.deadlineAt + BOOM_DELAY_MS;
+  state.timerPausedAt = 0;
   state.phase = "question";
+  updateTimerPause(); /* 回答者が切断中なら開始前から止める */
   scheduleHostTimeout();
 }
 function rejectAnswer(pid, reason){
@@ -7038,7 +7117,8 @@ function hostAnswer(pid, raw, sentAt){
   var sent = (typeof sentAt === "number" && isFinite(sentAt) && sentAt <= now + 250)
     ? sentAt : now;
   if(sent < state.beginAt - 300){ rejectAnswer(pid, "まだ答えられないよ"); return; }
-  if(sent >= state.deadlineAt || now >= (state.boomAt || state.deadlineAt + BOOM_DELAY_MS)){
+  if(sent >= state.deadlineAt
+     || (!state.timerPausedAt && now >= (state.boomAt || state.deadlineAt + BOOM_DELAY_MS))){
     rejectAnswer(pid, "時間切れで受け付けられなかったよ"); return;
   }
   if(currentPlayerId(state) !== pid){ rejectAnswer(pid, "あなたの番じゃないよ"); return; }
@@ -7075,10 +7155,12 @@ function hostAnswer(pid, raw, sentAt){
       state.phase = "panel";
     }
   }
+  updateTimerPause(); /* 次の回答者が切断中なら止め、復帰済みなら再開 */
   broadcast();
 }
 function hostTimeout(){
   if(!isHost || !state || state.phase !== "question") return;
+  if(state.timerPausedAt) return;
   if(Date.now() < (state.boomAt || state.deadlineAt + BOOM_DELAY_MS)){ scheduleHostTimeout(); return; }
   clearTimeout(hostTimeoutTimer);
   var full = QUESTIONS[state.questionIndices[state.qIndex]];
@@ -7087,6 +7169,7 @@ function hostTimeout(){
   state.remainingAtEnd = 0;
   state.results.push({ q:state.current, given:state.given.slice(), cleared:false,
     examples:ex.list, examplesMore:ex.more });
+  state.timerPausedAt = 0;
   state.phase = "boom";
   broadcast();
 }
@@ -7117,6 +7200,7 @@ function hostReturnLobby(){
   state.phase = "lobby";
   state.current = null; state.seat = 0; state.given = [];
   state.usedIndices = {}; state.coinAward = null; state.lastAnswer = null;
+  state.timerPausedAt = 0; clearMigrationPending();
   pushEvent("info", "ロビーに戻りました。");
   broadcast();
 }
@@ -7191,7 +7275,8 @@ function backToEntry(msg){
 }
 function cleanupPeer(){
   Object.keys(disconnectTimers).forEach(cancelDisconnectTimer);
-  rejoinableIds = {};
+  rejoinableIds = {}; kickedIds = {}; backupKickedIds = null;
+  clearMigrationPending(); timerFrozenAtHost = 0;
   stopTimeSync();
   Object.keys(conns).forEach(function(k){ try{ conns[k].close(); }catch(e){} });
   conns = {};
@@ -7308,21 +7393,24 @@ function connectToHost(callback){
         hostClockOffset = data.state.hostSentAt - Date.now();
       }
       state = data.state;
-      reconnecting = false; reconnectTries = 0;
+      reconnecting = false; reconnectTries = 0; timerFrozenAtHost = 0;
       hideReconnectBar();
       syncFromState(data.state);
       finish(true);
     }else if(data.type === "backup"){
       backupState = data.state;
       backupRejoinableIds = data.rejoinableIds || null;
+      backupKickedIds = data.kickedIds || null;
     }else if(data.type === "joinError"){
       finish(false, data.message);
+      if(data.message === "部屋から外されています。") backToEntry(data.message);
     }else if(data.type === "answerRejected"){
       clearPendingAnswer();
       toast(data.reason || "受け付けられなかったよ。入力は残してあるよ");
       syncAnswerInput();
       try{ input.focus({preventScroll:true}); input.select(); }catch(e){}
     }else if(data.type === "kicked"){
+      finish(false, "部屋から外されました。");
       backToEntry("部屋から外されました。");
     }else if(data.type === "roomClosed"){
       backToEntry("部屋が閉じられました。");
@@ -7391,6 +7479,11 @@ function hostAccept(conn){
 function handleJoin(conn, data){
   var pid = data.playerId, name = String(data.name || "").slice(0,12) || "ゲスト";
   if(!pid){ try{ conn.close(); }catch(e){} return; }
+  if(isKicked(pid, name)){
+    try{ conn.send({ type:"joinError", message:"部屋から外されています。" }); }catch(e){}
+    setTimeout(function(){ try{ conn.close(); }catch(e){} }, 300);
+    return;
+  }
   var existing = playerById(state, pid);
   if(!existing){
     /* 名前が一致する切断中プレイヤーがいれば復帰として引き継ぐ */
@@ -7401,6 +7494,8 @@ function handleJoin(conn, data){
       cancelDisconnectTimer(oldId);
       offlineSame.id = pid;
       state.seatPlayerIds = state.seatPlayerIds.map(function(id){ return id === oldId ? pid : id; });
+      (state.coinParticipants || []).forEach(function(cp){ if(cp.id === oldId) cp.id = pid; });
+      if(migrationPendingId === oldId) migrationPendingId = pid;
       existing = offlineSame;
     }
   }
@@ -7409,7 +7504,9 @@ function handleJoin(conn, data){
     existing.online = true; existing.name = name; existing.gachaOpen = false;
     if(data.deco) existing.deco = cleanDeco(data.deco);
     conn._playerId = pid; conns[pid] = conn;
+    if(migrationPendingId === pid) clearMigrationPending();
     pushEvent("info", name + "が再接続しました。");
+    updateTimerPause(); /* 回答者が戻ったら残り時間から再開 */
     broadcast();
     return;
   }
@@ -7425,11 +7522,13 @@ function handleJoin(conn, data){
     return;
   }
   if(rejoinKey) delete rejoinableIds[rejoinKey];
+  (state.coinParticipants || []).forEach(function(cp){ if(cp.name === name) cp.id = pid; });
   var newPlayer = makePlayer(pid, name, data.deco);
   if(state.phase !== "lobby") newPlayer.pendingJoin = true; /* 次の問題まで観戦 */
   state.players.push(newPlayer);
   conn._playerId = pid; conns[pid] = conn;
   pushEvent("info", name + "が入室しました。");
+  updateTimerPause();
   broadcast();
 }
 function handlePlayerGone(p, disconnected){
@@ -7439,17 +7538,23 @@ function handlePlayerGone(p, disconnected){
     pushEvent("info", p.name + "が退室しました。");
   }else{
     p.online = false; p.gachaOpen = false;
-    /* 30秒復帰しなければ退室扱い（爆弾タイマーは通常通り進む） */
+    /* 30秒復帰しなければ退室扱い。現在の回答者が切断中は爆発タイマーを止める */
     scheduleDisconnectExpiry(p.id);
     pushEvent("info", p.name + (disconnected ? "の接続が切れました。" : "が退室しました。"));
   }
+  updateTimerPause();
   broadcast();
 }
-function kickPlayer(pid){
+function kickPlayer(pid, expired){
   if(!isHost || !state) return;
   var p = playerById(state, pid);
   if(!p || p.online || pid === myId) return;
   cancelDisconnectTimer(pid);
+  if(migrationPendingId === pid) clearMigrationPending();
+  if(!expired){
+    kickedIds[pid] = p.name;
+    var rk = rejoinableKey(pid, p.name); if(rk) delete rejoinableIds[rk];
+  }
   state.players = state.players.filter(function(x){ return x.id !== pid; });
   if(conns[pid]){
     try{ conns[pid].send({ type:"kicked" }); }catch(e){}
@@ -7460,7 +7565,7 @@ function kickPlayer(pid){
   if(state.phase !== "lobby"){
     if(!soloMode && state.players.length < 2){
       clearTimeout(hostTimeoutTimer);
-      state.phase = "lobby"; state.current = null; state.coinAward = null;
+      state.phase = "lobby"; state.current = null; state.coinAward = null; state.timerPausedAt = 0;
       pushEvent("info", "人数が足りなくなったのでロビーに戻りました。");
     }else{
       /* 外した人の席は残りのメンバーで担当し直す */
@@ -7476,6 +7581,7 @@ function kickPlayer(pid){
       });
     }
   }
+  updateTimerPause(); /* 席の担当が替わったら、担当者がオンラインなら再開 */
   broadcast();
 }
 document.addEventListener("click", function(e){
@@ -7497,6 +7603,8 @@ function becomeHost(){
   backupState = null;
   rejoinableIds = backupRejoinableIds || {};
   backupRejoinableIds = null;
+  kickedIds = backupKickedIds || {};
+  backupKickedIds = null;
   disconnectTimers = {};
   /* beginAt 等は旧ホストの時計なので、新ホスト（自分）の時計へ換算する */
   var clockShift = Date.now() - hostNow();
@@ -7505,6 +7613,7 @@ function becomeHost(){
   if(state.boomAt) state.boomAt += clockShift;
   if(state.showAt) state.showAt += clockShift;
   if(state.orderAt) state.orderAt += clockShift;
+  if(state.timerPausedAt) state.timerPausedAt += clockShift;
   clearTimeout(pendingSyncTimer); pendingSyncTimer = null; pendingSyncState = null;
   resetClockSync();
   var oldHost = playerById(state, state.hostId);
@@ -7515,6 +7624,18 @@ function becomeHost(){
   reconnecting = false;
   /* 旧ホストを含む切断中の人は、引き継ぎ時点から30秒復帰を待つ */
   state.players.forEach(function(p){ if(!p.online) scheduleDisconnectExpiry(p.id); });
+  /* 移行中は爆発タイマーを止める。現在の回答者がゲストなら、
+     その人が新ホストへ再接続するまで止めたままにする（30秒戻らなければ退室扱い）。 */
+  if(state.phase === "question"){
+    var curPid = currentPlayerId(state);
+    var curP = curPid ? playerById(state, curPid) : null;
+    if(curPid && curPid !== myId && curP && curP.online){
+      migrationPendingId = curPid;
+      migrationPendingTimer = setTimeout(function(){ expireMigrationPending(curPid); }, DISCONNECT_GRACE_MS);
+    }
+    if(!state.timerPausedAt) state.timerPausedAt = Math.max(Date.now(), state.beginAt || 0);
+    clearTimeout(hostTimeoutTimer);
+  }
   pushEvent("info", "ホストが切り替わりました。新しいホストは" + myName + "です。");
   var attempts = 0;
   function tryHost(){
@@ -7525,6 +7646,7 @@ function becomeHost(){
       opened = true;
       hideReconnectBar();
       toast("ホストを引き継ぎました");
+      updateTimerPause(); /* 回答者が自分ならここで再開、ゲストなら再接続まで停止継続 */
       scheduleHostTimeout();
       broadcast();
     });
@@ -7547,6 +7669,7 @@ function becomeHost(){
 }
 function startReconnect(){
   if(reconnecting) return;
+  timerFrozenAtHost = hostNow(); /* 移行中は残り表示を止める */
   reconnecting = true;
   reconnectTries = 0;
   showReconnectBar("ホストに再接続中…");

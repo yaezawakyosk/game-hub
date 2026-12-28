@@ -853,13 +853,13 @@
   .rank .rank-name{min-width:0;overflow-wrap:anywhere}
   .rank .rank-pt{flex:none}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228d">
-<script src="../shared/deco.js?v=20261228d"></script>
-<script src="../shared/hub-avatar.js?v=20261228d"></script>
-<script src="../account.js?v=20261228d"></script>
-<script src="../shared/peerjs.min.js?v=20261228d"></script>
-<script src="../shared/room-peer.js?v=20261228d"></script>
-<script src="../shared/coin-award.js?v=20261228d"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228e">
+<script src="../shared/deco.js?v=20261228e"></script>
+<script src="../shared/hub-avatar.js?v=20261228e"></script>
+<script src="../account.js?v=20261228e"></script>
+<script src="../shared/peerjs.min.js?v=20261228e"></script>
+<script src="../shared/room-peer.js?v=20261228e"></script>
+<script src="../shared/coin-award.js?v=20261228e"></script>
 </head>
 <body>
 <div class="sound-wrap"><button id="btn-sound" class="sound-toggle" type="button" aria-pressed="true" aria-label="効果音をオフにする" title="効果音 ON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
@@ -1283,6 +1283,7 @@ let settings={rounds:10,time:15,people:6},roomCode="------",myName="あなた",v
 let audioCtx=null,seOn=true,lastTick=99;
 let peer=null,hostConn=null,conns={},roomState=null,hostGame=null,publicGame=null,isHost=false;
 let entryBusy=false,reconnecting=false,reconnectTimer=null,reconnectTries=0;
+let hostMigrating=false;
 let myPick=null,hostTickTimer=null,revealTimer=null,countdownTimer=null;
 let pickUnlockedEpoch=null,endAppliedAt=0,takeoverTimer=null;
 let resultSeEpoch=null,endSeGameSeq=null,lastMobile=window.innerWidth<=640;
@@ -1678,12 +1679,19 @@ function myDecoPlayer(){
 }
 function newRoomState(code){
   return {phase:"lobby",roomCode:code,hostId:myId,successorId:null,
-    players:[myDecoPlayer()],coinAward:null,gameSeq:0,kickedIds:[],kickedNames:[]};
+    players:[myDecoPlayer()],coinAward:null,gameSeq:0,kickedIds:[],kickedNames:[],coinParticipants:[]};
+}
+/* コインはゲーム開始時点の参加者だけ（途中参加・観戦は対象外）。
+   切断→再接続（IDが変わっても名前が同じ）は対象のまま。
+   キック記録（kickedIds/kickedNames）はロビー復帰・再開でも消さない。 */
+function coinEligible(){
+  if(mode!=="online"||!roomState||!roomState.coinAward)return false;
+  return (roomState.coinParticipants||[]).some(cp=>cp.id===myId||cp.name===myName);
 }
 function publicGameFromHost(){
   if(!hostGame)return null;
   const g=clone(hostGame);
-  delete g.order;delete g.nextNotice;delete g.awaitingHostPeer;
+  delete g.order;delete g.nextNotice;delete g.awaitingHostPeer;delete g.pickRemainMs;
   if(g.phase!=="result"&&g.phase!=="end")delete g.picks; /* 選択は発表まで秘密 */
   g.coinAward=roomState?roomState.coinAward:null;
   return g;
@@ -1840,15 +1848,16 @@ function renderOnlineGame(){
     const inRound=(g.roundPlayerIds||[]).includes(myId);
     const alreadyPicked=(g.pickedIds||[]).includes(myId);
     const begun=!!g.beginAt&&hostNowMs()>=g.beginAt;
-    const canPick=g.phase==="pick"&&begun&&(!g.deadlineAt||hostNowMs()<=g.deadlineAt)&&inRound&&myPick==null&&!alreadyPicked&&me&&!me.left;
+    const canPick=g.phase==="pick"&&begun&&!hostMigrating&&!reconnecting&&(!g.deadlineAt||hostNowMs()<=g.deadlineAt)&&inRound&&myPick==null&&!alreadyPicked&&me&&!me.left;
     let hint="";
     if(g.phase==="reveal")hint='<p class="hint reveal-note">みんなの答えは…</p>';
     else if(!inRound)hint='<p class="hint reveal-note">'+(me&&me.joiningNextRound?"次のラウンドから参加します":"観戦中")+'</p>';
     else if(g.phase==="pick"&&!begun)hint='<p class="hint reveal-note">まもなく開始…</p>';
     else if(g.notice)hint='<p class="hint reveal-note">'+esc(g.notice)+'</p>';
+    const remainMs=g.deadlineAt?Math.max(0,g.deadlineAt-hostNowMs()):g.time*1000;
     $("main").innerHTML='<div class="meta"><span>第'+(g.round+1)+' / '+g.rounds+'ラウンド</span><span id="sec">'
-      +(g.phase==="reveal"?"発表":g.time+"秒")+'</span></div>'
-      +'<div class="bar" id="barWrap"><i id="bar"'+(g.phase==="reveal"?' style="width:0%"':"")+'></i></div>'
+      +(g.phase==="reveal"?"発表":Math.ceil(remainMs/1000)+"秒")+'</span></div>'
+      +'<div class="bar" id="barWrap"><i id="bar" style="width:'+(g.phase==="reveal"?0:Math.min(100,remainMs/(g.time*1000)*100))+'%"></i></div>'
       +'<div class="q'+(hint?"":" q-pick")+'">'+esc(g.question)+'</div>'
       +hint
       +'<div class="opts">'+g.options.map((text,i)=>
@@ -1870,7 +1879,7 @@ function renderOnlineGame(){
     const me=playerById(myId);
     const top=st.sorted.length?st.sorted[0].score:0;
     const winners=st.sorted.filter(p=>p.score===top).map(p=>esc(p.name)).join("・");
-    const coinHtml=(window.HubCoins&&roomState.coinAward)?HubCoins.html(roomState.coinAward):"";
+    const coinHtml=(window.HubCoins&&coinEligible())?HubCoins.html(roomState.coinAward):"";
     $("main").innerHTML='<div class="q">'+winners+" の優勝！</div>"
       +(g.notice?'<p class="hint">'+esc(g.notice)+'</p>':"")
       +'<p class="hint">'+(me&&!me.left
@@ -1889,6 +1898,7 @@ function hostNowMs(){
 }
 function updateCountdown(){
   if(mode!=="online"||!publicGame||publicGame.phase!=="pick")return;
+  if(reconnecting||hostMigrating)return; /* 移行中は残り表示を止める（残りは引き継いで再開） */
   if(publicGame.beginAt&&hostNowMs()>=publicGame.beginAt&&pickUnlockedEpoch!==publicGame.epoch){
     pickUnlockedEpoch=publicGame.epoch;
     renderOnlineGame();return;
@@ -1933,7 +1943,7 @@ function hostTick(){
     }
   });
   if(changed){broadcastState();checkPickCompletion()}
-  if(hostGame&&hostGame.phase==="pick"&&hostGame.deadlineAt&&now>=hostGame.deadlineAt+400)startReveal();
+  if(!hostMigrating&&hostGame&&hostGame.phase==="pick"&&hostGame.deadlineAt&&now>=hostGame.deadlineAt+400)startReveal();
 }
 function expirePlayer(p){
   if(roomState.phase==="lobby"){
@@ -1952,6 +1962,7 @@ function hostStartMatch(){
   }
   roomState.players.forEach(p=>{p.score=0;p.left=false;p.joiningNextRound=false;p.disconnectedAt=null});
   roomState.phase="playing";roomState.coinAward=null;roomState.gameSeq++;
+  roomState.coinParticipants=roomState.players.map(p=>({id:p.id,name:p.name}));
   endSeGameSeq=null;
   hostGame={phase:"pick",round:0,rounds:ONLINE_ROUNDS,time:ONLINE_TIME,epoch:0,
     order:shuffle(TOPICS.map((_,i)=>i)).slice(0,ONLINE_ROUNDS),usedTopicIdxs:[],
@@ -1994,6 +2005,7 @@ function handleHostPick(pid,data){
     }
     return false;
   };
+  if(hostMigrating)return reject();
   if(!isHost||!hostGame||hostGame.phase!=="pick"||!data)return reject();
   if(data.epoch!==hostGame.epoch||data.round!==hostGame.round)return reject();
   const p=playerById(pid);
@@ -2097,7 +2109,7 @@ function cleanupPeer(){
 function backToEntry(msg){
   cleanupPeer();
   roomState=null;hostGame=null;publicGame=null;isHost=false;
-  reconnecting=false;clearTimeout(reconnectTimer);clearTimeout(takeoverTimer);takeoverTimer=null;hideReconnectBar();
+  reconnecting=false;hostMigrating=false;clearTimeout(reconnectTimer);clearTimeout(takeoverTimer);takeoverTimer=null;hideReconnectBar();
   title(msg||"");
 }
 function makeRoomCode(){
@@ -2196,7 +2208,8 @@ function connectToHost(callback){
         toast("選択を受け付けられませんでした。もう一度選んでね");
         renderOnlineGame();
       }
-    }else if(data.type==="joinError")finish(false,data.message,data.retryable);
+    }else if(data.type==="joinError"){finish(false,data.message,data.retryable);
+      if(data.message==="部屋から外されています。")backToEntry(data.message);}
     else if(data.type==="kicked"){finish(false,"部屋から外されました。");backToEntry("部屋から外されました。")}
     else if(data.type==="roomClosed"){finish(false,"部屋が閉じられました。");backToEntry("部屋が閉じられました。")}
     else if(data.type==="hostLeaving")handleHostGone(data.successorId);
@@ -2263,7 +2276,10 @@ function handleJoin(conn,data){
   if(!existing)existing=roomState.players.find(p=>(!p.online||p.left)&&p.name===name)||null;
   if(existing){
     const wasLeft=!!existing.left;
-    if(existing.id!==pid){remapPlayerId(existing.id,pid);existing.id=pid}
+    if(existing.id!==pid){remapPlayerId(existing.id,pid);
+      (roomState.coinParticipants||[]).forEach(cp=>{if(cp.id===existing.id)cp.id=pid});
+      existing.id=pid}
+    (roomState.coinParticipants||[]).forEach(cp=>{if(cp.name===name)cp.id=pid});
     existing.online=true;existing.name=name;existing.gachaOpen=false;existing.disconnectedAt=null;
     if(data.deco)existing.deco=sanitizeDeco(data.deco);
     if(wasLeft){
@@ -2339,6 +2355,17 @@ function handleHostGone(successorId){
 }
 function becomeHost(){
   clearTimeout(takeoverTimer);takeoverTimer=null;
+  hostMigrating=true;
+  /* 選択中だった場合の残り時間（旧ホスト時刻基準で測る）。選び直しでも
+     全回復させず、移行中は時計を止めた扱いで残りをそのまま引き継ぐ。 */
+  let pickRemainMs=null;
+  const clockShift=Date.now()-hostNowMs(); /* 旧ホスト時計→新ホスト時計（isHost化前に測る） */
+  if(publicGame&&publicGame.phase==="pick"&&publicGame.deadlineAt){
+    const nowOld=hostNowMs();
+    pickRemainMs=publicGame.beginAt&&nowOld<publicGame.beginAt
+      ? publicGame.time*1000
+      : Math.max(1000,Math.min(publicGame.time*1000,publicGame.deadlineAt-nowOld));
+  }
   const oldPeer=peer;peer=null;hostConn=null;
   if(oldPeer){try{oldPeer.destroy()}catch(e){}}
   const oldHost=playerById(roomState.hostId);
@@ -2358,7 +2385,12 @@ function becomeHost(){
     if(hostGame.phase==="pick"){
       /* 未発表の選択は旧ホストだけが持っていたため、同じお題で選び直し */
       hostGame.picks={};hostGame.pickedIds=[];hostGame.revealed=[];
-      hostGame.beginAt=null;hostGame.deadlineAt=null;hostGame.showAt=0;hostGame.epoch++;
+      /* 表示用の残りは新ホスト時計へ換算して凍結し、開始・締切は
+         再接続がそろう peer open 時に残り時間で張り直す */
+      if(hostGame.beginAt)hostGame.beginAt+=clockShift;
+      if(hostGame.deadlineAt)hostGame.deadlineAt+=clockShift;
+      hostGame.showAt=0;hostGame.epoch++;
+      hostGame.pickRemainMs=pickRemainMs;
       hostGame.notice="ホストが切断したため、もう一度選んでください";
       applyOnlineState(clone(roomState),publicGameFromHost());
     }else if(hostGame.phase==="reveal"&&hostGame.revealed.length<hostGame.roundPlayerIds.length){
@@ -2382,11 +2414,13 @@ function becomeHost(){
     peer=new Peer(PEER_PREFIX+roomCode,{debug:0});
     let opened=false;
     peer.on("open",()=>{
-      if(opened)return;opened=true;hideReconnectBar();
-      if(hostGame&&hostGame.phase==="pick"&&!hostGame.deadlineAt){
-        /* 再接続してくる全員がそろうよう、開始を少し先に置く */
+      if(opened)return;opened=true;hideReconnectBar();hostMigrating=false;
+      if(hostGame&&hostGame.phase==="pick"&&(!hostGame.deadlineAt||hostGame.pickRemainMs!=null)){
+        /* 再接続してくる全員がそろうよう、開始を少し先に置く。
+           制限時間は移行前の残り（新規ラウンドなら全時間）。 */
         hostGame.beginAt=Date.now()+1800;
-        hostGame.deadlineAt=hostGame.beginAt+hostGame.time*1000;
+        hostGame.deadlineAt=hostGame.beginAt+(hostGame.pickRemainMs||hostGame.time*1000);
+        hostGame.pickRemainMs=null;
         hostGame.showAt=hostGame.beginAt;
       }
       broadcastState();
