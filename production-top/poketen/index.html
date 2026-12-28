@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<base href="../../poketen/">
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
@@ -10,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261228k"></script>
-<script src="../shared/room-peer.js?v=20261228k"></script>
+<script src="../../shared/peerjs.min.js?v=20261228k"></script>
+<script src="../../shared/room-peer.js?v=20261228k"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -518,11 +517,11 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228k">
-<script src="../shared/deco.js?v=20261228k"></script>
-<script src="../shared/hub-avatar.js?v=20261228k"></script>
-<script src="../account.js?v=20261228k"></script>
-<script src="../shared/coin-award.js?v=20261228k"></script>
+<link rel="stylesheet" href="../../shared/deco.css?v=20261228k">
+<script src="../../shared/deco.js?v=20261228k"></script>
+<script src="../../shared/hub-avatar.js?v=20261228k"></script>
+<script src="../../account.js?v=20261228k"></script>
+<script src="../../shared/coin-award.js?v=20261228k"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
 .members[hidden]{display:none!important}
@@ -3804,8 +3803,8 @@ $("phase-panel").addEventListener("click", function(e){
     if(typeof finalAnswerDone==="function"&&finalAnswerDone(st)) return false;
     return true;
   }
-  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261228k",btn); });
-  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261228k",ctBtn); });
+  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../../poketen/minigame.html?v=20261228k",btn); });
+  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../../shared/colortile.html?v=20261228k",ctBtn); });
   document.getElementById("mini-close").addEventListener("click",function(){
     window.closeMiniGame(); this.blur();
   });
