@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261228j"></script>
-<script src="../shared/room-peer.js?v=20261228j"></script>
+<script src="../shared/peerjs.min.js?v=20261228k"></script>
+<script src="../shared/room-peer.js?v=20261228k"></script>
 <style>
   * { box-sizing:border-box; }
   :root{
@@ -517,11 +517,11 @@
   .segmented button.on:disabled{background:var(--yellow);color:var(--navy)}
   .setting-row.is-disabled{opacity:.45}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228j">
-<script src="../shared/deco.js?v=20261228j"></script>
-<script src="../shared/hub-avatar.js?v=20261228j"></script>
-<script src="../account.js?v=20261228j"></script>
-<script src="../shared/coin-award.js?v=20261228j"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228k">
+<script src="../shared/deco.js?v=20261228k"></script>
+<script src="../shared/hub-avatar.js?v=20261228k"></script>
+<script src="../account.js?v=20261228k"></script>
+<script src="../shared/coin-award.js?v=20261228k"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>/* ロビー統一: 上部バーはカード枠の外、メンバー表記はアイコン・名前・ホスト */
 .members[hidden]{display:none!important}
@@ -620,7 +620,7 @@ html,body{overflow-x:clip}
 .pten-catch-underline{width:240px;max-width:60%;height:3px;margin:14px auto 0;border-radius:99px;
   background:repeating-linear-gradient(90deg,#6fd3f2 0 10px,transparent 10px 18px);
   opacity:0;transform:scaleX(0);transform-origin:center}
-.pten-catch.play + .pten-catch-underline{animation:ptenUnderlineIn .54s cubic-bezier(.2,.9,.3,1) 3.02s forwards}
+.pten-catch.play + .pten-catch-underline{animation:ptenUnderlineIn .54s cubic-bezier(.2,.9,.3,1) 4.12s forwards}
 @keyframes ptenUnderlineIn{from{opacity:0;transform:scaleX(0)}to{opacity:.75;transform:scaleX(1)}}
 .rules ol{list-style:none;padding-left:0;display:flex;flex-direction:column;gap:11px;line-height:1.5}
 .rules li{display:flex;align-items:center;gap:12px;counter-increment:pten-rule}
@@ -748,7 +748,7 @@ html,body{overflow-x:clip}
         <circle cx="62" cy="62" r="48" fill="none" stroke="#6fd3f2" stroke-width="10"/>
       </svg>
     </div>
-    <p class="logo-sub pten-catch play" id="ptenCatch" aria-label="そのポケモン、質問だけで当てられる？"><span aria-hidden="true"><span class="ch" style="animation-delay:1.950s">そ</span><span class="ch" style="animation-delay:1.992s">の</span><span class="ch" style="animation-delay:2.034s">ポ</span><span class="ch" style="animation-delay:2.076s">ケ</span><span class="ch" style="animation-delay:2.118s">モ</span><span class="ch" style="animation-delay:2.160s">ン</span><span class="ch" style="animation-delay:2.202s">、</span><span class="ch num" style="animation-delay:2.244s">質</span><span class="ch num" style="animation-delay:2.286s">問</span><span class="ch" style="animation-delay:2.328s">だ</span><span class="ch" style="animation-delay:2.370s">け</span><span class="ch" style="animation-delay:2.412s">で</span><span class="ch" style="animation-delay:2.454s">当</span><span class="ch" style="animation-delay:2.496s">て</span><span class="ch" style="animation-delay:2.538s">ら</span><span class="ch" style="animation-delay:2.580s">れ</span><span class="ch" style="animation-delay:2.622s">る</span><span class="ch" style="animation-delay:2.664s">？</span></span></p>
+    <p class="logo-sub pten-catch play" id="ptenCatch" aria-label="そのポケモン、質問だけで当てられる？"><span aria-hidden="true"><span class="ch" style="animation-delay:3.050s">そ</span><span class="ch" style="animation-delay:3.092s">の</span><span class="ch" style="animation-delay:3.134s">ポ</span><span class="ch" style="animation-delay:3.176s">ケ</span><span class="ch" style="animation-delay:3.218s">モ</span><span class="ch" style="animation-delay:3.260s">ン</span><span class="ch" style="animation-delay:3.302s">、</span><span class="ch num" style="animation-delay:3.344s">質</span><span class="ch num" style="animation-delay:3.386s">問</span><span class="ch" style="animation-delay:3.428s">だ</span><span class="ch" style="animation-delay:3.470s">け</span><span class="ch" style="animation-delay:3.512s">で</span><span class="ch" style="animation-delay:3.554s">当</span><span class="ch" style="animation-delay:3.596s">て</span><span class="ch" style="animation-delay:3.638s">ら</span><span class="ch" style="animation-delay:3.680s">れ</span><span class="ch" style="animation-delay:3.722s">る</span><span class="ch" style="animation-delay:3.764s">？</span></span></p>
     <div class="pten-catch-underline" aria-hidden="true"></div>
   </header>
 
@@ -4184,8 +4184,8 @@ $("phase-panel").addEventListener("click", function(e){
     if(typeof finalAnswerDone==="function"&&finalAnswerDone(st)) return false;
     return true;
   }
-  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261228j",btn); });
-  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261228j",ctBtn); });
+  btn.addEventListener("click",function(){ if(isWaitingChild()) openMini("minigame.html?v=20261228k",btn); });
+  ctBtn.addEventListener("click",function(){ if(isWaitingChild()) openMini("../shared/colortile.html?v=20261228k",ctBtn); });
   /* TEST-ONLY START: 入室画面のテスト入口（本番公開前に削除する）。
      本編と同じオーバーレイ・同じURLで開くので、子の待ち時間と
      同じ画面・同じ再開／一時停止の動きを確認できる。 */
@@ -4193,8 +4193,8 @@ $("phase-panel").addEventListener("click", function(e){
     el.addEventListener("click",function(){
       testOpen=true;
       openMini(el.getAttribute("data-test-mini")==="colortile"
-        ? "../shared/colortile.html?v=20261228j"
-        : "minigame.html?v=20261228j", el);
+        ? "../shared/colortile.html?v=20261228k"
+        : "minigame.html?v=20261228k", el);
     });
   });
   /* TEST-ONLY END */
