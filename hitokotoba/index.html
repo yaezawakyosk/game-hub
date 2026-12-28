@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261228e"></script>
-<script src="../shared/room-peer.js?v=20261228e"></script>
+<script src="../shared/peerjs.min.js?v=20261228f"></script>
+<script src="../shared/room-peer.js?v=20261228f"></script>
 <style>
   *{box-sizing:border-box}
   :root{--navy:#43304d;--ink:#43304d;--line:#f0d7e4;--muted:#8a6d84;
@@ -268,11 +268,11 @@
   .topbar{padding-bottom:16px}
   @media(max-width:680px){.entry-card{padding:20px 16px;border-radius:18px}.room-code .code{font-size:26px}}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228e">
-<script src="../shared/deco.js?v=20261228e"></script>
-<script src="../shared/hub-avatar.js?v=20261228e"></script>
-<script src="../account.js?v=20261228e"></script>
-<script src="../shared/coin-award.js?v=20261228e"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228f">
+<script src="../shared/deco.js?v=20261228f"></script>
+<script src="../shared/hub-avatar.js?v=20261228f"></script>
+<script src="../account.js?v=20261228f"></script>
+<script src="../shared/coin-award.js?v=20261228f"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}</style>
 <style>
 /* ===== 入室・ロビーをPOKETENと同一レイアウトに統一（数値はPOKETEN実測） ===== */
@@ -387,7 +387,7 @@ input[type="text"]{width:100%;min-height:56px;border:2px solid var(--line);borde
           <h2 class="entry-title">友達の部屋に入る</h2>
           <p class="entry-desc">教えてもらった6文字のコードを入力</p>
           <div class="form-row">
-            <div class="grow"><input type="text" id="join-code" class="code-input" maxlength="6" autocomplete="off"></div>
+            <div class="grow"><input type="text" id="join-code" class="code-input" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
             <button class="btn btn-blue" id="btn-join">入る</button>
           </div>
         </div>
@@ -1743,7 +1743,7 @@ function connectToHost(onWelcome, onFail){
 function joinRoom(attempt){
   attempt = attempt || 0;
   var name = $("name-input").value.trim();
-  var code = $("join-code").value.trim().toUpperCase();
+  var code = $("join-code").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
   if (!name){ showHomeError("なまえを入力してください。"); flagNameInput(); return; }
   if (code.length !== 6){ showHomeError("部屋コードは6文字です。"); return; }
   me.name = name; me.solo = false;
@@ -2202,6 +2202,16 @@ $("btn-create").addEventListener("click", createRoom);
 $("btn-solo").addEventListener("click", startSolo);
 $("btn-join").addEventListener("click", function(){ joinRoom(); });
 $("join-code").addEventListener("keydown", function(ev){ if (ev.key==="Enter") joinRoom(); });
+/* 部屋コードは半角英数字のみ受け付ける（全角・記号は入力時点で除く） */
+$("join-code").addEventListener("input", function(ev){
+  var el = ev.target, caret = el.selectionStart;
+  var v = el.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+  if (el.value !== v){
+    var pos = caret==null ? v.length : el.value.slice(0,caret).toUpperCase().replace(/[^A-Z0-9]/g,"").length;
+    el.value = v;
+    try{ el.setSelectionRange(Math.min(pos,v.length), Math.min(pos,v.length)); }catch(e){}
+  }
+});
 $("name-input").addEventListener("input", function(){ $("name-input").style.boxShadow = ""; });
 $("name-input").addEventListener("keydown", function(ev){ if (ev.key==="Enter") createRoom(); });
 try {

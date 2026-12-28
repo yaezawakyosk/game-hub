@@ -367,13 +367,13 @@
 .rankRow.wrong .wrongMark{display:block}
 .rankRow.wrong .name{color:#ffb3c2}
 </style>
-<script src="../shared/peerjs.min.js?v=20261228e"></script>
-<script src="../shared/room-peer.js?v=20261228e"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228e">
-<script src="../shared/deco.js?v=20261228e"></script>
-<script src="../shared/hub-avatar.js?v=20261228e"></script>
-<script src="../account.js?v=20261228e"></script>
-<script src="../shared/coin-award.js?v=20261228e"></script>
+<script src="../shared/peerjs.min.js?v=20261228f"></script>
+<script src="../shared/room-peer.js?v=20261228f"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228f">
+<script src="../shared/deco.js?v=20261228f"></script>
+<script src="../shared/hub-avatar.js?v=20261228f"></script>
+<script src="../account.js?v=20261228f"></script>
+<script src="../shared/coin-award.js?v=20261228f"></script>
 <style>/* 共通バー・スピーカーと重ならないよう、ゲーム中は上部に余白を確保 */body.in-game main{padding-top:92px!important}#rankingCard{top:92px!important}</style>
 <style>
 /* ===== 入室・ロビーをPOKETENと同一レイアウトに統一（数値はPOKETEN実測） ===== */
@@ -617,7 +617,7 @@ body.in-game main{padding-top:92px}
         <h3>友達の部屋に入る</h3>
         <p class="entryDesc">教えてもらった6文字のコードを入力</p>
         <div class="joinRow">
-          <input type="text" id="joinCode" maxlength="6" autocomplete="off" autocapitalize="characters">
+          <input type="text" id="joinCode" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
           <button id="joinBtn" type="button">入る</button>
         </div>
       </div>
@@ -3090,6 +3090,16 @@ $("createBtn").addEventListener("click", ()=>createRoom(0));
 $("soloBtn").addEventListener("click", startSolo);
 $("joinBtn").addEventListener("click", joinRoom);
 $("joinCode").addEventListener("keydown", e=>{ if(e.key === "Enter") joinRoom(); });
+/* 部屋コードは半角英数字のみ受け付ける（全角・記号は入力時点で除く） */
+$("joinCode").addEventListener("input", function(ev){
+  var el = ev.target, caret = el.selectionStart;
+  var v = el.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+  if (el.value !== v){
+    var pos = caret==null ? v.length : el.value.slice(0,caret).toUpperCase().replace(/[^A-Z0-9]/g,"").length;
+    el.value = v;
+    try{ el.setSelectionRange(Math.min(pos,v.length), Math.min(pos,v.length)); }catch(e){}
+  }
+});
 $("lobbyStartBtn").addEventListener("click", startOnlineGame);
 $("copyCodeBtn").addEventListener("click", ()=>{
   const code = online.roomCode;

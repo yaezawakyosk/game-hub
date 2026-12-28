@@ -853,13 +853,13 @@
   .rank .rank-name{min-width:0;overflow-wrap:anywhere}
   .rank .rank-pt{flex:none}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228e">
-<script src="../shared/deco.js?v=20261228e"></script>
-<script src="../shared/hub-avatar.js?v=20261228e"></script>
-<script src="../account.js?v=20261228e"></script>
-<script src="../shared/peerjs.min.js?v=20261228e"></script>
-<script src="../shared/room-peer.js?v=20261228e"></script>
-<script src="../shared/coin-award.js?v=20261228e"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228f">
+<script src="../shared/deco.js?v=20261228f"></script>
+<script src="../shared/hub-avatar.js?v=20261228f"></script>
+<script src="../account.js?v=20261228f"></script>
+<script src="../shared/peerjs.min.js?v=20261228f"></script>
+<script src="../shared/room-peer.js?v=20261228f"></script>
+<script src="../shared/coin-award.js?v=20261228f"></script>
 </head>
 <body>
 <div class="sound-wrap"><button id="btn-sound" class="sound-toggle" type="button" aria-pressed="true" aria-label="効果音をオフにする" title="効果音 ON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
@@ -1423,7 +1423,7 @@ function title(msg){
     +'<div class="entry-panel create"><h2 class="entry-title">部屋を作る</h2><p class="entry-desc">部屋を作って、コードを友達に渡そう</p>'
     +'<button class="btn btn-green btn-block" id="btn-create" onclick="createRoom()">部屋を作る</button></div>'
     +'<div class="entry-panel join"><h2 class="entry-title">友達の部屋に入る</h2><p class="entry-desc">教えてもらった6文字のコードを入力</p>'
-    +'<div class="form-row"><div class="grow"><input type="text" id="join-code" class="code-input" maxlength="6" autocomplete="off" autocapitalize="characters"></div>'
+    +'<div class="form-row"><div class="grow"><input type="text" id="join-code" class="code-input" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>'
     +'<button class="btn btn-blue" id="btn-join" onclick="joinRoom()">入る</button></div></div></div>'
     +'<button class="solo-btn" type="button" id="btn-solo" onclick="soloRoom()">1人で試す</button>'
     +'<p class="error-text" id="home-error"'+(msg?"":" hidden")+'>'+esc(msg||"")+'</p>'
@@ -2146,7 +2146,7 @@ function createRoom(){
 }
 function joinRoom(){
   if(entryBusy||!readName(true))return;
-  const code=(($("join-code")||{}).value||"").trim().toUpperCase();
+  const code=(($("join-code")||{}).value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
   if(code.length!==6){homeError("6文字の部屋コードを入力してください");const c=$("join-code");if(c)c.focus();return}
   if(typeof Peer==="undefined"){homeError("通信ライブラリを読み込めませんでした。ネット接続を確認してね。");return}
   se("click");joinRoomCode(code,0);

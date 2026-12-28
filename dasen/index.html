@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261228e"></script>
-<script src="../shared/room-peer.js?v=20261228e"></script>
+<script src="../shared/peerjs.min.js?v=20261228f"></script>
+<script src="../shared/room-peer.js?v=20261228f"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -297,6 +297,12 @@
   table.reveal thead th:first-child{width:62px}
   table.reveal td .order-pos{margin-left:3px;font-size:12px;font-weight:900;color:var(--green)}
   table.reveal thead th.rep{background:var(--red)}
+  /* 打順予想：監督の列は見出しだけでなく本文も赤くして、正解の列だと一目で分かるようにする。
+     めくる前は文字が見えないので先バレにはならない。一致ハイライトは予想側だけに付く */
+  table.reveal td.flip.miss.rep-col,table.reveal td.flip.matched.rep-col{background:#5c2233;color:#fff;
+    box-shadow:inset 3px 0 0 var(--red),inset -3px 0 0 var(--red);
+    animation:cellFlip .45s both;animation-delay:var(--flip-delay)}
+  table.reveal td.rep-col .cell-word{font-weight:900;letter-spacing:.02em}
   table.reveal td.order-cell{background:#f4f6fd;font-family:"M PLUS Rounded 1c",sans-serif;width:44px;white-space:nowrap;padding-left:2px;padding-right:2px}
   table.reveal td{position:relative}
   table.reveal td{height:54px;vertical-align:middle}
@@ -419,11 +425,11 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228e">
-<script src="../shared/deco.js?v=20261228e"></script>
-<script src="../shared/hub-avatar.js?v=20261228e"></script>
-<script src="../account.js?v=20261228e"></script>
-<script src="../shared/coin-award.js?v=20261228e"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228f">
+<script src="../shared/deco.js?v=20261228f"></script>
+<script src="../shared/hub-avatar.js?v=20261228f"></script>
+<script src="../account.js?v=20261228f"></script>
+<script src="../shared/coin-award.js?v=20261228f"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
 </head>
 <body>
@@ -733,7 +739,7 @@
           <h2 class="entry-title">友達の部屋に入る</h2>
           <p class="entry-desc">教えてもらった6文字のコードを入力</p>
           <div class="form-row">
-            <div class="grow"><input type="text" id="join-code" class="code-input" maxlength="6" autocomplete="off"></div>
+            <div class="grow"><input type="text" id="join-code" class="code-input" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
             <button class="btn btn-blue" id="btn-join">入る</button>
           </div>
         </div>
@@ -2028,7 +2034,7 @@ function connectToHost(onWelcome, onFail){
 function joinRoom(attempt){
   attempt = attempt || 0;
   var name = $("name-input").value.trim();
-  var code = $("join-code").value.trim().toUpperCase();
+  var code = $("join-code").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
   if (!name){ showHomeError("名前を入力してください。"); flagNameInput(); return; }
   if (code.length !== 6){ showHomeError("部屋コードは6文字です。"); return; }
   me.name = name; me.solo = false;
@@ -2723,13 +2729,13 @@ function revealHtml(state){
         var fitUnits = ids.length>=6 ? 10.5 : ids.length===5 ? 12.5 : 15;
         var withSize = Math.max(7, Math.min(11, 11 * fitUnits / units));
         var cellMatchDelay = Math.max(delay + 180, gs.confirmDelay);
-        html += '<td class="flip matched'+(id===me.id ? " me-col" : "")+'" style="--match-bg:'+gs.color
+        html += '<td class="flip matched'+(id===me.id ? " me-col" : "")+(state.mode==="guess" && id===state.repId ? " rep-col" : "")+'" style="--match-bg:'+gs.color
           + ';--match-bg-early:#c7e8ff'
           + ';--flip-delay:'+(delay-elapsed)+'ms;--cell-match-delay:'+(cellMatchDelay-elapsed)+'ms;--match-delay:'+matchDelay+'ms">'
           + cellWordHtml(word, ids.length)
           + '<span class="with" style="font-size:'+withSize+'px">'+withText+'</span></td>';
       } else {
-        html += '<td class="flip miss'+(id===me.id ? " me-col" : "")+'" style="--flip-delay:'+(delay-elapsed)+'ms;--match-delay:'+matchDelay+'ms">'+cellWordHtml(word, ids.length)
+        html += '<td class="flip miss'+(id===me.id ? " me-col" : "")+(state.mode==="guess" && id===state.repId ? " rep-col" : "")+'" style="--flip-delay:'+(delay-elapsed)+'ms;--match-delay:'+matchDelay+'ms">'+cellWordHtml(word, ids.length)
           + '<span class="with"></span></td>';
       }
     });
@@ -3004,6 +3010,16 @@ $("btn-create").addEventListener("click", createRoom);
 $("btn-solo").addEventListener("click", startSolo);
 $("btn-join").addEventListener("click", joinRoom);
 $("join-code").addEventListener("keydown", function(ev){ if (ev.key==="Enter") joinRoom(); });
+/* 部屋コードは半角英数字のみ受け付ける（全角・記号は入力時点で除く） */
+$("join-code").addEventListener("input", function(ev){
+  var el = ev.target, caret = el.selectionStart;
+  var v = el.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+  if (el.value !== v){
+    var pos = caret==null ? v.length : el.value.slice(0,caret).toUpperCase().replace(/[^A-Z0-9]/g,"").length;
+    el.value = v;
+    try{ el.setSelectionRange(Math.min(pos,v.length), Math.min(pos,v.length)); }catch(e){}
+  }
+});
 $("name-input").addEventListener("input", function(){ $("name-input").style.boxShadow = ""; });
 $("name-input").addEventListener("keydown", function(ev){ if (ev.key==="Enter") createRoom(); });
 try {

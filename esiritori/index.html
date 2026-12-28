@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261228e"></script>
-<script src="../shared/room-peer.js?v=20261228e"></script>
+<script src="../shared/peerjs.min.js?v=20261228f"></script>
+<script src="../shared/room-peer.js?v=20261228f"></script>
 <style>
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -423,11 +423,11 @@
     .room-code .code{font-size:26px}
   }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228e">
-<script src="../shared/deco.js?v=20261228e"></script>
-<script src="../shared/hub-avatar.js?v=20261228e"></script>
-<script src="../account.js?v=20261228e"></script>
-<script src="../shared/coin-award.js?v=20261228e"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228f">
+<script src="../shared/deco.js?v=20261228f"></script>
+<script src="../shared/hub-avatar.js?v=20261228f"></script>
+<script src="../account.js?v=20261228f"></script>
+<script src="../shared/coin-award.js?v=20261228f"></script>
 <style>
   /* 右上共通バー（アイコン・ガチャ・ゲーム置き場へ）とスピーカーに重ならないよう上部に余白を確保 */
   body{padding-top:78px}
@@ -951,7 +951,7 @@ body.waiting-mode .pdot{width:24px;height:24px}
         <h2 class="entry-title">友達の部屋に入る</h2>
         <p class="entry-desc">教えてもらった6文字のコードを入力</p>
         <div class="form-row">
-          <div class="grow"><input id="codeInput" class="text-input code-input" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" aria-label="部屋コード"></div>
+          <div class="grow"><input id="codeInput" class="text-input code-input" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="部屋コード"></div>
           <button id="joinBtn" class="big-btn blue" type="button">入る</button>
         </div>
       </div>
@@ -3283,7 +3283,16 @@ $("joinBtn").addEventListener("click",joinRoom);
 $("soloBtn").addEventListener("click",startSolo);
 $("nameInput").addEventListener("keydown",function(e){ if(e.key==="Enter") createRoom(); });
 $("codeInput").addEventListener("keydown",function(e){ if(e.key==="Enter") joinRoom(); });
-$("codeInput").addEventListener("input",function(e){ e.target.value=e.target.value.toUpperCase(); });
+/* 部屋コードは半角英数字のみ受け付ける（全角・記号は入力時点で除く） */
+$("codeInput").addEventListener("input", function(ev){
+  var el = ev.target, caret = el.selectionStart;
+  var v = el.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+  if (el.value !== v){
+    var pos = caret==null ? v.length : el.value.slice(0,caret).toUpperCase().replace(/[^A-Z0-9]/g,"").length;
+    el.value = v;
+    try{ el.setSelectionRange(Math.min(pos,v.length), Math.min(pos,v.length)); }catch(e){}
+  }
+});
 try{
   var savedName=localStorage.getItem("eshiritori-name");
   if(savedName) $("nameInput").value=savedName;
@@ -3457,7 +3466,7 @@ HubAvatar.mountBar({
     /* 自分の番が来た直後のクリックで開いてしまわないよう、開く前に判定する */
     if(!canPlayColorTile()){ syncColorTile(); return; }
     syncStatus();
-    if(!frame.getAttribute("src")) frame.setAttribute("src","../shared/colortile.html?v=20261228e");
+    if(!frame.getAttribute("src")) frame.setAttribute("src","../shared/colortile.html?v=20261228f");
     else { try{ frame.contentWindow.postMessage({type:"colortile-resume"},"*"); }catch(e){} }
     ov.classList.add("open"); btn.blur();
   });
