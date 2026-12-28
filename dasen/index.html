@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261228i"></script>
-<script src="../shared/room-peer.js?v=20261228i"></script>
+<script src="../shared/peerjs.min.js?v=20261228j"></script>
+<script src="../shared/room-peer.js?v=20261228j"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -425,11 +425,11 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228i">
-<script src="../shared/deco.js?v=20261228i"></script>
-<script src="../shared/hub-avatar.js?v=20261228i"></script>
-<script src="../account.js?v=20261228i"></script>
-<script src="../shared/coin-award.js?v=20261228i"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228j">
+<script src="../shared/deco.js?v=20261228j"></script>
+<script src="../shared/hub-avatar.js?v=20261228j"></script>
+<script src="../account.js?v=20261228j"></script>
+<script src="../shared/coin-award.js?v=20261228j"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
 </head>
 <body>
@@ -885,7 +885,7 @@ var GENRES = [
 
 var MODES = [
   { id:"point",    name:"ポイントマッチ", desc:"全員で打線を組み、他の人と一致した分だけポイント。誰かと完全に一致したら得点2倍。" },
-  { id:"guess",    name:"打順予想",       desc:"監督役の1人が打線を組み、他の全員でその打順を予想する。監督と一致した打順ごとに2ポイント（パーフェクトは36ポイント）。監督は、予想者全員の一致数の合計×1ポイント。" },
+  { id:"guess",    name:"打順予想",       desc:"監督役の1人が打線を組み、他の全員でその打順を予想する。監督と一致した打順ごとに1ポイント。監督は0ポイント。" },
   { id:"allmatch", name:"全員一致",       desc:"全員の打線が完全に揃ったらクリア。ポイントなしの協力モード。" }
 ];
 var PLAYER_COLORS = ["#4361ee"]; /* ゲストアイコン色は青で統一 */
@@ -1442,12 +1442,10 @@ function ordersEqual(a,b){
   return true;
 }
 /* 打順予想の得点：監督と一致した打順だけが対象（予想者同士の一致は0点）。
-   予想側は監督一致1打順2点、9打順全一致（パーフェクト）は36点。
-   監督は予想者全員の一致数の合計×1点（予想者が監督と1打順一致するたび
-   監督にも1点。パーフェクトでも監督側は9点のままで2倍にはしない）。
-   例：予想者3人の一致数が0・2・0なら、監督は(0+2+0)×1=2点。 */
+   予想側は監督との一致数×1点（9打順全一致でも9点）。
+   監督は出題役なので加算0点。 */
 function computeGuessScores(ids, repId, orders){
-  var roundScores = {}, perfectIds = [], matchTotal = 0;
+  var roundScores = {}, perfectIds = [];
   ids.forEach(function(id){ roundScores[id] = 0; });
   if (!repId || !orders[repId]) return { roundScores:roundScores, perfectIds:perfectIds };
   var repOrder = orders[repId];
@@ -1455,11 +1453,10 @@ function computeGuessScores(ids, repId, orders){
     if (id === repId) return;
     var m = 0;
     for (var r=0;r<9;r++) if (orders[id] && orders[id][r]===repOrder[r]) m++;
-    matchTotal += m;
-    if (m===9){ roundScores[id]=36; perfectIds.push(id); }
-    else roundScores[id]=m*2;
+    roundScores[id] = m;
+    if (m===9) perfectIds.push(id);
   });
-  roundScores[repId] = matchTotal;
+  roundScores[repId] = 0;
   return { roundScores:roundScores, perfectIds:perfectIds };
 }
 function hostReveal(){
@@ -2624,7 +2621,8 @@ function revealHtml(state){
   } else if (reveal.perfectIds.length){
     html += '<div class="reveal-banner'+bannerLater+'"><div class="big">🎉 パーフェクト！</div><p>'
       + reveal.perfectIds.map(function(id){ return esc(revealPlayerName(state,id)); }).join("、")
-      + ' さんの打線が完全に一致しました。得点2倍！</p></div>';
+      + ' さんの打線が完全に一致しました。'
+      + (state.mode==="guess" ? '' : '得点2倍！') + '</p></div>';
   } else if (state.mode==="guess"){
     html += '<h2 class="phase-title">オーダー発表</h2>'
       + '<p class="phase-sub">赤い列が監督の打線（正解）です。色が付いたマスが監督と一致した予想です。</p>';
@@ -2802,7 +2800,7 @@ function scoreListHtml(state, reveal){
       + avatarHtml({ players: reveal ? revealFrozenPlayers(state) : state.players },id,34)
       + '<span class="name"><span class="nm-text">'+esc(reveal ? revealPlayerName(state,id) : playerName(state,id))+'</span>'
       + (reveal && state.mode==="guess" && id===state.repId ? '<span class="role-badge">監督</span>' : '')
-      + (perfect?' <span class="perfect">パーフェクト×2</span>':"")+'</span>'
+      + (perfect?' <span class="perfect">パーフェクト'+(state.mode==="guess" ? '' : '×2')+'</span>':"")+'</span>'
       + (gain!==null ? '<span class="gain">+'+gain+'</span>' : '')
       + '<span class="total">'+(scoreMap[id]||0)+'点</span></div>';
   });
