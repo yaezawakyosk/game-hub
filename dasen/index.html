@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Maru+Gothic:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261228h"></script>
-<script src="../shared/room-peer.js?v=20261228h"></script>
+<script src="../shared/peerjs.min.js?v=20261228i"></script>
+<script src="../shared/room-peer.js?v=20261228i"></script>
 <style>
   *{box-sizing:border-box}
   :root{
@@ -425,11 +425,11 @@
   .sound-toggle.off .sound-waves{display:none}
   .sound-toggle.off .sound-slash{display:block}
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261228h">
-<script src="../shared/deco.js?v=20261228h"></script>
-<script src="../shared/hub-avatar.js?v=20261228h"></script>
-<script src="../account.js?v=20261228h"></script>
-<script src="../shared/coin-award.js?v=20261228h"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228i">
+<script src="../shared/deco.js?v=20261228i"></script>
+<script src="../shared/hub-avatar.js?v=20261228i"></script>
+<script src="../account.js?v=20261228i"></script>
+<script src="../shared/coin-award.js?v=20261228i"></script>
 <style>/* 共通バー・スピーカーと重ならないよう上部に余白を確保 */.wrap{padding-top:78px}.side-panel{top:78px}</style>
 </head>
 <body>
@@ -2921,10 +2921,25 @@ function slotRows(){
   return list ? Array.prototype.slice.call(list.children) : [];
 }
 function dragTargetIndex(clientY){
+  /* ドラッグ開始時に記録した各打順の位置で判定する。
+     ドラッグ中の行はtransformで指に追従するため、その行の現在の位置を
+     基準にすると（特に1番を掴んだとき）判定基準自体が動いてしまい、
+     移動先が常に元の打順になってしまう。 */
+  if (drag && drag.slotRects && drag.slotRects.length){
+    var shift = (window.scrollY || 0) - drag.startScrollY;
+    var rects = drag.slotRects;
+    if (clientY < rects[0].top - shift) return null;
+    for (var i = 0; i < rects.length; i++){
+      var bottom = rects[i].top + rects[i].height - shift;
+      var nextTop = (i + 1 < rects.length) ? rects[i + 1].top - shift : bottom;
+      if (clientY < (bottom + nextTop) / 2) return i;
+    }
+    return null;
+  }
   var rows = slotRows();
   if (!rows.length) return null;
   var first = rows[0].getBoundingClientRect();
-  var rowH = rows[0].offsetHeight + 7;
+  var rowH = rows[0].offsetHeight + 5;
   var idx = Math.floor((clientY - first.top) / rowH);
   if (idx < 0 || idx > 8) return null;
   return idx;
@@ -2934,6 +2949,12 @@ function beginDrag(ev, info){
   drag = info;
   drag.startX = ev.clientX; drag.startY = ev.clientY;
   drag.moved = false; drag.target = null;
+  /* transformが付く前の各打順の位置を記録しておく（移動先判定の基準） */
+  drag.startScrollY = window.scrollY || 0;
+  drag.slotRects = slotRows().map(function(r){
+    var rect = r.getBoundingClientRect();
+    return { top: rect.top, height: rect.height };
+  });
   drag.el.classList.add("dragging");
   try { drag.el.setPointerCapture(ev.pointerId); } catch(e){}
   drag.el.addEventListener("pointermove", moveDrag);
