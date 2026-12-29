@@ -6,9 +6,9 @@
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
 <title>ファイブボンバー</title>
-<!-- build:20261229e オンライン5人ちょうど -->
-<script src="../../shared/peerjs.min.js?v=20261229e"></script>
-<script src="../../shared/room-peer.js?v=20261229e"></script>
+<!-- build:20261229f オンライン5人ちょうど -->
+<script src="../../shared/peerjs.min.js?v=20261229f"></script>
+<script src="../../shared/room-peer.js?v=20261229f"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root{
@@ -1086,20 +1086,25 @@
     background:linear-gradient(180deg,#881337,#3f0a1c); }
   #scr-game.hyper-red .time-display.crit .num{ color:#fff1f2;
     text-shadow:0 0 24px rgba(255,51,85,1); }
-  #scr-game.hyper-red .seat.miss .plate{ background:linear-gradient(180deg,#be123c,#881337);
+  #scr-game.hyper-red .plate.miss, #scr-game.hyper-red .seat.active .plate.miss{ background:linear-gradient(180deg,#be123c,#881337);
     border-color:#ffe4e6; box-shadow:0 0 24px rgba(255,93,115,.95),
       inset 0 0 16px rgba(255,255,255,.22); }
-  #scr-game.hyper-red .seat.wrong .plate{ border-color:#ffe4e6;
+  #scr-game.hyper-red .seat.wrong .plate.current{ border-color:#ffe4e6;
     box-shadow:0 0 24px rgba(255,93,115,.95); }
+  /* 重複は赤テーマでも琥珀色で、不正解の赤と区別する */
+  #scr-game.hyper-red .plate.miss.dup, #scr-game.hyper-red .seat.active .plate.miss.dup{
+    background:linear-gradient(180deg,#b45309,#78350f);
+    border-color:#ffd23f; box-shadow:0 0 24px rgba(255,210,63,.8),
+      inset 0 0 16px rgba(255,255,255,.18); }
   .coin-slot:empty{ display:none; }
   .answer-form input:disabled{ opacity:.55; }
   .submit-btn:disabled{ opacity:.5; cursor:not-allowed; }
 </style>
-<link rel="stylesheet" href="../../shared/deco.css?v=20261229e">
-<script src="../../shared/deco.js?v=20261229e"></script>
-<script src="../../shared/hub-avatar.js?v=20261229e"></script>
-<script src="../../account.js?v=20261229e"></script>
-<script src="../../shared/coin-award.js?v=20261229e"></script>
+<link rel="stylesheet" href="../../shared/deco.css?v=20261229f">
+<script src="../../shared/deco.js?v=20261229f"></script>
+<script src="../../shared/hub-avatar.js?v=20261229f"></script>
+<script src="../../account.js?v=20261229f"></script>
+<script src="../../shared/coin-award.js?v=20261229f"></script>
 </head>
 <body>
 <div class="stage-bg" aria-hidden="true">
@@ -1211,21 +1216,23 @@
     box-shadow:0 7px 17px rgba(0,0,0,.5), inset 0 0 15px rgba(56,189,248,.12); transition:all .25s; }
   .plate::before{ content:""; position:absolute; top:0; left:0; right:0; height:6px;
     background:linear-gradient(90deg,var(--pipe-lo),var(--pipe-hi),var(--pipe),var(--pipe-lo)); }
-  .seat.active .plate{ border-color:var(--gold); box-shadow:0 0 22px rgba(255,180,0,.65), inset 0 0 16px rgba(255,180,0,.18); }
+  .seat.active .plate.current{ border-color:var(--gold); box-shadow:0 0 22px rgba(255,180,0,.65), inset 0 0 16px rgba(255,180,0,.18); }
   .seat.done .plate{ background:linear-gradient(180deg,#0d9d4e,#067a3a); border-color:#7dffb0;
     box-shadow:0 0 20px rgba(46,230,107,.6); }
-  .seat.wrong .plate{ border-color:var(--red); box-shadow:0 0 22px rgba(255,51,85,.8); }
+  .seat.wrong .plate.current{ border-color:var(--red); box-shadow:0 0 22px rgba(255,51,85,.8); }
   .plate .ans{ font-weight:900; font-size:clamp(13px,3.1vw,19px); line-height:1.2; word-break:break-all;
     overflow-wrap:anywhere; max-height:100%;
     text-shadow:0 2px 4px rgba(0,0,0,.5); }
   .plate .ans.empty{ color:rgba(170,182,232,.55); font-size:clamp(13px,3vw,18px); letter-spacing:.14em; white-space:nowrap; }
   /* a wrong / duplicate submission shows in the current plate for a
      few seconds (red x + the submitted word), then reverts to ？？？ */
-  .seat.miss .plate{ background:linear-gradient(180deg,#7f1d2d,#4c0519);
+  /* miss/dup colour belongs to the plate that was answered, not the
+     whole seat: in hyper the other plate keeps its own result colour */
+  .seat .plate.miss, .seat.active .plate.miss{ background:linear-gradient(180deg,#7f1d2d,#4c0519);
     border-color:#ff5d73; box-shadow:0 0 22px rgba(255,51,85,.75), inset 0 0 16px rgba(255,51,85,.25); }
   .plate .ans.miss{ color:#ffe4e6; }
   .plate .ans.miss .miss-mark{ color:#ff5d73; margin-right:.18em; }
-  .seat.miss.dup .plate{ background:linear-gradient(180deg,#713f12,#451a03);
+  .seat .plate.miss.dup, .seat.active .plate.miss.dup{ background:linear-gradient(180deg,#713f12,#451a03);
     border-color:#ffd23f; box-shadow:0 0 22px rgba(255,210,63,.6), inset 0 0 16px rgba(255,210,63,.2); }
   .plate .ans.miss.dup{ color:#fef3c7; }
   .plate .ans.miss.dup .miss-mark{ color:#ffd23f; }
@@ -2674,11 +2681,11 @@ var QUESTIONS = [
 { cat:"スポーツ", q:"2024年パリ夏季五輪の競技 5つ答えよ", answers:[
   ["陸上","陸上競技","りくじょう","りくじょうきょうぎ"],
   ["水泳","競泳","飛込","飛び込み","アーティスティックスイミング","シンクロ","水球","すいえい","きょうえい","とびこみ","すいきゅう"], ["サッカー"],
-  ["バスケットボール","バスケ","3x3"], ["バレーボール","バレー","ビーチバレー"], ["テニス"], ["卓球","たっきゅう"], ["バドミントン"], ["柔道","じゅうどう"],
+  ["バスケットボール","バスケ","3x3"], ["バレーボール","バレー","ビーチバレー"], ["テニス"], ["卓球","たっきゅう","ピンポン"], ["バドミントン","バド"], ["柔道","じゅうどう"],
   ["レスリング"], ["ボクシング"], ["フェンシング"], ["体操","体操競技","新体操","トランポリン","たいそう","たいそうきょうぎ","しんたいそう"],
-  ["重量挙げ","ウエイトリフティング","じゅうりょうあげ"], ["射撃","しゃげき"], ["アーチェリー"], ["馬術","ばじゅつ"], ["セーリング"],
+  ["重量挙げ","ウエイトリフティング","じゅうりょうあげ"], ["射撃","しゃげき","ライフル射撃","クレー射撃"], ["アーチェリー","洋弓","ようきゅう"], ["馬術","ばじゅつ","乗馬","じょうば"], ["セーリング"],
   ["カヌー","カヌースラローム","カヌースプリント"], ["ボート","ローイング"], ["自転車","自転車競技","BMX","びーえむえっくす","マウンテンバイク","じてんしゃ","じてんしゃきょうぎ"],
-  ["トライアスロン"], ["ゴルフ"], ["ラグビー","7人制ラグビー","ななにんせいらぐびー"], ["ハンドボール"], ["ホッケー"], ["テコンドー"], ["スケートボード"],
+  ["トライアスロン"], ["ゴルフ"], ["ラグビー","7人制ラグビー","ななにんせいらぐびー"], ["ハンドボール"], ["ホッケー"], ["テコンドー"], ["スケートボード","スケボー"],
   ["スポーツクライミング","クライミング"], ["サーフィン"], ["ブレイキン","ブレイクダンス"], ["近代五種","きんだいごしゅ"]
  ]},
 { cat:"スポーツ", q:"NPB（日本プロ野球）12球団のチーム名 5つ答えよ", answers:[
@@ -2713,19 +2720,19 @@ var QUESTIONS = [
   ["韓国","かんこく","大韓民国","だいかんみんこく"], ["南アフリカ","みなみあふりか","南ア","みなみあ"], ["ロシア"], ["カタール"], ["カナダ"]
  ]},
 { cat:"スポーツ", q:"オリンピック（夏季・冬季）で正式競技として採用されたことのある競技 5つ答えよ", answers:[
-  ["陸上競技","陸上","りくじょうきょうぎ","りくじょう"], ["競泳","きょうえい","マラソンスイミング"], ["飛込","飛び込み","ダイビング","とびこみ"],
+  ["陸上競技","陸上","りくじょうきょうぎ","りくじょう"], ["競泳","水泳","きょうえい","すいえい","マラソンスイミング"], ["飛込","飛び込み","ダイビング","とびこみ"],
   ["アーティスティックスイミング","シンクロナイズドスイミング","シンクロ"], ["水球","すいきゅう"], ["サッカー"], ["バスケットボール","バスケ","3x3"], ["バレーボール","バレー"],
   ["ビーチバレーボール","ビーチバレー"], ["ハンドボール"], ["フィールドホッケー","ふぃーるどほっけー","ホッケー"],
-  ["ラグビー","7人制ラグビー","ラグビーセブンズ","15人制ラグビー","ななにんせいらぐびー","じゅうごにんせいらぐびー"], ["テニス"], ["卓球","たっきゅう"], ["バドミントン"], ["ゴルフ"],
-  ["柔道","じゅうどう"], ["テコンドー"], ["レスリング"], ["ボクシング"], ["フェンシング"], ["射撃","しゃげき"], ["アーチェリー"], ["馬術","ばじゅつ"],
-  ["近代五種","きんだいごしゅ"], ["トライアスロン"], ["自転車競技","自転車","じてんしゃきょうぎ","BMX","マウンテンバイク","じてんしゃ"], ["ボート"],
-  ["カヌー","カヌースラローム","カヌースプリント"], ["セーリング","ヨット"], ["ウエイトリフティング","重量挙げ","じゅうりょうあげ"], ["体操競技","体操","たいそうきょうぎ","たいそう"],
-  ["新体操","しんたいそう"], ["トランポリン"], ["スケートボード"], ["スポーツクライミング","クライミング","ボルダリング"], ["サーフィン"],
-  ["ブレイキン","ブレイキング","ブレイクダンス"], ["野球","やきゅう"], ["ソフトボール"], ["空手","からて"], ["綱引き","つなひき"], ["ラクロス"], ["クリケット"], ["ポロ"],
+  ["ラグビー","7人制ラグビー","ラグビーセブンズ","15人制ラグビー","ななにんせいらぐびー","じゅうごにんせいらぐびー"], ["テニス"], ["卓球","たっきゅう","ピンポン"], ["バドミントン","バド"], ["ゴルフ"],
+  ["柔道","じゅうどう"], ["テコンドー"], ["レスリング"], ["ボクシング"], ["フェンシング"], ["射撃","しゃげき","ライフル射撃","クレー射撃"], ["アーチェリー","洋弓","ようきゅう"], ["馬術","ばじゅつ","乗馬","じょうば"],
+  ["近代五種","きんだいごしゅ"], ["トライアスロン"], ["自転車競技","自転車","じてんしゃきょうぎ","BMX","マウンテンバイク","じてんしゃ"], ["ボート","ローイング","漕艇","そうてい"],
+  ["カヌー","カヌースラローム","カヌースプリント","カヤック"], ["セーリング","ヨット"], ["ウエイトリフティング","重量挙げ","じゅうりょうあげ"], ["体操競技","体操","たいそうきょうぎ","たいそう","器械体操","きかいたいそう"],
+  ["新体操","しんたいそう"], ["トランポリン"], ["スケートボード","スケボー"], ["スポーツクライミング","クライミング","ボルダリング"], ["サーフィン"],
+  ["ブレイキン","ブレイキング","ブレイクダンス"], ["野球","やきゅう"], ["ソフトボール"], ["空手","からて","空手道","からてどう"], ["綱引き","つなひき"], ["ラクロス"], ["クリケット"], ["ポロ"],
   ["アルペンスキー","アルペン"], ["クロスカントリースキー","クロスカントリー"], ["スキージャンプ","ジャンプ"], ["ノルディック複合","のるでぃっくふくごう"],
-  ["フリースタイルスキー","フリースタイル"], ["スノーボード"], ["バイアスロン"], ["アイスホッケー"], ["フィギュアスケート","フィギュア"], ["スピードスケート"],
+  ["フリースタイルスキー","フリースタイル"], ["スノーボード","スノボ"], ["バイアスロン"], ["アイスホッケー"], ["フィギュアスケート","フィギュア"], ["スピードスケート"],
   ["ショートトラック","ショートトラックスピードスケート"], ["ボブスレー"], ["スケルトン"], ["リュージュ"], ["カーリング"],
-  ["山岳スキー","スキーモ","スキー登山","さんがくすきー","すきーとざん"], ["クロッケー"], ["バスクペロタ"], ["モーターボート"], ["ジュ・ド・ポーム"], ["ラケッツ"], ["ロック"],
+  ["山岳スキー","スキーモ","スキー登山","さんがくすきー","すきーとざん"], ["クロッケー"], ["バスクペロタ","ペロタ"], ["モーターボート"], ["ジュ・ド・ポーム"], ["ラケッツ"], ["ロック"],
   ["芸術競技","げいじゅつきょうぎ"], ["軍事パトロール","パトルイユ","ぐんじぱとろーる"]
  ]},
 { cat:"スポーツ", q:"日本武道協議会が定める武道 5つ答えよ", answers:[
@@ -5202,6 +5209,9 @@ function clearMissPlate(){
   if(G.missSeat >= 0 && seatEls[G.missSeat]){
     var el = seatEls[G.missSeat];
     el.classList.remove("miss","dup");
+    Array.prototype.forEach.call(el.querySelectorAll(".plate"), function(p){
+      p.classList.remove("miss","dup");
+    });
     if(G.missTurn >= G.given.length){ /* not already filled by a correct answer */
       var ans = ansElForTurn(G.missTurn);
       if(ans){
@@ -5219,9 +5229,11 @@ function showMissInPlate(raw, kind){
   var seat = curSeat(), el = seatEls[seat];
   if(!el) return;
   G.missSeat = seat; G.missTurn = G.seat;
-  el.classList.add("miss");
-  el.classList.toggle("dup", kind === "dup");
   var ans = ansElForTurn(G.seat);
+  if(ans && ans.parentElement){
+    ans.parentElement.classList.add("miss");
+    ans.parentElement.classList.toggle("dup", kind === "dup");
+  }
   ans.className = "ans " + (isHyper() && G.seat >= 5 ? "ans2" : "ans1")
     + " miss" + (kind === "dup" ? " dup" : "");
   ans.innerHTML = "";
@@ -5303,7 +5315,7 @@ function resetSeats(){
     el.querySelector(".seat-num").textContent = i + 1;
     [".plate1", ".plate2"].forEach(function(sel){
       var plate = el.querySelector(sel);
-      if(plate) plate.classList.remove("filled", "current");
+      if(plate) plate.classList.remove("filled", "current", "miss", "dup");
     });
     [[".ans1", "ans ans1 empty"], [".ans2", "ans ans2 empty"]].forEach(function(pair){
       var ans = el.querySelector(pair[0]);
