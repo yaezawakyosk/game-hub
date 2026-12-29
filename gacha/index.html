@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>きせかえガチャ</title>
-<link rel="stylesheet" href="../shared/deco.css?v=20261220a">
-<script src="../shared/deco.js?v=20261219f"></script>
-<script src="../account.js?v=20261221b"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228k">
+<script src="../shared/deco.js?v=20261228k"></script>
+<script src="../shared/hub-avatar.js?v=20261228k"></script>
+<script src="../account.js?v=20261228k"></script>
 <script>/* ログイン中ユーザーのガチャ／装備データを展開（ユーザーごとに分離） */
 try{ if(window.GameHubAccount) GameHubAccount.activateLocalData(); }catch(e){}
 </script>
@@ -15,12 +16,12 @@ try{ if(window.GameHubAccount) GameHubAccount.activateLocalData(); }catch(e){}
 :root{color-scheme:dark;--ink:#0e1030;--panel:#1a1d4a;--line:#3b3f7e;--text:#f3f1ff;--mute:#a9abd8;--gold:#ffd66b;--rose:#ff6fae;--disp:"Shippori Mincho B1",serif;--num:"Cinzel",serif}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--ink);color:var(--text);font:400 14px/1.7 "Zen Kaku Gothic New",sans-serif;min-height:100vh;-webkit-tap-highlight-color:transparent}
+html,body{overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .card{position:relative}.dupov{position:absolute;inset:0;background:rgba(5,5,20,.62);display:flex;align-items:center;justify-content:center;color:#ffe08a;font-weight:900;font-size:13px;white-space:nowrap;letter-spacing:-.02em;border-radius:inherit;text-shadow:0 1px 4px #000;pointer-events:none}
 </style>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@700;900&display=swap" rel="stylesheet">
 <style id="gachaBg">
 /* ===== ゴージャス背景(動く光の筋 + 金のきらめき) =====
    .bg を消せば元の無地背景に戻ります */
@@ -66,6 +67,9 @@ body{background:radial-gradient(80% 60% at 50% 35%,#4a1a5e 0%,#220a3d 45%,#0a062
 @keyframes sweep{0%,30%{background-position:-150% 0,0 0,0 0}75%,100%{background-position:150% 0,0 0,0 0}}
 @keyframes pulse10{50%{filter:drop-shadow(0 0 18px #ffd45ecc)}}
 .app .pull:disabled{animation:none;filter:grayscale(.8)}
+/* 演出中は10連チケット・メニューも押せなくして暗くする（単発・10連と揃える） */
+#bTicket:disabled,.app .menu button:disabled{opacity:.45;filter:grayscale(.7);cursor:not-allowed}
+.app .menu button:disabled:hover{box-shadow:inset 0 1px 0 #ffffff22,0 3px 0 #0007}
 .app .pull em{top:-13px;right:8px;padding:2px 9px;border:1.5px solid #ffe08a;border-radius:7px;background:linear-gradient(#ff6b8a,#c81463);
   font:800 10.5px/1.4 "Shippori Mincho B1",serif;letter-spacing:.06em;color:#fff;transform:rotate(3deg);box-shadow:0 2px 0 #5a0030,0 0 10px #ff4fa088;text-shadow:none}
 /* 天井バー */
@@ -174,7 +178,7 @@ const SETTINGS={
   rates:{LEGEND:1.0, UR:2.0, SSR:5.0, SR:8.0, R:10.0, N:20.0, UC:24.0, C:30.0},  // レア度ごとの確率(%)
   pickupShare:0.7,
   cutWords:{SSR:"出現", UR:"顕現", LEGEND:"降臨"},
-  codes:{"WELCOME10":1,"POKETEN":1,"KARAAGE":1,"TOMOYASU":1,"MOAIHAGE":1},  // コード: 10連チケット枚数（1コード1回まで）  // 演出バナーの言葉(「SSR ○○」の○○部分)
+  codes:{"KAIKINTARO":1,"KARAAGE":1,"TOMOYASU":1,"WELCOME10":1,"XVIDEOS":1},  // コード: 10連チケット枚数（1コード1回まで、大文字小文字問わず。旧コードの使用済み記録は消さない）  // 演出バナーの言葉(「SSR ○○」の○○部分)
 
   characters:[
 {id:"i306edc235f", image:"", rarity:"C", name:"すし", title:"アイコン", line:"ロビーで使えるアイコン"},
@@ -515,7 +519,7 @@ h1{font:800 clamp(30px,9vw,42px)/1.2 "M PLUS Rounded 1c",sans-serif;text-align:c
  <h1>きせかえガチャ</h1>
  <div class="crest"><i></i><span>DRESS UP COLLECTION</span><i></i></div>
  <div class="stage"><span id="totalBadge" style="position:absolute;top:6px;right:6px;z-index:2;background:linear-gradient(#3a1c66,#241040);border:1px solid #c9a24a99;border-radius:99px;padding:4px 14px;font-size:14.4px;font-weight:700;color:#ffe08a;box-shadow:inset 0 1px 0 #ffffff22,0 0 10px #0006;font-family:'Shippori Mincho B1',serif;letter-spacing:.08em">全300種</span><canvas id="machine" width="760" height="880" aria-label="星の球が入ったガチャマシン"></canvas></div>
- <div class="pity"><div><span>SSR以上確定まで</span><span>あと <b id="left">80</b> 回</span></div><div class="bar"><i id="pbar" style="width:0"></i></div></div>
+ <div class="pity"><div><span>SSR以上確定まで</span><span>あと <b id="left">70</b> 回</span></div><div class="bar"><i id="pbar" style="width:0"></i></div></div>
  <div class="pulls">
   <button class="pull one" id="b1"><em id="b1FreeBadge" hidden>毎日無料1回</em>単発<small>150 コイン</small></button>
   <button class="pull ten" id="b10"><em>SR以上1体確定</em>10連<small>1500 コイン</small></button>
@@ -744,11 +748,64 @@ function art(h,px){
 const KEY="deco-gacha-v1";
 const fresh=()=>({gems:SETTINGS.startGems,pity:0,shards:0,tickets:0,usedCodes:[],own:{},log:[],total:0,mute:false,lastFreeDate:null,loginBonus:{lastDate:null,streak:0},updatedAt:0});
 let S=fresh();
-try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
-const fixInitialCoins=st=>{if(st&&st.gems===30000&&!st.total&&!Object.keys(st.own||{}).length)st.gems=SETTINGS.startGems;return st};
-fixInitialCoins(S);
+try{const loaded=JSON.parse(localStorage.getItem(KEY));if(loaded&&typeof loaded==="object"&&!Array.isArray(loaded))S=Object.assign(S,loaded)}catch(e){}
+/* 旧初期値30000の強制リセットは撤去（正当に貯めたコインを更新で減らさない） */
 const todayKey=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
-const save=()=>{S.updatedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{if(window.GameHubAccount)GameHubAccount.queueSyncGachaState()}catch(e){}};
+/* 未来日付が保存されていると無料分・ログボが毎日復活するため当日へ丸める */
+const clampDateKey=v=>(typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v))?(v>todayKey()?todayKey():v):null;
+const clampFutureDates=st=>{if(!st||typeof st!=="object")return st;st.lastFreeDate=clampDateKey(st.lastFreeDate);if(st.loginBonus&&typeof st.loginBonus==="object")st.loginBonus.lastDate=clampDateKey(st.loginBonus.lastDate);return st};
+/* 使用済みコード・ログボ・無料日・配布履歴・残高・チケット・天井・所持は、
+   古い状態で上書きして巻き戻さない */
+const mergeProtected=(base,other)=>{try{return !!(window.GameHubAccount&&GameHubAccount.mergeProtectedGacha(base,other))}catch(e){return false}};
+mergeProtected(S,null); /* 旧形式（文字列の数値・配列の所持など）を正規化 */
+clampFutureDates(S);
+let saveSnapshot=JSON.parse(JSON.stringify(S)); /* 保存時の三方向マージ用に、読み込んだ版を控える */
+const save=()=>{
+ let stored=null;
+ try{
+  stored=JSON.parse(localStorage.getItem(KEY)||"null");
+  const owner=localStorage.getItem("deco-gacha-owner-v1");
+  const cache=JSON.parse(localStorage.getItem("gamehub_profile_cache")||"null");
+  /* 別タブで別ユーザーへ切り替わっていたら、その人の保存データを上書きしない */
+  if(owner&&cache&&cache.id&&owner!==cache.id)return;
+  if(window.__gachaOwnerId&&cache&&cache.id&&cache.id!==window.__gachaOwnerId)return;
+  if(window.__gachaOwnerId&&owner&&owner!==window.__gachaOwnerId)return;
+  if(stored&&typeof stored==="object"&&!Array.isArray(stored)){
+   if(saveSnapshot&&(stored.updatedAt||0)!==(saveSnapshot.updatedAt||0)&&
+      window.GameHubAccount&&GameHubAccount.mergeGachaDelta){
+    /* 別タブ・同期で保存が進んでいたら、こちらの増減分をそちらへ足す
+       （使ったコードのチケット・ログボ・消費が片方の保存で消えない） */
+    const merged=GameHubAccount.mergeGachaDelta(stored,S,saveSnapshot);
+    if(merged)S=merged;else mergeProtected(S,stored);
+   }else{
+    mergeProtected(S,stored);
+   }
+  }
+ }catch(e){}
+ clampFutureDates(S);
+ S.updatedAt=Math.max(Date.now(),(S.updatedAt||0)+1,((stored&&stored.updatedAt)||0)+1);
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){/* 保存失敗時は下の同期へメモリ上の状態を渡す */}
+ saveSnapshot=JSON.parse(JSON.stringify(S));
+ try{window.dispatchEvent(new CustomEvent("hub-coins-changed",{detail:{coins:S.gems}}))}catch(e){}
+ try{if(window.GameHubAccount)GameHubAccount.queueSyncGachaState(S)}catch(e){}
+};
+/* ログイン判定・別タブ・別端末同期で保存データが新しくなっていたらそちらを正とする。
+   コード交換とログボ受取の直前に必ず呼ぶ（二重受取・使用済み復活の防止）。 */
+function refreshStateFromStorage(){
+ try{
+  const stored=JSON.parse(localStorage.getItem(KEY)||"null");
+  if(stored&&typeof stored==="object"&&!Array.isArray(stored)&&(stored.updatedAt||0)>=(S.updatedAt||0)){
+   const next=Object.assign(fresh(),stored);
+   mergeProtected(next,S);
+   clampFutureDates(next);
+   S=next;
+   saveSnapshot=JSON.parse(JSON.stringify(S));
+   if(typeof hud==="function")hud();
+   return true;
+  }
+ }catch(e){}
+ return false;
+}
 
 // ---- 音 ----
 let AC,bus,wet,nbuf;
@@ -1017,9 +1074,12 @@ const GODS='<div class="gods" aria-hidden="true"></div>';
 
 async function summon(n,free){
   if(document.getElementById("loginGuard")) return; try{
+ if(busy)return;
+ refreshStateFromStorage(); /* 別タブ・同期で進んだ残高・チケット・無料日を正とする */
  const dailyFree=free==="daily";
- if(dailyFree&&S.lastFreeDate===todayKey()){open_("毎日無料1回","<p>今日の無料分は使用済みです。明日また引けます。</p>");return}
- const cost=free?0:n*COST;if(busy)return;
+ if(dailyFree&&S.lastFreeDate>=todayKey()){open_("毎日無料1回","<p>今日の無料分は使用済みです。明日また引けます。</p>");return}
+ if(free===true&&(S.tickets||0)<=0){open_("チケットがありません","<p>10連チケットを持っていません。</p>");hud();return}
+ const cost=free?0:n*COST;
  if(S.gems<cost){open_("コインが足りません","<p>コインが足りません。</p>");return}
  busy=true;window.__summoning=true;skipping=false;$("b1").disabled=$("b10").disabled=true;
  S.gems-=cost;if(dailyFree){S.lastFreeDate=todayKey()}else if(free){S.tickets=Math.max(0,(S.tickets||0)-1)}
@@ -1199,7 +1259,8 @@ function hud(skipPity){
  $("gems").textContent=S.gems.toString();if(!skipPity){$("shards").textContent=(S.shards||0).toString();$("left").textContent=Math.max(1,PITY-S.pity);$("pbar").style.width=Math.min(100,S.pity/PITY*100)+"%";}
  $("ticketRow").style.display=(S.tickets||0)>0?"block":"none";$("ticketN").textContent=(S.tickets||0).toString();$("mute").textContent=S.mute?"音 OFF":"音 ON";$("mute").setAttribute("aria-pressed",S.mute);
  $("b1").disabled=$("b10").disabled=busy;
- const freeAvail=S.lastFreeDate!==todayKey();const b1=$("b1");b1.classList.toggle("free",freeAvail);const fb=$("b1FreeBadge");if(fb)fb.hidden=!freeAvail;b1.querySelector("small").textContent=freeAvail?"無料":`${COST.toString()} コイン`;b1.setAttribute("aria-label",freeAvail?"単発（毎日無料1回）":"単発");
+ $("bTicket").disabled=busy;document.querySelectorAll(".menu button").forEach(b=>b.disabled=busy);
+ const freeAvail=!(S.lastFreeDate>=todayKey());const b1=$("b1");b1.classList.toggle("free",freeAvail);const fb=$("b1FreeBadge");if(fb)fb.hidden=!freeAvail;b1.querySelector("small").textContent=freeAvail?"無料":`${COST.toString()} コイン`;b1.setAttribute("aria-label",freeAvail?"単発（毎日無料1回）":"単発");
 }
 
 // ---- ログインボーナス（連続7日: 50/50/100/100/150/150/300コイン、途切れたら1日目、7日目の次は1日目） ----
@@ -1209,7 +1270,7 @@ let lbChecked=false,lbClaimed=false,lbDay=1,lbCoinTimer=null;
 const lbNorm=()=>{ /* 旧セーブ・壊れた値でも落ちないよう正規化 */
  const lb=(S.loginBonus&&typeof S.loginBonus==="object")?S.loginBonus:{};
  const streak=Math.floor(Number(lb.streak))||0;
- return {lastDate:typeof lb.lastDate==="string"?lb.lastDate:null,streak:streak>=1&&streak<=7?streak:0};
+ return {lastDate:clampDateKey(lb.lastDate),streak:streak>=1&&streak<=7?streak:0};
 };
 const lbYesterdayKey=()=>{const d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 /* 今日受け取る分があれば連続日数(1〜7)、今日受け取り済みなら0 */
@@ -1243,7 +1304,9 @@ function lbDenyClose(){ /* 受け取るまでは閉じられない */
  $("lbClaim").focus();
 }
 $("lbClaim").onclick=()=>{
+ if(document.getElementById("loginGuard"))return;
  if(lbClaimed){lbClose();return}
+ refreshStateFromStorage(); /* 別タブで受け取り済みなら二重に加算しない */
  const day=lbPendingDay(); /* 押した時点でもう一度判定（二重加算・日付またぎ防止） */
  if(!day){lbClaimed=true;lbRender();return}
  lbDay=day;lbClaimed=true;
@@ -1270,7 +1333,7 @@ addEventListener("keydown",e=>{
  if(e.key==="Escape"){if(lbClaimed)lbClose();else lbDenyClose()}
  else if(e.key==="Tab"){e.preventDefault();$("lbClaim").focus()}
 });
-/* ログイン済みでガチャが使える状態になったら呼ぶ（デモログイン含む）。
+/* ログイン済みでガチャが使える状態になったら呼ぶ。
    ログイン確認が遅れて先に表示した場合など、後からもう一度呼ばれても
    二重表示・二重加算にならないよう、表示中／受け取り済みの間だけ止める。
    途中で失敗しても次回また判定できるよう、例外はここで止める。 */
@@ -1278,10 +1341,7 @@ function maybeLoginBonus(){
  try{
   const ov=$("lbOverlay");
   if(!ov||ov.classList.contains("show")||lbClaimed)return;
-  try{ /* ログイン判定で展開し直された保存データが新しければそちらを正とする */
-   const stored=JSON.parse(localStorage.getItem(KEY)||"null");
-   if(stored&&(stored.updatedAt||0)>=(S.updatedAt||0)){S=fixInitialCoins(Object.assign(fresh(),stored));hud()}
-  }catch(e){}
+  refreshStateFromStorage(); /* ログイン判定で展開し直された保存データが新しければそちらを正とする */
   lbDay=lbPendingDay();
   if(!lbDay)return; /* 今日すでに受け取り済み */
   lbChecked=true;lbClaimed=false;lbRender();
@@ -1310,8 +1370,8 @@ function detail(h){open_(`${h.r}　${h.n}`,`<div style="--c:${COL[h.r]};text-ali
 document.addEventListener("click",e=>{const c=e.target.closest(".card[data-h]");if(c&&!c.classList.contains("no"))detail(BY[c.dataset.h])});
 $("dx").onclick=()=>$("dlg").close();$("dx2").onclick=()=>$("dlg2").close();$("dlg2").addEventListener("click",e=>{if(e.target===$("dlg2"))$("dlg2").close()});
 $("b1").addEventListener("pointerdown",()=>audio());$("b10").addEventListener("pointerdown",()=>audio());
-$("b1").onclick=()=>summon(1,S.lastFreeDate!==todayKey()?"daily":undefined);$("b10").onclick=()=>summon(10);
-$("mute").onclick=()=>{S.mute=!S.mute;save();hud();tone(880)};
+$("b1").onclick=()=>summon(1,!(S.lastFreeDate>=todayKey())?"daily":undefined);$("b10").onclick=()=>summon(10);
+$("mute").onclick=()=>{refreshStateFromStorage();S.mute=!S.mute;save();hud();tone(880)};
 const rated=r=>RATE[r]/Object.values(RATE).reduce((x,y)=>x+y,0)*100;
 const chance=c=>{if(c.r=="UR"&&picks.length&&others.length)return rated("UR")*(c.pickup?SETTINGS.pickupShare/picks.length:(1-SETTINGS.pickupShare)/others.length);return rated(c.r)/CH.filter(x=>x.r==c.r).length};
 
@@ -1327,30 +1387,37 @@ function exListHTML(){
   return `<button ${owned?"":`data-ex="${id}"`} style="width:86px;height:140px;padding:6px 2px;border-radius:10px;background:rgba(255,255,255,.06);border:2px solid ${COL[e.rarity]};color:inherit;cursor:${owned?"default":"pointer"};opacity:${owned?.55:(ok?1:.45)};display:flex;flex-direction:column;align-items:center"><span style="display:flex;align-items:center;justify-content:center;height:56px">${thumb}</span><div style="font-size:10px;line-height:1.3;margin-top:2px;min-height:2.6em;display:flex;align-items:center;justify-content:center">${e.name}</div>${foot}</button>`}).join("")+'</div>';
 }
 function openExchange(){
- const tabs=Deco.SLOTS.map(s=>`<button data-exslot="${s}" style="flex:1;border-radius:99px;padding:6px 4px;font-size:13px;${s===exSlot?"background:var(--gold);color:#222":"background:rgba(255,255,255,.08);color:inherit"};border:none;cursor:pointer">${EX_LABEL[s]}</button>`).join("");
+ const tabs=Deco.SLOTS.map(s=>`<button data-exslot="${s}" style="flex:${EX_LABEL[s].length+1} 1 0;min-width:0;overflow:hidden;white-space:nowrap;border-radius:99px;padding:6px 1px;font-size:min(13px,2.6vw);letter-spacing:0;${s===exSlot?"background:var(--gold);color:#222":"background:rgba(255,255,255,.08);color:inherit"};border:none;cursor:pointer">${EX_LABEL[s]}</button>`).join("");
  open_(`かけら交換(所持かけら ${(S.shards||0)}個)`,`<div style="display:flex;gap:6px;margin-bottom:10px">${tabs}</div><div id="exBody">${exListHTML()}</div><p class="note">交換したいアイテムをタップしてください</p>`);
 }
 document.addEventListener("click",e=>{
  const tb=e.target.closest("[data-exslot]");if(tb){exSlot=tb.dataset.exslot;openExchange();return}
  const c=e.target.closest("[data-ex]");if(!c)return;
+ if(document.getElementById("loginGuard"))return;
+ refreshStateFromStorage(); /* 別タブで交換済み・かけら消費済みなら古い表示で二重に交換しない */
  const id=c.dataset.ex,ent=Deco.ITEMS[id],cost=SHARD_COST[ent.rarity];
- if(S.own[id]>0)return;
+ if(S.own[id]>0){openExchange();return}
  if((S.shards||0)<cost){$("dh2").textContent="かけらが足りません";$("db2").innerHTML=`<p style="text-align:center;margin:0">このアイテムの交換にはかけら${cost}個が必要です</p><p style="text-align:center;margin:4px 0 0">(現在所持 ${(S.shards||0)}個)</p>`;if(!$("dlg2").open)$("dlg2").showModal();return}
  if(c.dataset.arm!=="1"){c.dataset.arm="1";c.style.background="rgba(255,210,90,.25)";const d=c.querySelector("div:last-child");if(d)d.textContent="もう一度タップで交換";return}
- S.shards-=cost;S.own[id]=1;S.log.unshift(id);S.log.length=Math.min(S.log.length,100);
+ S.shards-=cost;S.own[id]=1; /* かけら交換は召喚履歴に入れない */
  save();hud();if(typeof renderEquip==="function")renderEquip();openExchange();
 });
 $("mEx").onclick=()=>openExchange();
 $("bTicket").onclick=()=>{if((S.tickets||0)>0)summon(10,true)};
 $("mCode").onclick=()=>{
- open_("コード入力",`<div style="text-align:center"><p style="margin:0 0 10px">コードを入力すると10連チケットがもらえます</p><input id="codeIn" type="text" placeholder="コードを入力" style="width:80%;padding:10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;text-align:center;font-size:15px;text-transform:uppercase"><div style="margin-top:12px"><button id="codeGo" style="padding:9px 30px;border-radius:99px;background:var(--gold);border:none;font-weight:700;cursor:pointer">交換する</button></div><p id="codeMsg" style="margin:10px 0 0;min-height:1.2em"></p></div>`);
+ open_("コード入力",`<div style="text-align:center"><p style="margin:0 0 10px">コードを入力すると10連チケットがもらえます</p><input id="codeIn" type="text" placeholder="コードを入力" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width:80%;padding:10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:inherit;text-align:center;font-size:15px;text-transform:uppercase"><div style="margin-top:12px"><button id="codeGo" style="padding:9px 30px;border-radius:99px;background:var(--gold);border:none;font-weight:700;cursor:pointer">交換する</button></div><p id="codeMsg" style="margin:10px 0 0;min-height:1.2em"></p></div>`);
+ $("codeIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("codeGo").click()}});
+ setTimeout(()=>{const ci=$("codeIn");if(ci)ci.focus()},50);
  $("codeGo").onclick=()=>{
-  const code=($("codeIn").value||"").trim().toUpperCase();
+   if(document.getElementById("loginGuard"))return;
+  refreshStateFromStorage(); /* 別タブ／同期で使用済みになっていたら復活させない */
+  const code=($("codeIn").value||"").trim().toUpperCase(); /* 大文字小文字は問わない */
   const msg=$("codeMsg");
   if(!code){msg.textContent="コードを入力してください";return}
-  if(!(code in SETTINGS.codes)){msg.textContent="コードが違います";return}
-  if((S.usedCodes||[]).includes(code)){msg.textContent="このコードは使用済みです";return}
-  S.usedCodes=[...(S.usedCodes||[]),code];S.tickets=(S.tickets||0)+SETTINGS.codes[code];
+  if(!Object.prototype.hasOwnProperty.call(SETTINGS.codes,code)){msg.textContent="コードが違います";return}
+  const used=(S.usedCodes||[]).map(c=>String(c).trim().toUpperCase());
+  if(used.includes(code)){msg.textContent="このコードは使用済みです";return}
+  S.usedCodes=[...used,code];S.tickets=(S.tickets||0)+SETTINGS.codes[code];
   save();hud();
   msg.textContent=`10連チケットを${SETTINGS.codes[code]}枚もらいました！(所持 ${S.tickets}枚)`;
  };
@@ -1365,8 +1432,7 @@ hud();
 setInterval(()=>{if(!busy)hud()},30000); /* 日付が変わったら無料表示に戻す */
 </script>
 <script>
-/* ログイン必須: Supabaseセッションを確認してからガチャを使えるようにする。
-   確認用デモログイン（?demo=1）は従来通り残す。 */
+/* ログイン必須: Supabaseセッションを確認してからガチャを使えるようにする。 */
 (function(){
   /* 装備変更をユーザー別保存＋Supabase同期へつなぐ */
   try{
@@ -1378,32 +1444,6 @@ setInterval(()=>{if(!busy)hud()},30000); /* 日付が変わったら無料表示
       });
     }
   }catch(e){}
-  var demo=false;
-  try{ demo=new URLSearchParams(location.search).get("demo")==="1"; }catch(e){}
-  if(demo){
-    var back=document.querySelector('a[href="../"]');
-    if(back) back.href="../?demo=1";
-    var badge=document.createElement("div");
-    badge.textContent="デモログイン中（確認用）";
-    badge.style.cssText="position:fixed;left:12px;bottom:12px;z-index:998;background:rgba(20,14,40,.92);color:#ffe9a8;border:1px solid #c9a24a;border-radius:999px;padding:7px 14px;font-weight:800;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:flex;align-items:center;gap:10px";
-    var reset=document.createElement("button");
-    reset.type="button";
-    reset.textContent="リセット";
-    reset.style.cssText="background:#ff5d7a;color:#fff;border:none;border-radius:999px;padding:4px 12px;font-weight:800;font-size:12px;cursor:pointer";
-    reset.onclick=function(){
-      if(!confirm("デモの所持・コイン・天井・装備を初期状態に戻しますか？")) return;
-      try{ localStorage.removeItem("deco-gacha-v1"); }catch(e){}
-      try{ localStorage.removeItem("deco-gacha-v1:demo"); }catch(e){}
-      try{ localStorage.removeItem("deco-equip-v1"); }catch(e){}
-      try{ localStorage.removeItem("deco-equip-v1:demo"); }catch(e){}
-      location.reload();
-    };
-    badge.appendChild(reset);
-    if(document.body) document.body.appendChild(badge);
-    else document.addEventListener("DOMContentLoaded",function(){ document.body.appendChild(badge); });
-    if(window.__maybeLoginBonus) window.__maybeLoginBonus();
-    return;
-  }
   function guard(html){
     var o=document.getElementById("loginGuard");
     if(!o){ o=document.createElement("div"); o.id="loginGuard";
@@ -1412,9 +1452,9 @@ setInterval(()=>{if(!busy)hud()},30000); /* 日付が変わったら無料表示
     o.innerHTML=html;
     return o;
   }
-  function showLogin(){
+  function showLogin(reason){
     try{ localStorage.removeItem("hub-gacha-presence"); }catch(e){}
-    guard('<div><p style="font-size:22px;font-weight:900;margin:0 0 12px">ログインしてください</p><p style="margin:0 0 20px;color:#eaf0ff">きせかえガチャはログイン後に使えます。<br>所持データはユーザーごとに保存され、毎日無料で1回引けます。</p><a href="../" style="display:inline-block;padding:12px 26px;border-radius:999px;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);color:#2b1d00;font-weight:900;text-decoration:none">ゲーム置き場でログインする</a><p style="margin:16px 0 0"><button type="button" onclick="location.reload()" style="padding:9px 22px;border-radius:999px;background:transparent;border:1px solid #c9a24a;color:#ffe9a8;font-weight:800;cursor:pointer">再読み込みする</button></p></div>');
+    guard('<div><p style="font-size:22px;font-weight:900;margin:0 0 12px">ログインしてください</p>'+(reason?'<p style="margin:0 0 12px;color:#ffd7dd;font-weight:800">'+reason+'</p>':"")+'<p style="margin:0 0 20px;color:#eaf0ff">きせかえガチャはログイン後に使えます。<br>所持データはユーザーごとに保存され、毎日無料で1回引けます。</p><a href="../" style="display:inline-block;padding:12px 26px;border-radius:999px;background:linear-gradient(180deg,#ffe873,#ffc21f 55%,#ff9f1c);color:#2b1d00;font-weight:900;text-decoration:none">ゲーム置き場でログインする</a><p style="margin:16px 0 0"><button type="button" onclick="location.reload()" style="padding:9px 22px;border-radius:999px;background:transparent;border:1px solid #c9a24a;color:#ffe9a8;font-weight:800;cursor:pointer">再読み込みする</button></p></div>');
   }
   function ready(){
     var o=document.getElementById("loginGuard"); if(o) o.remove();
@@ -1424,29 +1464,155 @@ setInterval(()=>{if(!busy)hud()},30000); /* 日付が変わったら無料表示
     if(!profile || !profile.gacha_state) return;
     try{
       var server=profile.gacha_state;
+      if(typeof server==="string"){ try{ server=JSON.parse(server); }catch(e){ return; } }
+      if(!server || typeof server!=="object" || Array.isArray(server)) return;
       if(typeof S==="undefined" || window.__summoning) return;
       if((server.updatedAt||0) < (window.__HUB_RESET_AT||0)) return;
-      if((S.updatedAt||0) >= (server.updatedAt||0)) return;
-      S=fixInitialCoins(Object.assign(fresh(), server));
-      localStorage.setItem("deco-gacha-v1", JSON.stringify(S));
-      if(profile.equip_state) localStorage.setItem("deco-equip-v1", JSON.stringify(profile.equip_state));
-      if(window.GameHubAccount) GameHubAccount.stashActiveData();
+      var stored=null;
+      try{ stored=JSON.parse(localStorage.getItem("deco-gacha-v1")||"null"); }catch(e){}
+      var localBase=(stored&&typeof stored==="object"&&!Array.isArray(stored)&&(stored.updatedAt||0)>=(S.updatedAt||0))?stored:S;
+      var serverEquip=profile.equip_state;
+      if(typeof serverEquip==="string"){ try{ serverEquip=JSON.parse(serverEquip); }catch(e){ serverEquip=null; } }
+      if((localBase.updatedAt||0) >= (server.updatedAt||0)){
+        /* ローカルが新しい場合も、サーバー側の使用済みコード・ログボ等だけは取り込む */
+        var mergedLocal=Object.assign(fresh(), localBase);
+        var changed=false;
+        try{ changed=!!(window.GameHubAccount&&GameHubAccount.mergeProtectedGacha(mergedLocal,server)); }catch(e){}
+        S=mergedLocal;
+        if(changed){
+          S.updatedAt=Math.max(S.updatedAt||0,server.updatedAt||0)+1;
+          try{ localStorage.setItem("deco-gacha-v1", JSON.stringify(S)); }catch(e){}
+          if(window.GameHubAccount){ GameHubAccount.stashActiveData(); GameHubAccount.queueSyncGachaState(S); }
+        }
+        /* ローカル装備が無ければサーバー装備を消さずに復元する */
+        try{
+          if(serverEquip && !localStorage.getItem("deco-equip-v1")){
+            localStorage.setItem("deco-equip-v1", JSON.stringify(serverEquip));
+            if(window.GameHubAccount) GameHubAccount.stashActiveData();
+          }
+        }catch(e){}
+        saveSnapshot=JSON.parse(JSON.stringify(S));
+        if(typeof hud==="function") hud();
+        return;
+      }
+      S=Object.assign(fresh(), server);
+      clampFutureDates(S);
+      /* サーバーが新しくても、ローカルだけにある使用済みコード・ログボ・所持等は消さない */
+      var mergedServer=false;
+      try{ mergedServer=!!(window.GameHubAccount&&GameHubAccount.mergeProtectedGacha(S,localBase)); }catch(e){}
+      if(mergedServer) S.updatedAt=Math.max(S.updatedAt||0,localBase.updatedAt||0)+1;
+      try{ localStorage.setItem("deco-gacha-v1", JSON.stringify(S)); }catch(e){}
+      if(serverEquip){ try{ localStorage.setItem("deco-equip-v1", JSON.stringify(serverEquip)); }catch(e){} }
+      if(window.GameHubAccount){
+        GameHubAccount.stashActiveData();
+        /* マージで増えた記録はサーバーへも送り返す（他端末でコード再使用させない） */
+        if(mergedServer) GameHubAccount.queueSyncGachaState(S);
+      }
+      saveSnapshot=JSON.parse(JSON.stringify(S));
       if(typeof hud==="function") hud();
     }catch(e){}
   }
+  var openedForUserId=null; /* このタブで開いているデータの所有者 */
+  var recheckTimer=null, recheckCount=0;
+  function scheduleRecheck(){
+    if(recheckTimer||recheckCount>=5||!window.GameHubAccount)return;
+    recheckTimer=setTimeout(function(){
+      recheckTimer=null; recheckCount++;
+      Promise.resolve().then(function(){ return GameHubAccount.init(); })
+        .then(handleState).catch(function(){ scheduleRecheck(); });
+    },4000);
+  }
+  function handleState(st){
+    if(st && st.user){
+      recheckCount=0;
+      if(openedForUserId && st.user.id!==openedForUserId){
+        showLogin("アカウントが切り替わりました。再読み込みしてください。");
+        return;
+      }
+      openedForUserId=st.user.id;
+      window.__gachaOwnerId=st.user.id;
+      try{ GameHubAccount.activateLocalData(st.user.id, st.profile && st.profile.gacha_state, st.profile && st.profile.equip_state); }catch(e){}
+      ready();
+      applyServerState(st.profile);
+      /* サーバーにまだ無ければ現在のローカル状態を保存しておく */
+      try{
+        if(st.profile && (!st.profile.gacha_state || (st.profile.gacha_state.updatedAt||0) < (window.__HUB_RESET_AT||0))) GameHubAccount.syncGachaState();
+      }catch(e){}
+      if(window.__maybeLoginBonus) window.__maybeLoginBonus();
+    }else if(st && st.sessionKnown){
+      /* セッション失効・ログアウト確定: キャッシュで開いていてもガードへ戻す */
+      recheckCount=0;
+      openedForUserId=null;
+      window.__gachaOwnerId=null;
+      showLogin();
+    }else{
+      /* タイムアウト等で未確定。キャッシュで開いている場合はそのままにし、
+         裏で再確認して、失効が確定したらガードへ戻す */
+      scheduleRecheck();
+    }
+  }
+  /* 開いたままのログアウト・失効・ユーザー切替を認証変化で拾う */
+  if(window.GameHubAccount && GameHubAccount.onChange){
+    GameHubAccount.onChange(function(st){
+      if(!st || st.loading) return;
+      if(st.user && openedForUserId && st.user.id!==openedForUserId){
+        showLogin("アカウントが切り替わりました。再読み込みしてください。");
+      }else if(!st.user && st.sessionKnown && openedForUserId){
+        openedForUserId=null;
+        window.__gachaOwnerId=null;
+        showLogin();
+      }else if(st.user && !openedForUserId && document.getElementById("loginGuard")){
+        handleState(st);
+      }
+    });
+  }
+  /* 別タブでのログイン／ログアウト／ユーザー切替を storage でも拾う
+     （認証イベントが届かない場合の保険＋所有者照合） */
+  window.addEventListener("storage",function(e){
+    if(!e.key) return;
+    if(e.key==="deco-gacha-v1"){
+      var ownerNow=null;
+      try{ ownerNow=localStorage.getItem("deco-gacha-owner-v1"); }catch(err){}
+      if(openedForUserId && (!ownerNow||ownerNow===openedForUserId)){
+        try{ refreshStateFromStorage(); if(typeof hud==="function") hud(); }catch(err){}
+      }
+      return;
+    }
+    var isAuthKey=(e.key==="gamehub_profile_cache"||e.key==="deco-gacha-owner-v1"||/^sb-.*-auth-token$/.test(e.key));
+    if(!isAuthKey) return;
+    var cache=null;
+    try{ cache=JSON.parse(localStorage.getItem("gamehub_profile_cache")||"null"); }catch(err){}
+    var cacheId=cache&&cache.id;
+    if(openedForUserId && cacheId && cacheId!==openedForUserId){
+      showLogin("アカウントが切り替わりました。再読み込みしてください。");
+    }else if(openedForUserId && !cacheId && e.key==="gamehub_profile_cache"){
+      openedForUserId=null;
+      window.__gachaOwnerId=null;
+      showLogin();
+    }else if(e.key==="deco-gacha-owner-v1" && openedForUserId && e.newValue && e.newValue!==openedForUserId){
+      showLogin("アカウントが切り替わりました。再読み込みしてください。");
+    }else if(!openedForUserId && cacheId){
+      scheduleRecheck();
+    }
+  });
   function check(){
     if(!window.GameHubAccount){ showLogin(); return; }
     guard('<div><p style="font-size:20px;font-weight:900;margin:0">ログインを確認中…</p></div>');
     var settled=false, openedByFallback=false;
     /* ログイン確認が返ってこないまま「確認中」画面で固まらないようにする。
        前回ログイン済みの記録があれば、先にガチャとログインボーナスを使えるようにし、
-       確認が後から終わったらサーバーの状態を反映し直す。 */
+       確認が後から終わったら、未ログイン確定ならガードへ戻し、
+       ログイン中ならサーバーの状態を反映し直す。 */
     var timer=setTimeout(function(){
       if(settled) return;
       var cached=null;
       try{ cached=GameHubAccount.getCachedProfile && GameHubAccount.getCachedProfile(); }catch(e){}
       if(cached && (cached.id || cached.name)){
-        try{ GameHubAccount.activateLocalData(cached.id || cached.name, null, null); }catch(e){}
+        if(cached.id){
+          openedForUserId=cached.id;
+          window.__gachaOwnerId=cached.id;
+          try{ GameHubAccount.activateLocalData(cached.id, null, null); }catch(e){}
+        }
         openedByFallback=true;
         ready();
         if(window.__maybeLoginBonus) window.__maybeLoginBonus();
@@ -1457,23 +1623,21 @@ setInterval(()=>{if(!busy)hud()},30000); /* 日付が変わったら無料表示
     Promise.resolve().then(function(){ return GameHubAccount.init(); }).then(function(st){
       settled=true; clearTimeout(timer);
       if(st && st.user){
-        try{ GameHubAccount.activateLocalData(st.user.id, st.profile && st.profile.gacha_state, st.profile && st.profile.equip_state); }catch(e){}
-        ready();
-        applyServerState(st.profile);
-        /* サーバーにまだ無ければ現在のローカル状態を保存しておく */
-        try{
-          if(st.profile && (!st.profile.gacha_state || (st.profile.gacha_state.updatedAt||0) < (window.__HUB_RESET_AT||0))) GameHubAccount.syncGachaState();
-        }catch(e){}
-        if(window.__maybeLoginBonus) window.__maybeLoginBonus();
+        handleState(st);
+      }else if(st && st.sessionKnown){
+        handleState(st); /* キャッシュで開いていてもガード再表示 */
       }else if(!openedByFallback){
         showLogin();
+        scheduleRecheck();
+      }else{
+        scheduleRecheck(); /* 未確定のまま開いている。裏で再確認する */
       }
-    }).catch(function(){ settled=true; clearTimeout(timer); showLogin(); });
+    }).catch(function(){ settled=true; clearTimeout(timer); showLogin(); scheduleRecheck(); });
   }
   if(document.body) check(); else document.addEventListener("DOMContentLoaded",check);
 })();
 </script>
-<script src="../shared/gacha-presence.js?v=20261219d"></script>
+<script src="../shared/gacha-presence.js?v=20261228k"></script>
 
 
 <script>
@@ -1593,12 +1757,14 @@ function renderEquip(){
     reset.onclick = function(){ Deco.SLOTS.forEach(function(s){ Deco.setEquip(s, null); }); renderEquip(); };
     host.appendChild(reset);
     var tabs = document.createElement("div");
-    tabs.style.cssText = "display:flex;gap:6px;flex-wrap:nowrap;margin-top:12px";
+    tabs.style.cssText = "display:flex;gap:4px;flex-wrap:nowrap;margin-top:12px;max-width:100%";
     Deco.SLOTS.forEach(function(slot){
       var ids = Deco.ownedList(slot);
       var tb = document.createElement("button");
       tb.textContent = SLOT_LABEL[slot];
-      tb.style.cssText = "flex:1;border-radius:99px;padding:6px 4px;font-size:13px;white-space:nowrap;font-weight:800;background:" +
+      /* スマホ幅で横にはみ出さないよう、ラベルの文字数に比例させて縮め、
+         min-width:0 で中身より狭くできるようにする（nowrapのまま全ラベル表示） */
+      tb.style.cssText = "flex:" + (SLOT_LABEL[slot].length + 1) + " 1 0;min-width:0;overflow:hidden;border-radius:99px;padding:6px 1px;font-size:min(13px,2.6vw);letter-spacing:0;white-space:nowrap;font-weight:800;background:" +
         (activeSlot === slot ? "#ffd54a" : "rgba(255,255,255,.08)") + ";color:" +
         (activeSlot === slot ? "#2a1c00" : "inherit") + ";border:2px solid transparent;cursor:pointer";
       tb.onclick = function(){ activeSlot = slot; renderEquip(); };

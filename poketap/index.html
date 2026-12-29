@@ -81,7 +81,7 @@
   .rankRow.answering .name::after{content:" 回答中";color:var(--accent);font-size:13px}
   @keyframes answeringPulse{from{box-shadow:0 0 0 rgba(255,210,63,0)}to{box-shadow:0 0 18px rgba(255,210,63,.55)}}
   .rankRow .pos{font-size:20px;font-weight:1000;width:30px;text-align:center;white-space:nowrap}
-  .rankRow .name{flex:1 1 auto;min-width:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rankRow .name{flex:1 1 auto;min-width:56px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rankRow .pts{font-weight:1000;font-size:19px;white-space:nowrap;margin-left:auto}
   .rankRow .delta{font-size:13px;font-weight:900;min-width:44px;text-align:right;white-space:nowrap}
   .delta.plus{color:var(--green)} .delta.minus{color:var(--red)}
@@ -107,6 +107,7 @@
   body.in-game .title{display:none}
   body.in-game main{max-width:1440px;padding-top:14px}
   body.in-game #question{min-height:300px;font-size:clamp(26px,4.2vw,40px);line-height:1.85}
+  @media(max-height:850px){body.in-game #question{min-height:170px;font-size:clamp(22px,3.4vw,32px);line-height:1.65}}
   body.finished #question{min-height:0}
   body.in-game .card{padding:30px}
   #buzz,#next{display:none;flex-direction:column;align-items:center;gap:8px}
@@ -124,7 +125,8 @@
   #champion{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:45;text-align:center;padding:24px;background:radial-gradient(circle at 50% 38%,rgba(255,210,63,.34),rgba(16,24,39,.94) 68%)}
   #champion .trophy{font-size:clamp(80px,16vw,130px);animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
   #champion .word{font-size:clamp(30px,6vw,48px);font-weight:1000;letter-spacing:.3em;color:var(--accent);animation:pop .6s .1s cubic-bezier(.2,1.6,.4,1) both}
-  #champion .name{font-size:clamp(42px,9vw,76px);font-weight:1000;margin:8px 0;animation:pop .6s .2s cubic-bezier(.2,1.6,.4,1) both}
+  #champion .name{font-size:clamp(30px,8vw,76px);font-weight:1000;margin:8px 0;max-width:calc(100vw - 48px);overflow-wrap:anywhere;word-break:break-word;line-height:1.15;animation:pop .6s .2s cubic-bezier(.2,1.6,.4,1) both}
+  @media(max-width:480px){.rankRow{gap:6px;padding:10px}.rankRow .pos{width:24px;font-size:17px}.rankRow .name{min-width:56px}.rankRow .delta{min-width:28px}.rankRow .pts{font-size:17px}#champion{padding:16px}#champion .name{max-width:calc(100vw - 32px)}}
   #champion .score{font-size:clamp(20px,4vw,28px);font-weight:800;color:var(--muted);animation:pop .6s .3s cubic-bezier(.2,1.6,.4,1) both}
   #champion button{margin-top:30px;font-size:19px;padding:15px 42px;border-radius:999px}
   .confetti{position:fixed;top:-14px;width:11px;height:16px;z-index:41;pointer-events:none;border-radius:2px;animation:fall linear forwards}
@@ -229,7 +231,13 @@
   #buzz::after{width:38px;height:38px;border-width:6px}
   #buzz .keycap{min-width:92px;padding:2px 14px 4px}
   #buzz:disabled{opacity:1}
-  #buzz:not(:disabled)::after{animation:buzzReady 1.6s ease-in-out infinite}
+  /* 解禁待ち・送信済みでもボタン自体は無効化しない（disabledだと解禁直前の
+     pointerdownや、押した後のpointerup/clickが届かず入力・フォーカスが失われる）。
+     見た目だけ .locked で無効状態にし、押下はJS側で判定・先行入力として保持する */
+  #buzz.locked{filter:grayscale(.65) brightness(.78);box-shadow:inset -18px -22px 34px rgba(0,0,0,.24),0 6px 0 rgba(11,18,34,.85),0 18px 30px rgba(0,0,0,.45)}
+  #buzz.locked::after{animation:none}
+  #buzz.buffered{filter:brightness(1.12) saturate(1.1)}
+  #buzz:not(:disabled):not(.locked)::after{animation:buzzReady 1.6s ease-in-out infinite}
   @keyframes buzzReady{0%,100%{box-shadow:0 0 0 4px #f5f7ff,0 0 0 7px rgba(255,210,63,0)}50%{box-shadow:0 0 0 4px #f5f7ff,0 0 0 11px rgba(255,210,63,.45)}}
   #buzz:focus-visible{outline:3px solid var(--blue);outline-offset:5px}
   #autoNext.aboveNext{bottom:142px}
@@ -351,13 +359,21 @@
   #lobbyStartBtn{margin-top:22px}
   @media(max-width:680px){.setup{padding:20px 16px;border-radius:18px}#roomCode{font-size:26px}}
 </style>
-<script src="../shared/peerjs.min.js?v=20261219f"></script>
-<script src="../shared/room-peer.js?v=20261219j"></script>
-<link rel="stylesheet" href="../shared/deco.css?v=20261220a">
-<script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261220a"></script>
-<script src="../account.js?v=20261221b"></script>
-<script src="../shared/coin-award.js?v=20261221b"></script>
+<style>
+/* バーは幅ではなくtransformで動かし、rAFで毎フレーム滑らかに更新する */
+.bar>div,#graceCountdown .graceBar>div{width:100%!important;transform:scaleX(0);transform-origin:left center;transition:none!important;will-change:transform}
+.rankRow .avWrap{position:relative;display:inline-flex;flex:0 0 auto;line-height:0}
+.rankRow .wrongMark{position:absolute;right:-5px;top:-5px;z-index:3;width:20px;height:20px;border-radius:50%;background:#e5484d;color:#fff;border:2px solid #fff;font-size:13px;font-weight:1000;line-height:16px;text-align:center;pointer-events:none;box-shadow:0 3px 8px rgba(0,0,0,.45);display:none}
+.rankRow.wrong .wrongMark{display:block}
+.rankRow.wrong .name{color:#ffb3c2}
+</style>
+<script src="../shared/peerjs.min.js?v=20261228k"></script>
+<script src="../shared/room-peer.js?v=20261228k"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228k">
+<script src="../shared/deco.js?v=20261228k"></script>
+<script src="../shared/hub-avatar.js?v=20261228k"></script>
+<script src="../account.js?v=20261228k"></script>
+<script src="../shared/coin-award.js?v=20261228k"></script>
 <style>/* 共通バー・スピーカーと重ならないよう、ゲーム中は上部に余白を確保 */body.in-game main{padding-top:92px!important}#rankingCard{top:92px!important}</style>
 <style>
 /* ===== 入室・ロビーをPOKETENと同一レイアウトに統一（数値はPOKETEN実測） ===== */
@@ -452,18 +468,26 @@ body{background:radial-gradient(1100px 520px at 50% -8%,rgba(255,198,26,.20),tra
 .pt-floor{position:absolute;left:50%;bottom:-190px;width:1300px;height:380px;transform:translateX(-50%);border-radius:50%;background:repeating-radial-gradient(ellipse at center,transparent 0 58px,rgba(140,170,255,.14) 58px 60px),radial-gradient(ellipse at center,rgba(38,64,160,.55),rgba(5,11,36,0) 68%)}
 main{position:relative;z-index:1}
 .title{text-align:center;margin:0;padding:34px 4px 4px}
-.pt-logo-wrap{position:relative;display:block;width:min(660px,94vw);margin:0 auto;animation:ptPop .55s cubic-bezier(.2,1.7,.4,1) both;line-height:0}
-.pt-logo-img{display:block;width:100%;height:auto}
-.pt-logo-ball{position:absolute;left:15.8%;top:13.54%;width:14.3%;aspect-ratio:1;pointer-events:none}
-.pt-logo-ball svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(3px 4px 0 rgba(25,70,190,.9)) drop-shadow(0 6px 8px rgba(0,0,0,.35));transform-origin:50% 55%;animation:ptBallWiggle 1.7s ease-in-out infinite}
-@keyframes ptBallWiggle{0%,100%{transform:rotate(-15deg) translateY(1.5%) scale(1,1)}20%{transform:rotate(12deg) translateY(-3.5%) scale(1.02,.98)}40%{transform:rotate(-10deg) translateY(1%) scale(.99,1.01)}60%{transform:rotate(15deg) translateY(-3%) scale(1.02,.98)}80%{transform:rotate(-6deg) translateY(.5%) scale(1,1)}}
-@keyframes ptPop{from{opacity:0;transform:translateY(-.35em) scale(.6)}to{opacity:1;transform:none}}
+html,body{overflow-x:clip}
+.pt-logo-wrap{position:relative;display:block;width:min(660px,94vw);margin:0 auto;animation:ptLogoIn 2.35s cubic-bezier(.2,1.35,.35,1) both;line-height:0;isolation:isolate}
+.pt-logo-wrap::before{content:"";position:absolute;inset:-38% -8%;z-index:0;border-radius:50%;opacity:0;pointer-events:none;background:repeating-conic-gradient(from -10deg at 50% 50%,rgba(255,214,64,.34) 0 7deg,transparent 7deg 18deg);-webkit-mask-image:radial-gradient(ellipse at center,#000 0 34%,transparent 68%);mask-image:radial-gradient(ellipse at center,#000 0 34%,transparent 68%);animation:ptLogoBurst 2.35s ease-out both}
+.pt-logo-wrap::after{content:"";position:absolute;inset:0;z-index:3;opacity:0;pointer-events:none;background:linear-gradient(105deg,transparent 43%,rgba(255,255,255,.75) 50%,rgba(255,223,107,.35) 53%,transparent 58%);background-size:260% 100%;background-position:82% 0;-webkit-mask-image:var(--pt-logo-mask);mask-image:var(--pt-logo-mask);-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:ptLogoShine 2.35s ease-in-out both}
+#hubGameLogo .pt-logo-wrap::before,#hubGameLogo .pt-logo-wrap::after{content:none!important}
+.pt-logo-img{position:relative;z-index:1;display:block;width:100%;height:auto;animation:ptLogoGlow 2.35s ease-out both}
+.pt-logo-ball{position:absolute;z-index:2;left:15.8%;top:13.54%;width:14.3%;aspect-ratio:1;pointer-events:none}
+.pt-logo-ball svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(3px 4px 0 rgba(25,70,190,.9)) drop-shadow(0 6px 8px rgba(0,0,0,.35));transform-origin:50% 55%;animation:ptBallIn 2.35s cubic-bezier(.2,1.35,.35,1) both,ptBallWiggle 3s ease-in-out 2.35s infinite}
+@keyframes ptBallWiggle{0%,100%{transform:rotate(0deg) translate(0,0)}25%{transform:rotate(6deg) translate(1.2%,-1%)}50%{transform:rotate(0deg) translate(0,-1.6%)}75%{transform:rotate(-6deg) translate(-1.2%,-1%)}}
+@keyframes ptLogoIn{0%{opacity:0;transform:translateY(16%) scale(.35) rotate(-8deg)}16%{opacity:1;transform:translateY(-4%) scale(1.14) rotate(2.5deg)}28%{opacity:1;transform:translateY(1.5%) scale(1.06,.9) rotate(-1.5deg)}40%{transform:translateY(-1.5%) scale(.97,1.04) rotate(1deg)}52%{transform:translateY(0) scale(1.035) rotate(-.5deg)}64%{transform:scale(1) rotate(0)}76%{transform:scale(1.025) rotate(.35deg)}88%{transform:scale(.995) rotate(0)}100%{opacity:1;transform:none}}
+@keyframes ptLogoGlow{0%,100%{filter:brightness(1) saturate(1)}16%{filter:brightness(1.28) saturate(1.25) drop-shadow(0 0 18px rgba(255,198,26,.75))}30%{filter:brightness(1.05) saturate(1.05)}42%{filter:brightness(1.18) saturate(1.15) drop-shadow(0 0 12px rgba(76,201,240,.65))}58%{filter:brightness(1) saturate(1)}76%{filter:brightness(1.14) saturate(1.12) drop-shadow(0 0 10px rgba(255,90,74,.55))}}
+@keyframes ptLogoBurst{0%{opacity:0;transform:scale(.45) rotate(-18deg)}16%{opacity:.95;transform:scale(1.05) rotate(0)}38%{opacity:.45;transform:scale(1.14) rotate(8deg)}65%{opacity:.16;transform:scale(1.2) rotate(13deg)}100%{opacity:0;transform:scale(1.25) rotate(16deg)}}
+@keyframes ptLogoShine{0%,42%{opacity:0;background-position:82% 0}50%{opacity:1}72%{opacity:1;background-position:8% 0}82%,100%{opacity:0;background-position:8% 0}}
+@keyframes ptBallIn{0%{opacity:0;transform:translateY(-55%) scale(.4) rotate(-160deg)}16%{opacity:1;transform:translateY(8%) scale(1.18) rotate(18deg)}28%{transform:translateY(-4%) scale(.9,1.08) rotate(-12deg)}40%{transform:translateY(2%) scale(1.08) rotate(8deg)}52%{transform:scale(1) rotate(0)}76%{transform:scale(1.12) rotate(-6deg)}88%,100%{opacity:1;transform:scale(1) rotate(0)}}
 .pt-logo-shadow{height:7px;margin:18px auto 0;width:min(520px,80vw);border-radius:999px;background:linear-gradient(90deg,transparent,rgba(255,210,31,.9) 30%,rgba(255,90,60,.9) 70%,transparent);box-shadow:0 6px 16px rgba(30,79,216,.45)}
 .pt-catch{margin:20px 0 4px;text-align:center;font-family:"M PLUS Rounded 1c",sans-serif;font-size:clamp(21px,4.6vw,36px);font-weight:800;letter-spacing:.06em;color:#f4f7ff;text-shadow:0 3px 0 rgba(4,8,32,.85),0 8px 22px rgba(0,0,0,.5)}
-.pt-catch .phrase{display:inline-block;opacity:0;animation:ptStamp .42s cubic-bezier(.2,1.7,.4,1) both}.pt-catch .phrase:nth-child(2){animation-delay:.38s}
+.pt-catch .phrase{display:inline-block;opacity:0;animation:ptStamp .42s cubic-bezier(.2,1.7,.4,1) 1.9s both}.pt-catch .phrase:nth-child(2){animation-delay:2.28s}
 @keyframes ptStamp{0%{opacity:0;transform:scale(1.9) rotate(-4deg)}55%{opacity:1;transform:scale(.94) rotate(.6deg)}100%{opacity:1;transform:scale(1) rotate(0)}}
 .pt-catch .gold{color:#ffc61a}.pt-catch .red{color:#ff5a4a}
-.pt-catch-line{width:min(430px,78vw);height:3px;margin:10px auto 0;border-radius:999px;background:linear-gradient(90deg,transparent,rgba(255,223,107,.9),transparent);transform:scaleX(0);animation:ptSweep .6s ease .72s both}
+.pt-catch-line{width:min(430px,78vw);height:3px;margin:10px auto 0;border-radius:999px;background:linear-gradient(90deg,transparent,rgba(255,223,107,.9),transparent);transform:scaleX(0);animation:ptSweep .6s ease 2.62s both}
 @keyframes ptSweep{to{transform:scaleX(1)}}
 .setup{background:linear-gradient(180deg,rgba(16,30,82,.92),rgba(7,15,46,.94));border:1.5px solid rgba(255,198,26,.55);border-radius:22px;box-shadow:0 0 0 4px rgba(8,18,51,.55),0 24px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14);margin-top:22px}
 #hubLoginNote-playerName{display:flex!important;align-items:center;gap:10px;margin:0 0 10px!important;font-weight:800;font-size:16px}
@@ -512,7 +536,7 @@ main{position:relative;z-index:1}
 .help:hover .tooltip{opacity:1;visibility:visible;transform:translateX(-18%) translateY(0)}
 .help.open .tooltip{opacity:0;visibility:hidden}
 @media(max-width:640px){.title{padding-top:26px}.pt-catch{font-size:18px;letter-spacing:0}.tooltip{transform:translateX(-30%) translateY(4px)}.help:hover .tooltip{transform:translateX(-30%) translateY(0)}}
-@media(prefers-reduced-motion:reduce){.pt-spot,.pt-bulbs i,.pt-logo-wrap,.pt-logo-ball svg,.pt-catch .phrase,.pt-catch-line{animation:none!important}.pt-catch .phrase{opacity:1}.pt-catch-line{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.pt-spot,.pt-bulbs i,.pt-logo-wrap,.pt-logo-wrap::before,.pt-logo-wrap::after,.pt-logo-img,.pt-logo-ball svg,.pt-catch .phrase,.pt-catch-line{animation:none!important}.pt-catch .phrase{opacity:1}.pt-catch-line{transform:scaleX(1)}}
 </style>
 <style>
 
@@ -588,7 +612,7 @@ body.in-game main{padding-top:92px}
         <h3>友達の部屋に入る</h3>
         <p class="entryDesc">教えてもらった6文字のコードを入力</p>
         <div class="joinRow">
-          <input type="text" id="joinCode" maxlength="6" autocomplete="off" autocapitalize="characters">
+          <input type="text" id="joinCode" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
           <button id="joinBtn" type="button">入る</button>
         </div>
       </div>
@@ -654,7 +678,7 @@ body.in-game main{padding-top:92px}
       <div id="graceCountdown" aria-live="off"><span class="graceLabel">回答はあと</span><span class="graceNum"><span id="graceNum">5</span><small>秒</small></span><span class="graceBar"><div id="graceBarFill"></div></span></div>
       <div class="bar timer" id="timerWrap" style="display:none"><div id="timerBar"></div></div>
       <div id="answerRow">
-        <input id="answer" type="text" autocomplete="off" placeholder="答えを入力（ひらがなでもOK）">
+        <input id="answer" type="text" maxlength="50" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="答えを入力（ひらがなでもOK）">
         <button class="primary" id="submit">送信</button>
       </div>
       <div id="result"></div>
@@ -1057,7 +1081,7 @@ const QUESTIONS = [
  {cat:"わざ", q:"相手の力を逆手に取るあくタイプの物理技で、使用者のこうげきではなく、相手のこうげきの実数値と能力ランク変化を用いてダメージを計算し、威力95で放たれるこの技の名前は？", a:"イカサマ", alt:["いかさま"], push:"相手のこうげきの実数値と能力ランク変化を用いてダメージを計算し"},
  {cat:"わざ", q:"ノーマルタイプの変化技で、使ったそのターンにはHPが回復せず、次のターンの終わりに使用者の最大HPの半分にあたる量だけ、その場所にいるポケモンのHPを回復し、交代して出てきた味方にも効果を引き継げるこの技は？", a:"ねがいごと", alt:["ネガイゴト"], push:"次のターンの終わりに使用者の最大HPの半分にあたる量だけ"},
  {cat:"わざ", q:"かくとうタイプの物理技でありながら行動順は大きく後ろへ回され、自分の番が来る前に攻撃を受けると集中が途切れて失敗し、成功すれば威力150の一撃を放つこの技の名前は？", a:"きあいパンチ", alt:["きあいぱんち"], push:"自分の番が来る前に攻撃を受けると集中が途切れて失敗し"},
- {cat:"わざ", q:"第3世代で登場したエスパータイプの変化技で、攻撃の代わりに相手の持ち物へ干渉し、こだわり系のどうぐを押し付ける戦術でも知られ、使用者と相手が持つどうぐを互いに入れ替えるこの技といえば何？", a:"すりかえ", alt:["スリカエ"], push:"こだわり系のどうぐを押し付ける戦術でも知られ"},
+ {cat:"わざ", q:"第3世代で登場したあくタイプの変化技で、攻撃の代わりに相手の持ち物へ干渉し、こだわり系のどうぐを押し付ける戦術でも知られ、使用者と相手が持つどうぐを互いに入れ替えるこの技といえば何？", a:"すりかえ", alt:["スリカエ"], push:"こだわり系のどうぐを押し付ける戦術でも知られ"},
  {cat:"わざ", q:"じめんタイプでありながら、通常はその技を受けない浮いている相手にも命中し、命中した相手を地面へ落として浮遊状態を解く、相手全体を攻撃する、ジガルデの専用技の名前は？", a:"サウザンアロー", alt:["さうざんあろー"], push:"浮いている相手にも命中し"},
  {cat:"わざ", q:"相手の選択肢を狭めるエスパータイプの変化技で、ダメージや状態異常ではなく使用者が覚えている技の範囲に効力を及ぼし、使用者が場にいる間、相手は使用者と同じ技を使えなくなるこの技といえば何？", a:"ふういん", alt:["フウイン"], push:"相手は使用者と同じ技を使えなくなる"},
  {cat:"わざ", q:"命中し続ける限り最大5ターンにわたって攻撃を続け、命中するたびに威力が倍になっていき、『まるくなる』を使った後では威力が2倍になるいわタイプの物理技は？", a:"ころがる", alt:["コロガル"], push:"命中するたびに威力が倍になっていき"},
@@ -1184,7 +1208,41 @@ let settings = {};
 let players = [];
 let gameTotal = 0, qNum = 0, currentItem = null;
 let revealed = 0, revealTimer = null, answerTimer = null, graceTimer = null;
-let attempts = 0, buzzAt = null, buzzLockUntil = 0, buzzLockTimer = null, state = "idle", history = [], lockedIds = new Set(), playerLocked = false, autoNextTimer = null, autoNextCount = null;
+let attempts = 0, buzzAt = null, buzzLockUntil = 0, buzzLockTimer = null, state = "idle", history = [], lockedIds = new Set(), wrongIds = new Set(), playerLocked = false, autoNextTimer = null, autoNextCount = null;
+/* ホスト基準時刻のタイムライン（すべてホスト時計のepoch ms）。
+   revealStartAt/revealBase: その時刻に revealBase 文字まで表示済みで、以降 settings.speed 文字/秒。
+   ゲストは ping/pong で推定した時計オフセットでホスト時刻に換算して描画する。 */
+let revealStartAt = 0, revealBase = 0;
+let clockOffsetMs = 0, clockSamples = [], clockPingTimer = null;
+let optimisticBuzzUntil = 0; /* ゲストが押した直後、ホスト確定前に回答欄を出す期限（ローカル時刻） */
+const BUZZ_LOCK_MS = 500;      /* 誤答後、早押しを再開するまでの待ち（表示再開は300ms） */
+const PRESS_BUFFER_MS = 150;   /* 解禁直前の押下を捨てず、解禁時刻に発火させる先行入力の幅 */
+const OPTIMISTIC_MS = 1500;    /* ホスト確定待ちの上限（拒否通知が来れば即解除する） */
+let bufferedBuzzTimer = null, bufferedForLockUntil = 0; /* 先行入力（解禁直前に押した分） */
+let answerFocusUntil = 0;      /* 押下直後、click等で外れたフォーカスを取り戻す期限 */
+let pendingGuestAnswer = null; /* ホスト確定前に送信された答え（確定した瞬間に送る） */
+let earlyBuzzQueue = [], earlyBuzzTimer = null; /* ホスト側: 時計誤差で解禁直前に届いた早押し */
+const ANSWER_MAX_LEN = 50;
+function truncateAnswerText(text, max){
+  const t = String(text == null ? "" : text);
+  return t.length > max ? t.slice(0, max) + "…" : t;
+}
+function hostNowEst(){ return online.role === "host" ? Date.now() : Date.now() + clockOffsetMs; }
+function setBar(el, frac){
+  if(!el) return;
+  const f = Math.max(0, Math.min(1, frac || 0));
+  el.style.transform = "scaleX(" + f + ")";
+}
+function timelineRevealedFloat(){
+  if(!currentItem) return 0;
+  if(state === "revealing" || state === "intro"){
+    if(!revealStartAt) return revealed;
+    const elapsed = hostNowEst() - revealStartAt;
+    if(elapsed <= 0) return revealBase;
+    return Math.min(currentItem.q.length, revealBase + elapsed * settings.speed / 1000);
+  }
+  return revealed;
+}
 
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function drawQuestion(){
@@ -1297,25 +1355,69 @@ function renderRanking(deltas){
   deltas = deltas || {};
   const sorted = [...players].sort((a,b)=>b.score-a.score);
   const box = $("ranking");
+  const existing = {};
+  box.querySelectorAll(".rankRow").forEach(el=>{ existing[el.dataset.id] = el; });
   const before = {};
-  box.querySelectorAll("[data-kick]").forEach(btn=>{
-    btn.addEventListener("click", ()=>hostKick(btn.dataset.kick));
-  });
-  box.querySelectorAll(".rankRow").forEach(el=>{ before[el.dataset.id] = el.getBoundingClientRect().top; });
-  box.innerHTML = sorted.map((p,i)=>{
-    const d = deltas[p.id];
-    const dHtml = d ? '<span class="delta '+(d>0?"plus":"minus")+'">'+(d>0?"+":"")+d+'</span>' : '<span class="delta"></span>';
-    return '<div class="rankRow'+(p.me?" me":"")+(p.connected===false?" disconnected":"")+'" data-id="'+p.id+'"><span class="pos">'+(i+1)+'</span>' + HubAvatar.html(p, 44, "#4361ee") + '<span class="name" title="'+esc(p.name)+'">'+esc(p.name)+(p.connected===false?'（接続切れ）':'')+'</span>'+(online.role==="host"&&p.connected===false&&p.id!==online.myId?'<button class="kickBtn" data-kick="'+p.id+'">キック</button>':'')+dHtml+'<span class="pts">'+p.score+'点</span></div>';
-  }).join("");
-  box.querySelectorAll(".rankRow").forEach(el=>{
-    el.classList.toggle("answering", el.dataset.id === answeringId);
-    const oldTop = before[el.dataset.id];
-    if(oldTop !== undefined){
-      const dy = oldTop - el.getBoundingClientRect().top;
-      if(dy){ el.style.transform = "translateY("+dy+"px)"; el.style.transition = "none";
-        requestAnimationFrame(()=>{ el.style.transition = "transform .55s ease"; el.style.transform = ""; }); }
+  Object.values(existing).forEach(el=>{ before[el.dataset.id] = el.getBoundingClientRect().top; });
+  const seen = new Set();
+  let rankPos = 0, prevScore = null;
+  const rows = sorted.map((p,i)=>{
+    if(p.score !== prevScore){ rankPos = i + 1; prevScore = p.score; }
+    const myRank = rankPos;
+    seen.add(p.id);
+    let el = existing[p.id];
+    if(!el){
+      el = document.createElement("div");
+      el.className = "rankRow"; el.dataset.id = p.id;
+      el.innerHTML = '<span class="pos"></span><span class="avWrap"><span class="avSlot"></span><span class="wrongMark" aria-label="お手付き">×</span></span><span class="name"></span><span class="delta"></span><span class="pts"></span>';
     }
+    el.classList.toggle("me", !!p.me);
+    el.classList.toggle("disconnected", p.connected === false);
+    el.classList.toggle("answering", p.id === answeringId);
+    el.classList.toggle("wrong", wrongIds.has(p.id));
+    const pos = el.querySelector(".pos");
+    if(pos.textContent !== String(myRank)) pos.textContent = myRank;
+    /* アイコンは装備・名前が変わったときだけ作り直す（毎回の再生成が点滅の原因だった） */
+    const avSig = JSON.stringify([p.name, p.deco || null]);
+    if(el.dataset.avSig !== avSig){
+      el.dataset.avSig = avSig;
+      el.querySelector(".avSlot").innerHTML = HubAvatar.html(p, 44, "#4361ee");
+    }
+    const nameEl = el.querySelector(".name");
+    const nameText = p.name + (p.connected === false ? "（接続切れ）" : (p.pendingJoin ? "（次の問題から参加）" : ""));
+    if(nameEl.textContent !== nameText){ nameEl.textContent = nameText; nameEl.title = p.name; }
+    const d = deltas[p.id];
+    const dEl = el.querySelector(".delta");
+    const dText = d ? (d > 0 ? "+" : "") + d : "";
+    if(dEl.textContent !== dText) dEl.textContent = dText;
+    dEl.className = "delta" + (d ? (d > 0 ? " plus" : " minus") : "");
+    const ptsEl = el.querySelector(".pts");
+    const ptsText = p.score + "点";
+    if(ptsEl.textContent !== ptsText) ptsEl.textContent = ptsText;
+    /* キックボタン（切断者のみ・ホストのみ）。クリックは委譲で受ける */
+    const wantKick = online.role === "host" && p.connected === false && p.id !== online.myId;
+    let kick = el.querySelector(".kickBtn");
+    if(wantKick && !kick){
+      kick = document.createElement("button");
+      kick.className = "kickBtn"; kick.dataset.kick = p.id; kick.textContent = "キック";
+      el.insertBefore(kick, dEl);
+    } else if(!wantKick && kick) kick.remove();
+    return el;
   });
+  Object.entries(existing).forEach(([id,el])=>{ if(!seen.has(id)) el.remove(); });
+  /* 順序が変わったときだけDOMを動かす（無用な再挿入でアニメーションを再起動させない） */
+  const currentIds = [...box.querySelectorAll(".rankRow")].map(el=>el.dataset.id).join(",");
+  if(currentIds !== rows.map(el=>el.dataset.id).join(",")){
+    rows.forEach(el=>box.appendChild(el));
+    rows.forEach(el=>{
+      const oldTop = before[el.dataset.id];
+      if(oldTop !== undefined){
+        const dy = oldTop - el.getBoundingClientRect().top;
+        if(dy){ el.style.transform = "translateY(" + dy + "px)"; el.style.transition = "none";
+          requestAnimationFrame(()=>{ el.style.transition = "transform .55s ease"; el.style.transform = ""; }); }
+      }
+    });
+  }
 }
 let answeringId = null;
 function setAnswering(id){
@@ -1381,7 +1483,7 @@ function confetti(){
 
 /* ---------- online (PeerJS room code, host authoritative) ---------- */
 const PEER_PREFIX = "poketap-v1-";
-let online = {role:null, peer:null, conns:{}, hostConn:null, myId:null, hostId:null, roomCode:"", phase:"title", counter:0, joinTimer:null, leaving:false, backup:null, migrating:false};
+let online = {role:null, peer:null, conns:{}, hostConn:null, myId:null, hostId:null, roomCode:"", phase:"title", counter:0, joinTimer:null, leaving:false, backup:null, migrating:false, kicked:false, migrationStartedAt:0};
 try{
   online.myId = localStorage.getItem("poketap-player-id");
   if(!online.myId){
@@ -1395,7 +1497,86 @@ const GRACE_MS = 5000; /* 問題文を全部表示してから締め切るまで
 let answerEndsAt = 0, autoNextRemain = 0, statusText = "";
 let graceEndsAt = 0, graceCountTimer = null;
 let guestBuzzSent = false, guestAnswerSent = false, guestFinishedShown = false, wasAnsweringMe = false;
+/* 早押しボタンの有効/見た目を一元管理する。
+   解禁待ち・送信済み・回答中は disabled にしない: disabled なボタンには
+   pointerdown/up・click が届かず、解禁直前の押下が消えたり、押した後の
+   フォーカス奪還（モバイルのキーボード表示）ができなくなったりするため。
+   押せるかどうかは buzz() 側で判定し、見た目は .locked で示す。 */
+function refreshBuzzButton(){
+  const btn = $("buzz"); if(!btn) return;
+  const mePending = players.some(p=>p.id === online.myId && p.pendingJoin);
+  const inPlay = state === "intro" || state === "revealing" || state === "grace" || state === "answering";
+  const lockedVisual = !inPlay || playerLocked || mePending || guestBuzzSent
+    || state === "answering" || state === "intro" || hostNowEst() < buzzLockUntil;
+  const disabled = !inPlay || playerLocked || mePending;
+  if(btn.disabled !== disabled) btn.disabled = disabled;
+  btn.classList.toggle("locked", lockedVisual);
+  btn.setAttribute("aria-disabled", lockedVisual ? "true" : "false");
+}
+function focusAnswer(){
+  $("answerRow").style.display = "flex";
+  answerFocusUntil = Date.now() + 900;
+  try{ $("answer").focus({preventScroll:true}); }catch(e){ $("answer").focus(); }
+}
+function clearBufferedBuzz(){
+  clearTimeout(bufferedBuzzTimer); bufferedBuzzTimer = null; bufferedForLockUntil = 0;
+  const btn = $("buzz"); if(btn) btn.classList.remove("buffered");
+}
 let coinAward = null; /* ゲーム終了時のコイン配布（全員同額） */
+let coinEligible = []; /* ゲーム開始時点の参加者（id+名前）。途中参加・観戦者はコイン対象外 */
+/* 切断後30秒は席・ポイント・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
+   同じ部屋コードで再入室できる（ポイント初期化・次の問題から参加）。 */
+const DISCONNECT_GRACE_MS = 30000;
+let disconnectTimers = {}, rejoinableIds = {}, kickedIds = {}; /* kickedIds: キックした人（id->名前）。ロビーでも再入室不可 */
+function isKickedPlayer(id, name, existing){
+  if(kickedIds[id]) return true;
+  /* 名前だけの一致は、現在いる別人の再接続を巻き込まないよう新規入室のときだけ見る */
+  if(existing) return false;
+  return !!name && Object.values(kickedIds).indexOf(name) >= 0;
+}
+function snapshotCoinEligible(){
+  coinEligible = players.filter(p=>p.connected !== false)
+    .map(p=>({id:p.id, name:p.name}));
+}
+function isCoinEligibleMe(){
+  const me = players.find(p=>p.id === online.myId);
+  const myNameNow = me ? me.name : "";
+  return (coinEligible || []).some(e=>e.id === online.myId || (!!myNameNow && e.name === myNameNow));
+}
+function cancelDisconnectTimer(id){
+  if(disconnectTimers[id]){ clearTimeout(disconnectTimers[id]); delete disconnectTimers[id]; }
+}
+function scheduleDisconnectExpiry(id){
+  cancelDisconnectTimer(id);
+  disconnectTimers[id] = setTimeout(()=>{
+    delete disconnectTimers[id];
+    expireDisconnectedPlayer(id);
+  }, DISCONNECT_GRACE_MS);
+}
+function expireDisconnectedPlayer(id){
+  if(online.role !== "host") return;
+  const player = players.find(p=>p.id === id);
+  if(!player || player.connected !== false) return;
+  /* 退室扱い。以後、同じIDで再入室できる（ポイントは初期化される）。
+     キック済みの人には再入室権を与えない（キックと退室を混同しない） */
+  if(!isKickedPlayer(id, player.name, null)) rejoinableIds[id] = player.name;
+  else delete rejoinableIds[id];
+  lockedIds.delete(id);
+  if(online.phase === "lobby"){
+    players = players.filter(p=>p.id !== id);
+    renderLobby(publicPlayers());
+    broadcastState();
+    return;
+  }
+  if(state === "answering" && answeringId === id){
+    clearInterval(answerTimer);
+    wrongAnswer(player, player.name + " が退出したため不正解");
+  }
+  players = players.filter(p=>p.id !== id);
+  renderRanking(rankingDeltas());
+  if(checkQuestionStuckAfterRemoval()) return;
+  broadcastState();
+}
 
 /* ホスト引き継ぎの完了通知だけは一時表示にする。
    30秒経つか、引き継ぎ直後の再描画を過ぎてから画面が更新されたら消す */
@@ -1523,7 +1704,7 @@ function ensurePeerLoaded(onReady, onFail){
   document.head.appendChild(script);
 }
 function publicPlayers(){
-  return players.map(p=>({id:p.id, name:p.name, score:p.score, connected:p.connected !== false, deco:p.deco||null, gachaOpen:!!p.gachaOpen}));
+  return players.map(p=>({id:p.id, name:p.name, score:p.score, connected:p.connected !== false, pendingJoin:!!p.pendingJoin, deco:p.deco||null, gachaOpen:!!p.gachaOpen}));
 }
 function snapshot(){
   return {
@@ -1532,12 +1713,15 @@ function snapshot(){
     qNum:qNum, gameTotal:gameTotal, state:state,
     questionText:currentItem ? currentItem.q : "", revealed:revealed,
     answeringId:answeringId, lockedIds:Array.from(lockedIds),
+    hostNow:Date.now(), revealStartAt:revealStartAt, revealBase:revealBase,
+    buzzLockUntilAt:buzzLockUntil, graceEndsAtAt:graceEndsAt, answerEndsAtAt:answerEndsAt,
+    wrongIds:Array.from(wrongIds),
     buzzLockRemainMs:Math.max(0, buzzLockUntil - Date.now()),
     answerRemainMs:state === "answering" ? Math.max(0, answerEndsAt - Date.now()) : 0,
     statusText:statusText, autoNextRemain:autoNextRemain, scoreDelta:scoreDelta,
     graceRemainMs:state === "grace" ? Math.max(0, graceEndsAt - Date.now()) : 0,
     resultAnswer:(state === "done" || state === "finished") && currentItem ? currentItem.a : "",
-    history:history, judgeEvent:lastJudgeEvent, seEvent:lastSeEvent, coinAward:coinAward
+    history:history, judgeEvent:lastJudgeEvent, seEvent:lastSeEvent, coinAward:coinAward, coinEligible:coinEligible
   };
 }
 function successorId(){
@@ -1548,10 +1732,11 @@ function hostBackup(){
   return {
     deck:deck, settings:settings, players:players, qNum:qNum, gameTotal:gameTotal,
     currentItem:currentItem, revealed:revealed, attempts:attempts, buzzAt:buzzAt,
-    state:state, history:history, lockedIds:Array.from(lockedIds),
+    state:state, history:history, lockedIds:Array.from(lockedIds), wrongIds:Array.from(wrongIds),
+    revealStartAt:revealStartAt, revealBase:revealBase, buzzLockUntil:buzzLockUntil,
     answeringId:answeringId, eventSeq:eventSeq, statusText:statusText,
     phase:online.phase, counter:online.counter, hostId:online.hostId,
-    answerEndsAt:answerEndsAt, autoNextRemain:autoNextRemain, graceEndsAt:graceEndsAt, coinAward:coinAward, scoreDelta:scoreDelta
+    answerEndsAt:answerEndsAt, autoNextRemain:autoNextRemain, graceEndsAt:graceEndsAt, coinAward:coinAward, coinEligible:coinEligible, scoreDelta:scoreDelta, rejoinableIds:rejoinableIds, kickedIds:kickedIds
   };
 }
 function broadcastState(){
@@ -1579,7 +1764,13 @@ function renderLobby(list){
   document.querySelector(".title").style.display = "none";
   $("onlineActions").style.display = "none";
   $("roomCode").textContent = online.roomCode;
+  $("roomCode").style.letterSpacing = "";
+  document.querySelector("#lobbyTop .codeLabel").textContent = "部屋コード";
+  $("copyCodeBtn").style.display = "";
   const avatarColors = ["#4361ee"];
+  const lobbySig = JSON.stringify(list.map(p=>[p.id,p.name,p.connected!==false,!!p.gachaOpen,p.deco||null])) + "|" + online.hostId + "|" + online.role;
+  if($("lobbyPlayers").dataset.sig !== lobbySig){
+  $("lobbyPlayers").dataset.sig = lobbySig;
   $("lobbyPlayers").innerHTML = list.map((p,i)=>
     "<li>" + HubAvatar.html(p, 56, avatarColors[i % avatarColors.length])
     + '<span class="pname">' + esc(p.name) + '</span>' + (p.id === online.hostId ? '<span class="host-tag">ホスト</span>' : "") +
@@ -1588,16 +1779,14 @@ function renderLobby(list){
     (p.gachaOpen ? '<span class="tag-off">ガチャ中</span>' : "") +
     (online.role === "host" && p.connected === false && p.id !== online.myId
       ? '<button class="kickBtn" data-kick="' + p.id + '">キック</button>' : "") + "</li>").join("");
-  document.querySelectorAll("[data-kick]").forEach(btn=>{
-    btn.addEventListener("click", ()=>hostKick(btn.dataset.kick));
-  });
+  }
   const isHost = online.role === "host";
   $("memberTitle").textContent = "メンバー（" + list.filter(p=>p.connected !== false).length + "人）";
   const startBtn = $("lobbyStartBtn");
   startBtn.style.display = isHost ? "block" : "none";
   const connectedCount = list.filter(p=>p.connected !== false).length;
-  startBtn.disabled = connectedCount < 2 || list.some(p=>p.gachaOpen);
-  startBtn.textContent = list.some(p=>p.gachaOpen) ? "ガチャを開いている人がいます" : (connectedCount < 2
+  startBtn.disabled = (connectedCount < 2) || list.some(p=>p.gachaOpen);
+  startBtn.textContent = list.some(p=>p.gachaOpen) ? "ガチャを開いている人がいます" : ((connectedCount < 2)
     ? "あと1人必要です（2人から開始できます）"
     : "ゲーム開始（" + connectedCount + "人）");
   $("lobbyWait").style.display = isHost ? "none" : "block";
@@ -1636,11 +1825,13 @@ function resetToTitle(message){
   if(message) showOnlineError(message); else showOnlineError("");
 }
 function cleanupPeer(){
+  Object.keys(disconnectTimers).forEach(cancelDisconnectTimer);
+  rejoinableIds = {}; kickedIds = {}; coinEligible = [];
   clearTimeout(online.joinTimer);
   try{ Object.values(online.conns).forEach(c=>c.close()); }catch(e){}
   try{ if(online.hostConn) online.hostConn.close(); }catch(e){}
   try{ if(online.peer) online.peer.destroy(); }catch(e){}
-  online = {role:null, peer:null, conns:{}, hostConn:null, myId:online.myId, hostId:null, roomCode:"", phase:"title", counter:0, joinTimer:null, leaving:false, backup:null, migrating:false};
+  online = {role:null, peer:null, conns:{}, hostConn:null, myId:online.myId, hostId:null, roomCode:"", phase:"title", counter:0, joinTimer:null, leaving:false, backup:null, migrating:false, kicked:false, migrationStartedAt:0};
 }
 function leaveRoom(){
   if(online.role && !window.confirm("退出しますか？\nゲーム中の場合は、途中退出として扱われます。")) return;
@@ -1653,6 +1844,7 @@ function backToTitle(){ leaveRoom(); }
 
 /* ----- room creation / joining ----- */
 function createRoom(attempt){
+  online.kicked = false; online.leaving = false;
   attempt = attempt || 0;
   const name = myName();
   if(!name){ showOnlineError("名前を入力してください。"); flagNameInput(); return; }
@@ -1708,43 +1900,54 @@ function createRoom(attempt){
   });
 }
 function renderGraceCountdown(){
-  const remain = graceEndsAt - Date.now();
+  const remain = graceEndsAt - hostNowEst();
   const el = $("graceCountdown");
-  if(remain <= 0 || state !== "grace"){ hideGraceCountdown(); return; }
+  if(remain <= 0 || state !== "grace"){ el.style.display = "none"; return; }
   el.style.display = "flex";
   el.classList.toggle("urgent", remain <= 2000);
-  $("graceNum").textContent = String(Math.ceil(remain / 1000));
-  $("graceBarFill").style.width = Math.max(0, Math.min(100, remain / GRACE_MS * 100)) + "%";
+  const num = String(Math.ceil(remain / 1000));
+  if($("graceNum").textContent !== num) $("graceNum").textContent = num;
+  setBar($("graceBarFill"), remain / GRACE_MS);
 }
 function showGraceCountdown(remainMs){
-  graceEndsAt = Date.now() + remainMs;
+  /* remainMs は旧形式の互換用。graceEndsAt（ホスト時刻）が入っていればそちらを優先 */
+  if(remainMs && online.role === "host") graceEndsAt = Date.now() + remainMs;
   renderGraceCountdown();
-  if(!graceCountTimer) graceCountTimer = setInterval(renderGraceCountdown, 100);
 }
 function hideGraceCountdown(){
-  clearInterval(graceCountTimer); graceCountTimer = null;
   graceEndsAt = 0;
   const el = $("graceCountdown");
   if(el) el.style.display = "none";
 }
 function startGrace(){
   state = "grace";
+  revealed = currentItem.q.length;
   setStatus("問題文を最後まで表示しました。5秒以内に回答できます。");
-  showGraceCountdown(GRACE_MS);
+  graceEndsAt = Date.now() + GRACE_MS;
+  renderGraceCountdown();
   clearTimeout(graceTimer);
   graceTimer = setTimeout(()=>endQuestion(null, "スルー"), GRACE_MS);
+  broadcastState();
 }
 function resumeAnswerTimerIfNeeded(){
   if(online.role !== "host" || state !== "answering" || !answeringId) return;
   const player = players.find(p=>p.id === answeringId);
   if(!player || player.connected === false) return;
-  answerEndsAt = Date.now() + settings.time * 1000;
+  /* 入室・再入室・ホスト移行で回答時間を全回復させない。
+     回答者本人が復帰したときだけ、元の締切までの残り時間で再開する */
+  if(!answerEndsAt || answerEndsAt - Date.now() > settings.time * 1000 + 1000){
+    answerEndsAt = Date.now() + settings.time * 1000;
+  }
+  if(answerEndsAt <= Date.now()){
+    clearInterval(answerTimer);
+    wrongAnswer(player, "時間切れ");
+    return;
+  }
   setStatus(player.name + " が回答中！" + settings.time + "秒以内に答えてください。");
   clearInterval(answerTimer);
   let tick = 0;
   answerTimer = setInterval(()=>{
     const left = answerEndsAt - Date.now();
-    $("timerBar").style.width = Math.max(0, left / (settings.time * 1000) * 100) + "%";
     if(++tick % 4 === 0) broadcastState();
     if(left <= 0){
       clearInterval(answerTimer);
@@ -1753,21 +1956,63 @@ function resumeAnswerTimerIfNeeded(){
   }, 50);
   broadcastState();
 }
+function resumeGraceTimer(){
+  /* ホスト移行・再接続で猶予（5秒）を全回復させない。元の締切までの残りで再開する */
+  state = "grace";
+  revealed = currentItem ? currentItem.q.length : revealed;
+  const remain = graceEndsAt - Date.now();
+  if(remain <= 0){ endQuestion(null, "スルー"); return; }
+  renderGraceCountdown();
+  clearTimeout(graceTimer);
+  graceTimer = setTimeout(()=>endQuestion(null, "スルー"), remain);
+  broadcastState();
+}
 function resumeHostTimers(){
+  /* clearAllTimers は猶予カウントダウン表示を消す際に graceEndsAt も消すため、
+     締切類は退避してから戻す（移行で制限時間を全回復させない） */
+  const savedGraceEndsAt = graceEndsAt, savedAnswerEndsAt = answerEndsAt;
+  const savedBuzzLockUntil = buzzLockUntil, savedRevealStartAt = revealStartAt;
+  const savedAutoNextRemain = autoNextRemain;
   clearAllTimers();
+  graceEndsAt = savedGraceEndsAt; answerEndsAt = savedAnswerEndsAt;
+  buzzLockUntil = savedBuzzLockUntil; revealStartAt = savedRevealStartAt;
+  autoNextRemain = savedAutoNextRemain;
   if(online.phase !== "playing") return;
   if(state === "intro"){
-    setTimeout(()=>{ if(state === "intro") beginReveal(); }, 350);
+    /* 出題開始までの残りを引き継ぐ（移行分は becomeHost で締切をずらして止めてある） */
+    const wait = revealStartAt ? Math.min(3000, Math.max(0, revealStartAt - Date.now())) : 350;
+    setTimeout(()=>{ if(state === "intro") beginReveal(); }, wait);
   } else if(state === "revealing"){
+    revealStartAt = Date.now(); revealBase = revealed;
+    if(buzzLockUntil <= Date.now()) buzzLockUntil = 0;
+    else {
+      /* 誤答後の早押しロックも残り時間のまま引き継ぐ */
+      buzzLockTimer = setTimeout(()=>{
+        $("autoNext").style.display = "none";
+        refreshBuzzButton();
+        broadcastState();
+      }, buzzLockUntil - Date.now());
+    }
     revealTimer = setInterval(revealTick, 1000 / settings.speed);
   } else if(state === "grace"){
-    startGrace();
+    resumeGraceTimer();
   } else if(state === "answering"){
     const ap = players.find(p=>p.id === answeringId);
     if(ap && ap.connected === false) wrongAnswer(ap, ap.name + " が接続切れのため不正解");
     else resumeAnswerTimerIfNeeded();
-  } else if(state === "done"){
-    autoNextTimer = setTimeout(()=>{ if(state === "done") nextQuestion(); }, settings.interval * 1000);
+  } else if(state === "done" && settings.interval > 0){
+    /* 次の問題までの残り秒数（autoNextRemain）から再開し、全回復させない */
+    if(autoNextRemain <= 0) autoNextRemain = 1;
+    const badge = $("autoNext");
+    badge.classList.add("aboveNext");
+    badge.textContent = autoNextRemain + "秒後に" + (qNum >= gameTotal ? "結果へ" : "次の問題へ");
+    badge.style.display = "block";
+    autoNextCount = setInterval(()=>{
+      autoNextRemain--;
+      if(autoNextRemain > 0) badge.textContent = autoNextRemain + "秒後に" + (qNum >= gameTotal ? "結果へ" : "次の問題へ");
+      broadcastState();
+    }, 1000);
+    autoNextTimer = setTimeout(()=>{ if(state === "done") nextQuestion(); }, autoNextRemain * 1000);
   }
 }
 /* ホストが切断したら後継者が部屋コードを引き継ぐ */
@@ -1793,13 +2038,40 @@ function becomeHost(attempt){
     attempts = b.attempts || 0; buzzAt = b.buzzAt;
     state = b.state || "idle"; history = b.history || [];
     lockedIds = new Set(b.lockedIds || []);
+    wrongIds = new Set(b.wrongIds || []);
+    revealStartAt = b.revealStartAt || 0; revealBase = b.revealBase || 0;
+    buzzLockUntil = b.buzzLockUntil || 0;
+    graceEndsAt = b.graceEndsAt || 0; answerEndsAt = b.answerEndsAt || 0;
+    /* 旧ホスト時計の締切・開始時刻を新ホスト（自分）の時計へ換算する。
+       これをしないと移行直後の残り時間がずれて全回復／即切れになる */
+    if(clockOffsetMs){
+      if(revealStartAt) revealStartAt -= clockOffsetMs;
+      if(buzzLockUntil) buzzLockUntil -= clockOffsetMs;
+      if(graceEndsAt) graceEndsAt -= clockOffsetMs;
+      if(answerEndsAt) answerEndsAt -= clockOffsetMs;
+    }
+    /* 移行中は時計を止める: 切断を検知した時点でまだ先だった締切・開始時刻は、
+       移行にかかった時間分だけ後ろへずらし、残り時間をそのまま引き継ぐ */
+    const migStart = online.migrationStartedAt || Date.now();
+    const migShift = Math.max(0, Date.now() - migStart);
+    if(migShift){
+      if(revealStartAt > migStart) revealStartAt += migShift;
+      if(buzzLockUntil > migStart) buzzLockUntil += migShift;
+      if(graceEndsAt > migStart) graceEndsAt += migShift;
+      if(answerEndsAt > migStart) answerEndsAt += migShift;
+    }
+    online.migrationStartedAt = 0;
+    clockOffsetMs = 0; clockSamples = [];
     playerLocked = lockedIds.has(online.myId);
     answeringId = b.answeringId || null;
     eventSeq = b.eventSeq || 0;
     online.phase = b.phase || "lobby";
     online.counter = b.counter || 0;
     coinAward = b.coinAward || null;
+    coinEligible = b.coinEligible || [];
     scoreDelta = b.scoreDelta || null;
+    rejoinableIds = b.rejoinableIds || {};
+    kickedIds = b.kickedIds || {};
     const oldHost = players.find(p=>p.id === b.hostId);
     if(oldHost && oldHost.id !== online.myId) oldHost.connected = false;
     online.hostId = online.myId;
@@ -1807,15 +2079,23 @@ function becomeHost(attempt){
     if(self) self.connected = true;
     online.conns = {};
     setupHostPeer(peer);
+    /* 旧ホストを含む切断中の人は、引き継ぎ時点から30秒復帰を待つ */
+    players.forEach(p=>{ if(p.connected === false) scheduleDisconnectExpiry(p.id); });
     setStatus("ホストが切断したため、あなたがホストを引き継ぎました。");
     if(online.phase === "lobby"){
       renderLobby(publicPlayers());
     } else {
       enterGameScreen();
       renderRanking(rankingDeltas());
-      if(currentItem) renderQuestion();
-      if(state === "intro") showQuestionIntro(qNum, gameTotal); else hideQuestionIntro();
-      if(b.statusText && !(state === "intro" && /^第\d+問！$/.test(b.statusText))) setStatus(b.statusText);
+      if(online.phase === "finished" || state === "finished"){
+        /* 最終結果で移行した場合も結果を描画し、ロビーに戻れるようにする */
+        online.phase = "finished"; state = "finished";
+        renderFinish();
+      } else {
+        if(currentItem) renderQuestion();
+        if(state === "intro") showQuestionIntro(qNum, gameTotal); else hideQuestionIntro();
+        if(b.statusText && !(state === "intro" && /^第\d+問！$/.test(b.statusText))) setStatus(b.statusText);
+      }
     }
     broadcastState();
     resumeHostTimers();
@@ -1830,16 +2110,28 @@ function becomeHost(attempt){
 function connectToHost(name, onWelcome, onFail){
   if(!online.peer || online.peer.destroyed || online.leaving) return null;
   if(online.peer.disconnected){
-    setTimeout(()=>{ if(online.role !== "host" && !online.leaving) connectToHost(name, onWelcome, onFail); }, 2000);
+    setTimeout(()=>{ if(online.role !== "host" && !online.leaving && !online.kicked) connectToHost(name, onWelcome, onFail); }, 2000);
     return null;
   }
   const conn = online.peer.connect(PEER_PREFIX + online.roomCode, {reliable:true});
+  /* 時計オフセット推定: ping/pong の往復時間からホスト時刻との差を求める（最小RTTのサンプルを採用） */
+  clearInterval(clockPingTimer);
+  const sendPing = ()=>{ if(conn.open && online.role !== "host") try{ conn.send({type:"ping", t0:Date.now()}); }catch(e){} };
+  clockPingTimer = setInterval(sendPing, 2000);
   online.hostConn = conn;
   let welcomed = false;
   conn.on("open", ()=>{ conn.send({type:"join", name:name, playerId:online.myId, deco:HubAvatar.myDeco()}); });
   conn.on("data", msg=>{
-    if(msg.type === "welcome"){
+    if(msg.type === "pong"){
+      const now = Date.now(), rtt = now - msg.t0;
+      if(rtt >= 0 && rtt < 5000){
+        clockSamples.push({rtt:rtt, offset:msg.hostNow + rtt / 2 - now});
+        if(clockSamples.length > 8) clockSamples.shift();
+        clockOffsetMs = clockSamples.reduce((a,b)=>b.rtt < a.rtt ? b : a).offset;
+      }
+    } else if(msg.type === "welcome"){
       welcomed = true;
+      sendPing(); setTimeout(sendPing, 300); setTimeout(sendPing, 800);
       online.role = "guest"; online.hostId = msg.hostId; online.phase = "lobby";
       settings = Object.assign({speed:8, time:10}, msg.settings);
       applySettingsToUi(msg.settings);
@@ -1848,22 +2140,38 @@ function connectToHost(name, onWelcome, onFail){
     } else if(msg.type === "state"){
       online.hostId = msg.hostId || online.hostId;
       applyState(msg);
+    } else if(msg.type === "buzzReject"){
+      onBuzzReject(msg);
     } else if(msg.type === "backup"){
       online.backup = msg.backup;
+    } else if(msg.type === "kicked"){
+      /* キックされたら自動再接続もホスト引き継ぎもしない */
+      cleanupPeer();
+      online.kicked = true; online.leaving = true;
+      players = []; history = []; currentItem = null;
+      resetToTitle("部屋から外されました。");
     } else if(msg.type === "error"){
       if(onFail) onFail(msg.message || "部屋に入れませんでした。");
+      else {
+        /* 再接続中に拒否された（キック等）ら、自動再接続を繰り返さずタイトルへ戻す */
+        cleanupPeer();
+        online.kicked = true; online.leaving = true;
+        players = []; history = []; currentItem = null;
+        resetToTitle(msg.message || "部屋に入れませんでした。");
+      }
     }
   });
   conn.on("close", ()=>{
-    if(online.leaving || online.role === "host") return;
+    if(online.leaving || online.kicked || online.role === "host") return;
     if(!welcomed){ if(onFail) onFail("部屋に入れませんでした。コードを確認してください。"); return; }
     if(successorId() === online.myId && online.backup && !online.migrating){
       online.migrating = true;
+      online.migrationStartedAt = Date.now();
       setStatus("ホストが切断しました。ホストを引き継いでいます…");
       setTimeout(()=>becomeHost(0), 1200);
     } else {
       setStatus("ホストとの接続が切れました。再接続しています…");
-      setTimeout(()=>{ if(online.role !== "host" && !online.leaving) connectToHost(name, null, null); }, 2500);
+      setTimeout(()=>{ if(online.role !== "host" && !online.leaving && !online.kicked) connectToHost(name, null, null); }, 2500);
     }
   });
   conn.on("error", ()=>{
@@ -1873,6 +2181,7 @@ function connectToHost(name, onWelcome, onFail){
   return conn;
 }
 function joinRoom(attempt){
+  online.kicked = false; online.leaving = false;
   attempt = attempt || 0;
   const name = myName();
   if(!name){ showOnlineError("名前を入力してください。"); flagNameInput(); return; }
@@ -1935,6 +2244,7 @@ function setupHostPeer(peer){
   });
 }
 function onGuestMessage(conn, msg){
+  if(msg && msg.type === "ping"){ try{ conn.send({type:"pong", t0:msg.t0, hostNow:Date.now()}); }catch(e){} return; }
   if(msg && msg.type === "gacha"){
     const gp = players.find(p=>p.id === conn._playerId);
     if(gp){ gp.gachaOpen = !!msg.open; if(msg.deco) gp.deco = (window.Deco && Deco.sanitizeEquip) ? Deco.sanitizeEquip(msg.deco) : msg.deco; if(online.phase === "lobby") renderLobby(publicPlayers()); broadcastState(); }
@@ -1945,43 +2255,79 @@ function onGuestMessage(conn, msg){
     if(conn._playerId) return;
     const id = String(msg.playerId || ("p" + (++online.counter) + Math.random().toString(36).slice(2,7)));
     const existing = players.find(p=>p.id === id);
-    if(!existing && players.filter(p=>p.connected !== false).length >= 6){
+    const joinName = String(msg.name || "ゲスト").slice(0,12) || "ゲスト";
+    if(isKickedPlayer(id, joinName, existing)){
+      conn.send({type:"error", message:"部屋から外されたため入室できません。"});
+      setTimeout(()=>{ try{conn.close();}catch(e){} }, 300);
+      return;
+    }
+    if(!existing && players.length >= 6){
       conn.send({type:"error", message:"部屋が満員です（最大6人）。"});
       setTimeout(()=>{ try{conn.close();}catch(e){} }, 300);
       return;
     }
-    if(!existing && online.phase !== "lobby"){
+    if(!existing && online.phase !== "lobby" && !rejoinableIds[id]){
       conn.send({type:"error", message:"ゲームが開始しているため入室できません。次のゲームまで待ってください。"});
       setTimeout(()=>{ try{conn.close();}catch(e){} }, 300);
       return;
     }
     conn._playerId = id;
     online.conns[id] = conn;
-    const name = String(msg.name || "ゲスト").slice(0,12) || "ゲスト";
-    if(existing){ existing.name = name; existing.connected = true; if(msg.deco) existing.deco = msg.deco; }
-    else players.push({id:id, name:name, score:0, me:false, connected:true, deco:msg.deco||null});
+    const name = joinName;
+    if(existing){ existing.name = name; existing.connected = true; cancelDisconnectTimer(id); if(msg.deco) existing.deco = msg.deco; }
+    else {
+      /* 退室扱い後の再入室はポイント初期化で、次の問題から参加（それまでは観戦） */
+      delete rejoinableIds[id];
+      players.push({id:id, name:name, score:0, me:false, connected:true, pendingJoin:online.phase !== "lobby", deco:msg.deco||null});
+    }
     if(online.phase === "lobby") settings = readSettings();
     conn.send({type:"welcome", id:id, hostId:online.hostId, players:publicPlayers(),
       settings:{count:settings.count, base:settings.base, penaltyMode:settings.penaltyMode, interval:settings.interval}});
     if(online.phase === "lobby") renderLobby(publicPlayers());
     else renderRanking(rankingDeltas());
     broadcastState();
-    resumeAnswerTimerIfNeeded();
+    /* 回答者本人の復帰時だけ残り時間で再開。他人の入室でタイマーを触らない */
+    if(existing && state === "answering" && answeringId === id) resumeAnswerTimerIfNeeded();
     return;
   }
   const id = conn._playerId;
   if(!id) return;
   if(msg.type === "returnLobby") returnToLobby();
-  else if(msg.type === "buzz") acceptBuzz(id);
-  else if(msg.type === "answer") judgeAnswer(id, String(msg.text || ""));
+  else if(msg.type === "buzz"){
+    const res = acceptBuzz(id, msg.hostAt);
+    /* 無言で捨てるとゲスト側が確定待ちのまま数秒押せなくなる。
+       受理・解禁待ちキュー以外は理由付きで即返し、ゲストをすぐ押し直せる状態に戻す */
+    if(res !== true && res !== "queued" && conn.open){
+      try{ conn.send({type:"buzzReject", reason:res || "rejected", hostNow:Date.now(), buzzLockUntil:buzzLockUntil}); }catch(e){}
+    }
+  }
+  else if(msg.type === "answer") judgeAnswer(id, String(msg.text || "").slice(0, ANSWER_MAX_LEN));
+}
+function checkQuestionStuckAfterRemoval(){
+  if(online.role !== "host" || online.phase !== "playing") return false;
+  if(state !== "revealing" && state !== "grace") return false;
+  const active = players.filter(p=>p.connected !== false && !p.pendingJoin);
+  if(active.length === 0 || allLocked()){
+    stopReveal();
+    endQuestion(null, active.length === 0 ? "全員退出のため終了。" : "全員お手付きのため終了。");
+    return true;
+  }
+  return false;
 }
 function hostKick(id){
   if(online.role !== "host" || id === online.myId) return;
   const player = players.find(p=>p.id === id);
   if(!player) return;
   if(!window.confirm(player.name + " を部屋から追い出しますか？")) return;
+  const wasAnswering = state === "answering" && answeringId === id;
+  /* キックはロビーでも戻れないよう id+名前で記録し、本人へ通知して再接続を止める。
+     記録はロビーへ戻る／もう一度開始では消さず、部屋を作り直したときだけ消える */
+  kickedIds[id] = player.name;
+  delete rejoinableIds[id];
+  try{ if(online.conns[id]) online.conns[id].send({type:"kicked"}); }catch(e){}
   try{ if(online.conns[id]) online.conns[id].close(); }catch(e){}
   delete online.conns[id];
+  cancelDisconnectTimer(id);
   players = players.filter(p=>p.id !== id);
   lockedIds.delete(id);
   if(online.phase === "lobby"){
@@ -1990,11 +2336,13 @@ function hostKick(id){
     return;
   }
   renderRanking(rankingDeltas());
-  if((state === "revealing" || state === "grace") && allLocked()){
-    stopReveal();
-    endQuestion(null, "全員お手付きのため終了。");
+  if(wasAnswering){
+    /* 回答中キックで回答タイマーを残さず、不正解として進行を再開する */
+    clearInterval(answerTimer); answerTimer = null;
+    wrongAnswer(player, player.name + " が退出したため不正解");
     return;
   }
+  if(checkQuestionStuckAfterRemoval()) return;
   broadcastState();
 }
 function onGuestDisconnect(conn){
@@ -2005,20 +2353,16 @@ function onGuestDisconnect(conn){
   delete online.conns[id];
   const player = players.find(p=>p.id === id);
   if(!player) return;
-  /* 退出・切断した人は完全に退出扱い（消える） */
-  lockedIds.delete(id);
-  if(online.phase === "lobby"){
-    players = players.filter(p=>p.id !== id);
-    renderLobby(publicPlayers());
-    broadcastState();
-    return;
-  }
-  if(state === "answering" && answeringId === id){
-    clearInterval(answerTimer);
-    wrongAnswer(player, player.name + " が退出したため不正解");
-  }
-  players = players.filter(p=>p.id !== id);
-  renderRanking(rankingDeltas());
+  /* 切断即削除はしない。30秒は席・ポイント・状態を保持して復帰を待つ。
+     回答中でも即不正解にせず、回答タイマーはそのまま進む（時間切れは通常通り）。
+     30秒過ぎたら expireDisconnectedPlayer が退室扱いにする。 */
+  player.connected = false;
+  player.gachaOpen = false;
+  scheduleDisconnectExpiry(id);
+  if(online.phase === "lobby") renderLobby(publicPlayers());
+  else renderRanking(rankingDeltas());
+  /* 残り全員がロック済み（または接続者がいない）なら問題を終わらせる */
+  if(checkQuestionStuckAfterRemoval()) return;
   broadcastState();
 }
 
@@ -2030,8 +2374,35 @@ function playSeKind(kind){
   else if(kind === "wrong") seWrong();
   else if(kind === "champion"){ seChampion(); confetti(); setTimeout(confetti, 450); }
 }
+/* ホストに早押しを拒否されたとき: 確定待ち（optimistic）を即解除して押し直せるようにする。
+   以前は無言拒否で、確定待ちが切れるまで最大2.5秒ボタンが死んでいた */
+function onBuzzReject(msg){
+  if(state === "answering" && answeringId === online.myId) return;
+  if(msg.hostNow){
+    const offsetFloor = msg.hostNow - Date.now();
+    if(offsetFloor > clockOffsetMs) clockOffsetMs = offsetFloor;
+  }
+  if(typeof msg.buzzLockUntil === "number") buzzLockUntil = msg.buzzLockUntil;
+  guestBuzzSent = false; guestAnswerSent = false; pendingGuestAnswer = null;
+  const wait = buzzLockUntil - hostNowEst();
+  if(msg.reason === "early" && (state === "revealing" || state === "grace") && !playerLocked && wait > 0 && wait <= 600){
+    /* 時計誤差で早すぎただけ。押した意思はあるので解禁時刻に自動で押し直す
+       （入力途中の文字とフォーカスはそのまま保持する） */
+    optimisticBuzzUntil = Date.now() + wait + OPTIMISTIC_MS;
+    clearBufferedBuzz();
+    bufferedForLockUntil = buzzLockUntil;
+    $("buzz").classList.add("buffered");
+    bufferedBuzzTimer = setTimeout(()=>{ clearBufferedBuzz(); buzz(true); }, wait + 5);
+    refreshBuzzButton();
+    return;
+  }
+  optimisticBuzzUntil = 0; answerFocusUntil = 0;
+  if(!(state === "answering" && answeringId === online.myId)) $("answerRow").style.display = "none";
+  refreshBuzzButton();
+}
 function applyState(s){
   online.phase = s.phase;
+  coinEligible = s.coinEligible || coinEligible;
   settings = Object.assign({speed:8, time:10}, s.settings);
   if(s.phase === "lobby"){
     players = s.players.map(p=>Object.assign({}, p, {me:p.id === online.myId}));
@@ -2052,7 +2423,19 @@ function applyState(s){
   qNum = s.qNum; gameTotal = s.gameTotal; state = s.state;
   currentItem = {q:s.questionText || "", a:s.resultAnswer || "", alt:[]};
   revealed = s.revealed; history = s.history || [];
+  /* ホスト基準タイムライン。snapshot の hostNow は「送信時点のホスト時刻」なので、
+     受信時点では真のオフセットの下限になる（真値 - 伝送時間）。推定が真値より
+     小さい（=解禁が遅れて見える）場合だけこの下限まで引き上げ、行き過ぎはしない */
+  if(s.hostNow){
+    const offsetFloor = s.hostNow - Date.now();
+    if(offsetFloor > clockOffsetMs) clockOffsetMs = offsetFloor;
+  }
+  revealStartAt = s.revealStartAt || 0; revealBase = s.revealBase || 0;
+  buzzLockUntil = s.buzzLockUntilAt || 0;
+  graceEndsAt = s.graceEndsAtAt || 0;
+  answerEndsAt = s.answerEndsAtAt || 0;
   lockedIds = new Set(s.lockedIds || []);
+  wrongIds = new Set(s.wrongIds || []);
   playerLocked = lockedIds.has(online.myId);
   answeringId = s.answeringId;
   coinAward = s.coinAward || null;
@@ -2069,11 +2452,14 @@ function applyState(s){
   if(state === "finished"){ renderFinish(); return; }
   guestFinishedShown = false;
   if(currentItem.q) renderQuestion();
-  else { $("question").textContent = ""; $("revealBar").style.width = "0%"; }
+  else { $("question").textContent = ""; setBar($("revealBar"), 0); }
   /* 「第〇問！」は中央の大きな表示に任せ、小さいステータスには出さない */
   setStatus(state === "intro" && /^第\d+問！$/.test(s.statusText || "") ? "" : (s.statusText || ""));
   const badge = $("autoNext");
-  if(s.buzzLockRemainMs > 0 && (state === "revealing" || state === "grace")){
+  /* buzzLockRemainMs は送信時点の値で、届く頃には古い。解禁判定は
+     ホスト時刻換算の buzzLockUntil と現在推定時刻の比較に一本化する
+     （古い snapshot が解禁後に届いてボタンを再び塞ぐ競合をなくす） */
+  if(hostNowEst() < buzzLockUntil && (state === "revealing" || state === "grace")){
     badge.classList.remove("aboveNext");
     badge.textContent = "まもなく回答できます";
     badge.style.display = "block";
@@ -2082,20 +2468,29 @@ function applyState(s){
     badge.textContent = autoNextRemain + "秒後に" + (qNum >= gameTotal ? "結果へ" : "次の問題へ");
     badge.style.display = "block";
   } else badge.style.display = "none";
-  if(state === "grace" && s.graceRemainMs > 0) showGraceCountdown(s.graceRemainMs);
-  else hideGraceCountdown();
+  if(state === "grace") renderGraceCountdown();
+  else $("graceCountdown").style.display = "none";
   $("next").style.display = "none";
   $("buzz").style.display = state === "done" ? "none" : "flex";
-  if(state !== "revealing" && state !== "grace") guestBuzzSent = false;
-  $("buzz").disabled = !((state === "revealing" || state === "grace") && !playerLocked && s.buzzLockRemainMs <= 0 && !guestBuzzSent);
+  if(state !== "revealing" && state !== "grace"){ guestBuzzSent = false; clearBufferedBuzz(); }
   const answeringMe = state === "answering" && answeringId === online.myId;
-  $("answerRow").style.display = answeringMe ? "flex" : "none";
+  const hadOptimistic = optimisticBuzzUntil > Date.now();
+  if(answeringMe || state === "answering" || state === "done" || state === "finished" || state === "intro") optimisticBuzzUntil = 0;
+  if(!answeringMe && state !== "revealing" && state !== "grace") pendingGuestAnswer = null;
+  refreshBuzzButton();
+  /* 押した直後はホスト確定を待たず回答欄を出したままにする（入力・フォーカスを失わない） */
+  const optimistic = !answeringMe && optimisticBuzzUntil > Date.now() && (state === "revealing" || state === "grace");
+  $("answerRow").style.display = (answeringMe || optimistic) ? "flex" : "none";
   $("timerWrap").style.display = state === "answering" ? "block" : "none";
-  if(state === "answering") $("timerBar").style.width = Math.max(0, s.answerRemainMs / (settings.time * 1000) * 100) + "%";
   if(answeringMe && !wasAnsweringMe){
-    guestAnswerSent = false;
-    $("answer").value = "";
-    $("answer").focus();
+    if(!hadOptimistic && !guestBuzzSent){ guestAnswerSent = false; $("answer").value = ""; }
+    focusAnswer();
+    /* 確定前に送信済みの答えがあれば、確定したこの瞬間に送る（握り潰さない） */
+    if(pendingGuestAnswer !== null && !guestAnswerSent){
+      guestAnswerSent = true;
+      if(online.hostConn && online.hostConn.open) online.hostConn.send({type:"answer", text:pendingGuestAnswer});
+      pendingGuestAnswer = null;
+    }
   }
   wasAnsweringMe = answeringMe;
 }
@@ -2109,20 +2504,25 @@ function renderFinish(){
   $("timerWrap").style.display = "none";
   $("question").textContent = "お疲れさまでした！";
   const sorted = [...players].sort((a,b)=>b.score-a.score);
-  setStatus("優勝は " + sorted[0].name + "（" + sorted[0].score + "点）です。");
+  if(!sorted.length){ setStatus("お疲れさまでした！"); return; }
+  const winners = sorted.filter(p=>p.score === sorted[0].score);
+  setStatus(winners.length > 1
+    ? "同点優勝は " + winners.map(p=>p.name).join("・") + "（" + sorted[0].score + "点）です。"
+    : "優勝は " + sorted[0].name + "（" + sorted[0].score + "点）です。");
   renderRanking();
   const rows = history.map(h =>
     "<tr><td>" + h.n + "</td><td>" + esc(h.a) + "</td><td>" + esc(h.winner) + "</td></tr>").join("");
   $("result").innerHTML = "<div class='big'>最終ランキング</div>" +
-    sorted.map((p,i)=>"<div>" + (i+1) + "位　" + esc(p.name) + "　" + p.score + "点</div>").join("") +
+    sorted.map((p,i)=>"<div>" + (1 + sorted.filter(q=>q.score > p.score).length) + "位　" + esc(p.name) + "　" + p.score + "点</div>").join("") +
     "<table><thead><tr><th>#</th><th>答え</th><th>正解者</th></tr></thead><tbody>" + rows + "</tbody></table>" +
-    (window.HubCoins ? HubCoins.html(coinAward) : "") +
+    (window.HubCoins && isCoinEligibleMe() ? HubCoins.html(coinAward) : "") +
     "<button class='primary' onclick='returnToLobby()'>ロビーに戻る</button>";
   $("result").style.display = "block";
   if(!guestFinishedShown){
     guestFinishedShown = true;
     const champ = $("champion");
-    champ.querySelector(".name").textContent = sorted[0].name;
+    champ.querySelector(".word").textContent = winners.length > 1 ? "同点チャンピオン" : "チャンピオン";
+    champ.querySelector(".name").textContent = winners.map(p=>p.name).join("・");
     champ.querySelector(".score").textContent = sorted[0].score + "ポイント";
     champ.style.display = "flex";
   }
@@ -2138,10 +2538,10 @@ function returnToLobby(){
   clearAllTimers();
   online.phase = "lobby";
   state = "idle";
-  players.forEach(p=>{ p.score = 0; });
+  players.forEach(p=>{ p.score = 0; p.pendingJoin = false; });
   history = []; qNum = 0; currentItem = null; answeringId = null; scoreDelta = null;
   hideQuestionIntro();
-  lockedIds = new Set(); playerLocked = false;
+  lockedIds = new Set(); wrongIds = new Set(); playerLocked = false;
   guestFinishedShown = false;
   $("champion").style.display = "none";
   $("result").style.display = "none";
@@ -2153,11 +2553,18 @@ function returnToLobby(){
   broadcastState();
 }
 function startOnlineGame(){
-  if(online.role !== "host") return;
+  if(online.role !== "host" || online.phase !== "lobby") return;
   if(players.some(p=>p.gachaOpen)) return;
+  const connectedCount = players.filter(p=>p.connected !== false).length;
+  if(connectedCount < 2){
+    renderLobby(publicPlayers());
+    showOnlineError("あと1人必要です（2人から開始できます）。");
+    return;
+  }
   settings = readSettings();
   coinAward = null; scoreDelta = null;
-  players.forEach(p=>{ p.score = 0; });
+  players.forEach(p=>{ p.score = 0; p.pendingJoin = false; });
+  snapshotCoinEligible(); /* 開始時点の参加者だけコイン対象（もう一度開始で取り直す） */
   gameTotal = settings.count; qNum = 0; history = [];
   online.phase = "playing";
   enterGameScreen();
@@ -2171,27 +2578,39 @@ function clearAllTimers(){
 }
 function renderQuestion(){
   dismissTransientStatus();
-  $("question").textContent = currentItem.q.slice(0, revealed);
-  $("revealBar").style.width = (revealed / currentItem.q.length * 100) + "%";
+  const f = timelineRevealedFloat();
+  const n = Math.floor(f);
+  const text = currentItem.q.slice(0, n);
+  if($("question").textContent !== text) $("question").textContent = text;
+  setBar($("revealBar"), currentItem.q.length ? f / currentItem.q.length : 0);
 }
 function nextQuestion(){
-  if(online.role !== "host") return;
+  if(online.role !== "host" || online.phase !== "playing") return;
+  /* 二重実行ガード: 開始直後（qNum=0・idle）か、問題終了後（done）だけ進める。
+     intro/revealing/grace/answering/finished での再実行は無視する */
+  const canAdvance = state === "done" || (qNum === 0 && (state === "idle" || state === "done"));
+  if(!canAdvance) return;
+  if(!players.some(p=>p.connected !== false && !p.pendingJoin)) return;
   clearAllTimers();
   $("autoNext").style.display = "none";
   autoNextRemain = 0;
   if(qNum >= gameTotal){ finish(); return; }
+  players.forEach(p=>{ p.pendingJoin = false; }); /* 再入室者は次の問題から参加 */
   qNum++;
   currentItem = drawQuestion();
-  revealed = 0; attempts = 0; buzzAt = null; buzzLockUntil = 0; lockedIds = new Set(); playerLocked = false;
+  revealed = 0; attempts = 0; buzzAt = null; buzzLockUntil = 0; lockedIds = new Set(); wrongIds = new Set(); playerLocked = false;
+  revealBase = 0; revealStartAt = 0; graceEndsAt = 0; answerEndsAt = 0; optimisticBuzzUntil = 0;
+  guestBuzzSent = false; guestAnswerSent = false; pendingGuestAnswer = null; answerFocusUntil = 0;
+  clearBufferedBuzz(); earlyBuzzQueue = []; clearTimeout(earlyBuzzTimer); earlyBuzzTimer = null;
   state = "intro";
   setAnswering(null);
   $("answerRow").style.display = "none";
   $("timerWrap").style.display = "none";
   $("next").style.display = "none";
   $("buzz").style.display = "flex";
-  $("buzz").disabled = true;
+  refreshBuzzButton();
   $("question").textContent = "";
-  $("revealBar").style.width = "0%";
+  setBar($("revealBar"), 0);
   /* 前の問題の+1表示を消してから、次の問題へ */
   scoreDelta = null;
   renderRanking();
@@ -2199,30 +2618,43 @@ function nextQuestion(){
   showQuestionIntro(qNum, gameTotal);
   emitSe("question");
   const wait = Math.max(seOn ? seQuestion() : 350, 900);
+  /* 出題開始時刻をホスト時計で先に決めて配り、全員が同じ瞬間に表示を始める */
+  revealStartAt = Date.now() + wait; revealBase = 0;
   broadcastState();
   setTimeout(()=>{ if(state === "intro") beginReveal(); }, wait);
 }
 function revealTick(){
-  revealed = Math.min(currentItem.q.length, revealed + 1);
+  revealed = Math.min(currentItem.q.length, Math.floor(timelineRevealedFloat()));
   renderQuestion();
   if(revealed >= currentItem.q.length){
     clearInterval(revealTimer);
     startGrace();
+    return;
   }
   broadcastState();
 }
 function beginReveal(){
   hideQuestionIntro();
   state = "revealing";
-  $("buzz").disabled = playerLocked;
+  if(!revealStartAt || revealStartAt > Date.now()){ revealStartAt = Date.now(); revealBase = revealed; }
+  refreshBuzzButton();
   setStatus("");
   broadcastState();
+  clearInterval(revealTimer);
   revealTimer = setInterval(revealTick, 1000 / settings.speed);
+  /* 開始直前に保留した早押しを受付開始のこの瞬間に判定する */
+  if(earlyBuzzQueue.length) processEarlyBuzzQueue();
 }
 function resumeReveal(){
   state = "revealing";
-  buzzLockUntil = Date.now() + 2000;
-  $("buzz").disabled = true;
+  /* 誤答後は短い間だけ止める: 表示再開300ms、早押し解禁500ms（旧: 表示900ms/解禁2000ms→800ms）。
+     表示が動き出してから200msで解禁する。全員同じ解禁時刻なので公平性は変わらない。
+     解禁時刻はホスト時計で配り、各端末がその時刻にローカルでボタンを開ける。 */
+  const now = Date.now();
+  revealBase = revealed; revealStartAt = now + 300;
+  buzzLockUntil = now + BUZZ_LOCK_MS;
+  earlyBuzzQueue = []; clearTimeout(earlyBuzzTimer); earlyBuzzTimer = null;
+  refreshBuzzButton();
   const badge = $("autoNext");
   badge.classList.remove("aboveNext");
   badge.textContent = "まもなく回答できます";
@@ -2230,56 +2662,140 @@ function resumeReveal(){
   clearTimeout(buzzLockTimer);
   buzzLockTimer = setTimeout(()=>{
     badge.style.display = "none";
-    if((state === "revealing" || state === "grace") && !playerLocked) $("buzz").disabled = false;
+    refreshBuzzButton();
     broadcastState();
-  }, 2000);
+  }, BUZZ_LOCK_MS);
   broadcastState();
   setTimeout(()=>{
     if(state !== "revealing") return;
+    clearInterval(revealTimer);
     revealTimer = setInterval(revealTick, 1000 / settings.speed);
-  }, 900);
+  }, 300);
 }
 function stopReveal(){
   clearInterval(revealTimer); clearTimeout(graceTimer);
   hideGraceCountdown();
 }
-function buzz(){
-  if(online.role === "guest"){
-    if(guestBuzzSent || playerLocked) return;
-    if(state !== "revealing" && state !== "grace") return;
-    guestBuzzSent = true;
-    $("buzz").disabled = true;
-    if(online.hostConn && online.hostConn.open) online.hostConn.send({type:"buzz"});
-    else showOnlineError("ホストとの接続が切れています。");
+function buzz(fromBuffer){
+  /* すでに自分が回答中／送信済みなら、ボタン再押下は回答欄へのフォーカス奪還として使う */
+  if((state === "answering" && answeringId === online.myId)
+     || (online.role === "guest" && guestBuzzSent && optimisticBuzzUntil > Date.now())){
+    focusAnswer(); return;
+  }
+  if(state === "intro"){
+    /* 開始直後の押下は捨てず、受付開始（revealStartAt）まで短時間保留する */
+    if(playerLocked || players.some(p=>p.id === online.myId && p.pendingJoin)) return;
+    if(online.role === "guest" && guestBuzzSent) return;
+    const waitIntro = revealStartAt - hostNowEst();
+    if(waitIntro > 0 && waitIntro <= 1500 && bufferedForLockUntil !== revealStartAt){
+      bufferedForLockUntil = revealStartAt;
+      $("buzz").classList.add("buffered");
+      $("answer").value = "";
+      focusAnswer();
+      clearTimeout(bufferedBuzzTimer);
+      bufferedBuzzTimer = setTimeout(()=>{ clearBufferedBuzz(); buzz(true); }, waitIntro + 5);
+    } else if(bufferedForLockUntil === revealStartAt){
+      focusAnswer();
+    }
     return;
   }
-  if(online.role === "host") acceptBuzz(online.myId);
-}
-function acceptBuzz(playerId){
-  if(online.role !== "host") return;
   if(state !== "revealing" && state !== "grace") return;
-  if(Date.now() < buzzLockUntil) return;
-  if(lockedIds.has(playerId)) return;
+  if(playerLocked) return;
+  if(players.some(p=>p.id === online.myId && p.pendingJoin)) return;
+  if(online.role === "guest" && guestBuzzSent) return;
+  const wait = buzzLockUntil - hostNowEst();
+  if(wait > 0){
+    /* 解禁直前（150ms以内）の押下は捨てない。回答欄を先に開いてフォーカスし
+       （ユーザー操作の中でないとモバイルのキーボードが出ない）、
+       早押し自体は解禁時刻に発火する。押下時刻を解禁前に遡らせることはしない */
+    if(wait <= PRESS_BUFFER_MS && bufferedForLockUntil !== buzzLockUntil){
+      bufferedForLockUntil = buzzLockUntil;
+      $("buzz").classList.add("buffered");
+      $("answer").value = "";
+      focusAnswer();
+      clearTimeout(bufferedBuzzTimer);
+      bufferedBuzzTimer = setTimeout(()=>{ clearBufferedBuzz(); buzz(true); }, wait + 5);
+    } else if(bufferedForLockUntil === buzzLockUntil){
+      focusAnswer();
+    }
+    return;
+  }
+  clearBufferedBuzz();
+  if(online.role === "guest"){
+    guestBuzzSent = true; guestAnswerSent = false; pendingGuestAnswer = null;
+    /* ホストの確定を待たずに回答欄を開いてフォーカスする（押した瞬間から打てる） */
+    optimisticBuzzUntil = Date.now() + OPTIMISTIC_MS;
+    if(!fromBuffer) $("answer").value = "";
+    focusAnswer();
+    refreshBuzzButton();
+    if(online.hostConn && online.hostConn.open) online.hostConn.send({type:"buzz", hostAt:hostNowEst()});
+    else { showOnlineError("ホストとの接続が切れています。"); onBuzzReject({reason:"disconnected"}); }
+    return;
+  }
+  if(online.role === "host") acceptBuzz(online.myId, Date.now(), !!fromBuffer);
+}
+/* 戻り値: true=受理 / "queued"=解禁時刻まで保持 / それ以外=拒否理由（ゲストへ通知する） */
+function acceptBuzz(playerId, pressHostAt, preserveAnswer){
+  if(online.role !== "host") return "notHost";
   const player = players.find(p=>p.id === playerId);
-  if(!player || player.connected === false) return;
+  if(!player || player.connected === false || player.pendingJoin) return "pending";
+  if(lockedIds.has(playerId)) return "locked";
+  if(state === "intro" || (state === "revealing" && revealStartAt > Date.now() && !buzzLockUntil)){
+    /* 開始直後（受付開始前）に届いた早押しは短時間保留し、開始時刻に判定する */
+    const acceptAt = revealStartAt || 0;
+    if(acceptAt && acceptAt - Date.now() <= 2000){
+      if(!earlyBuzzQueue.some(q=>q.id === playerId)){
+        const claimed = (typeof pressHostAt === "number" && isFinite(pressHostAt)) ? pressHostAt : Date.now();
+        earlyBuzzQueue.push({id:playerId, claimedAt:claimed, arrivedAt:Date.now()});
+        clearTimeout(earlyBuzzTimer);
+        earlyBuzzTimer = setTimeout(processEarlyBuzzQueue, Math.max(0, acceptAt - Date.now()) + 5);
+      }
+      return "queued";
+    }
+    return "early";
+  }
+  if(state !== "revealing" && state !== "grace") return state === "answering" ? "taken" : "notPlaying";
+  /* 押した時刻（ホスト時計換算）で判定する。通信遅延で解禁後の押しが弾かれたり、
+     解禁前の押しが遅れて届いて通ったりしないよう、妥当な範囲に丸めて使う */
+  const now = Date.now();
+  const claimedAt = (typeof pressHostAt === "number" && isFinite(pressHostAt)) ? pressHostAt : now;
+  const pressAt = Math.max(now - 2000, Math.min(now + 250, claimedAt));
+  if(now < buzzLockUntil){
+    /* 本人の端末では解禁後だった（claimedAt >= 解禁時刻）のに時計推定誤差で
+       ホストには解禁直前に届いた場合、無言で捨てず解禁時刻まで保持して判定する。
+       受理は解禁時刻以降・押下時刻は解禁時刻として扱うので先行にはならない */
+    if(claimedAt >= buzzLockUntil && buzzLockUntil - now <= 500 && playerId !== online.myId){
+      if(!earlyBuzzQueue.some(q=>q.id === playerId)){
+        earlyBuzzQueue.push({id:playerId, claimedAt:claimedAt, arrivedAt:now});
+        clearTimeout(earlyBuzzTimer);
+        earlyBuzzTimer = setTimeout(processEarlyBuzzQueue, buzzLockUntil - now + 5);
+      }
+      return "queued";
+    }
+    return "early";
+  }
+  if(pressAt < buzzLockUntil) return "early";
+  if(state === "grace" && graceEndsAt && pressAt > graceEndsAt) return "late";
+  earlyBuzzQueue = []; clearTimeout(earlyBuzzTimer); earlyBuzzTimer = null;
   stopReveal();
   emitSe("buzz"); seBuzz();
   state = "answering";
+  revealed = Math.min(currentItem.q.length, Math.floor(timelineRevealedFloat()));
   buzzAt = revealed;
   setAnswering(playerId);
-  $("buzz").disabled = true;
   const mine = playerId === online.myId;
   $("answerRow").style.display = mine ? "flex" : "none";
-  if(mine){ $("answer").value = ""; $("answer").focus(); }
+  if(mine){ if(!preserveAnswer) $("answer").value = ""; focusAnswer(); }
+  else answerFocusUntil = 0;
+  refreshBuzzButton();
   setStatus(player.name + " が回答中！" + settings.time + "秒以内に答えてください。");
   $("timerWrap").style.display = "block";
   answerEndsAt = Date.now() + settings.time * 1000;
-  $("timerBar").style.width = "100%";
+  setBar($("timerBar"), 1);
   let tick = 0;
   clearInterval(answerTimer);
   answerTimer = setInterval(()=>{
     const left = answerEndsAt - Date.now();
-    $("timerBar").style.width = Math.max(0, left / (settings.time * 1000) * 100) + "%";
     if(++tick % 4 === 0) broadcastState();
     if(left <= 0){
       clearInterval(answerTimer);
@@ -2287,14 +2803,55 @@ function acceptBuzz(playerId){
     }
   }, 50);
   broadcastState();
+  return true;
+}
+function processEarlyBuzzQueue(){
+  earlyBuzzTimer = null;
+  if(!earlyBuzzQueue.length) return;
+  const acceptAt = Math.max(state === "intro" ? (revealStartAt || 0) : 0, buzzLockUntil || 0);
+  if(state === "intro" || Date.now() < acceptAt){
+    earlyBuzzTimer = setTimeout(processEarlyBuzzQueue, Math.max(5, acceptAt - Date.now()) + 5);
+    return;
+  }
+  if(state !== "revealing" && state !== "grace"){
+    /* 回答中などに進んでいたら、保留していた人へ即知らせる */
+    const stale = earlyBuzzQueue; earlyBuzzQueue = [];
+    stale.forEach(q=>{
+      if(online.conns[q.id] && online.conns[q.id].open){
+        try{ online.conns[q.id].send({type:"buzzReject", reason:"taken", hostNow:Date.now(), buzzLockUntil:buzzLockUntil}); }catch(e){}
+      }
+    });
+    return;
+  }
+  const queue = earlyBuzzQueue.sort((a,b)=>a.claimedAt - b.claimedAt || a.arrivedAt - b.arrivedAt);
+  earlyBuzzQueue = [];
+  for(const q of queue){
+    const res = acceptBuzz(q.id, Math.max(buzzLockUntil || 0, revealStartAt || 0, Date.now()));
+    if(res === true){
+      /* 保持していた他の人は「先を越された」ことを即知らせる */
+      queue.forEach(other=>{
+        if(other.id !== q.id && online.conns[other.id] && online.conns[other.id].open){
+          try{ online.conns[other.id].send({type:"buzzReject", reason:"taken", hostNow:Date.now(), buzzLockUntil:buzzLockUntil}); }catch(e){}
+        }
+      });
+      return;
+    }
+  }
 }
 function calcPoints(){ return settings.base; }
 function submit(){
-  if(state !== "answering") return;
-  const text = $("answer").value;
+  const optimistic = online.role === "guest" && optimisticBuzzUntil > Date.now();
+  if(state !== "answering" && !optimistic) return;
+  const text = $("answer").value.slice(0, ANSWER_MAX_LEN);
   if(!normalize(text)) return;
   if(online.role === "guest"){
     if(guestAnswerSent) return;
+    if(state !== "answering" || answeringId !== online.myId){
+      /* ホスト確定前に打ち切って送信した場合。いま送るとホスト側で
+         「回答中でない」と捨てられ再送もできなくなるので、確定時に送る */
+      pendingGuestAnswer = text;
+      return;
+    }
     guestAnswerSent = true;
     if(online.hostConn && online.hostConn.open) online.hostConn.send({type:"answer", text:text});
     return;
@@ -2303,6 +2860,7 @@ function submit(){
 }
 function judgeAnswer(playerId, text){
   if(online.role !== "host" || state !== "answering" || answeringId !== playerId) return;
+  text = String(text == null ? "" : text).slice(0, ANSWER_MAX_LEN);
   const given = normalize(text);
   if(!given) return;
   const player = players.find(p=>p.id === playerId);
@@ -2316,7 +2874,7 @@ function judgeAnswer(playerId, text){
     emitJudge(true, "正解！", player.name + "「" + currentItem.a + "」 +" + pts + "ポイント");
     endQuestion(player, player.name + " が正解！ +" + pts + "ポイント");
   } else {
-    wrongAnswer(player, "不正解「" + text + "」");
+    wrongAnswer(player, "不正解「" + truncateAnswerText(text, 30) + "」");
   }
 }
 function applyWrongLock(player){
@@ -2325,15 +2883,17 @@ function applyWrongLock(player){
   playerLocked = lockedIds.has(online.myId);
 }
 function allLocked(){
-  const active = players.filter(p=>p.connected !== false);
+  const active = players.filter(p=>p.connected !== false && !p.pendingJoin);
   return active.length > 0 && active.every(p=>lockedIds.has(p.id));
 }
 function wrongAnswer(player, reason){
   attempts++;
+  wrongIds.add(player.id);
   applyWrongLock(player);
+  renderRanking(rankingDeltas());
   emitSe("wrong"); seWrong();
   const wrongMatch = reason.match(/^不正解「([\s\S]*)」$/);
-  emitJudge(false, "不正解", wrongMatch ? "「" + wrongMatch[1] + "」" : reason.replace(/(?:したため|のため)不正解$/, ""));
+  emitJudge(false, "不正解", truncateAnswerText(wrongMatch ? "「" + wrongMatch[1] + "」" : reason.replace(/(?:したため|のため)不正解$/, ""), 40));
   if(allLocked()){
     $("answerRow").style.display = "none"; $("timerWrap").style.display = "none";
     endQuestion(null, "お手付きのため終了。");
@@ -2343,6 +2903,7 @@ function wrongAnswer(player, reason){
 }
 function afterWrong(message){
   setAnswering(null);
+  answerFocusUntil = 0; clearBufferedBuzz();
   $("answerRow").style.display = "none";
   $("timerWrap").style.display = "none";
   if(revealed >= currentItem.q.length){ endQuestion(null, message); return; }
@@ -2350,12 +2911,15 @@ function afterWrong(message){
   resumeReveal();
 }
 function endQuestion(winner, headline){
+  if(state === "done" || state === "finished") return;
   clearAllTimers();
+  answerFocusUntil = 0; clearBufferedBuzz();
+  earlyBuzzQueue = []; clearTimeout(earlyBuzzTimer); earlyBuzzTimer = null;
   setAnswering(null);
   state = "done";
   revealed = currentItem.q.length;
   $("question").textContent = currentItem.q;
-  $("revealBar").style.width = "100%";
+  setBar($("revealBar"), 1);
   $("answerRow").style.display = "none";
   $("timerWrap").style.display = "none";
   $("buzz").style.display = "none";
@@ -2380,6 +2944,7 @@ function endQuestion(winner, headline){
   broadcastState();
 }
 function finish(){
+  if(online.phase === "finished" || state === "finished") return;
   clearAllTimers();
   scoreDelta = null;
   hideQuestionIntro();
@@ -2411,6 +2976,16 @@ $("playerName").addEventListener("input", ()=>{ $("playerName").style.boxShadow 
 $("createBtn").addEventListener("click", ()=>createRoom(0));
 $("joinBtn").addEventListener("click", joinRoom);
 $("joinCode").addEventListener("keydown", e=>{ if(e.key === "Enter") joinRoom(); });
+/* 部屋コードは半角英数字のみ受け付ける（全角・記号は入力時点で除く） */
+$("joinCode").addEventListener("input", function(ev){
+  var el = ev.target, caret = el.selectionStart;
+  var v = el.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+  if (el.value !== v){
+    var pos = caret==null ? v.length : el.value.slice(0,caret).toUpperCase().replace(/[^A-Z0-9]/g,"").length;
+    el.value = v;
+    try{ el.setSelectionRange(Math.min(pos,v.length), Math.min(pos,v.length)); }catch(e){}
+  }
+});
 $("lobbyStartBtn").addEventListener("click", startOnlineGame);
 $("copyCodeBtn").addEventListener("click", ()=>{
   const code = online.roomCode;
@@ -2438,18 +3013,74 @@ syncSegButtons();
     }
   });
 });
-$("buzz").addEventListener("click", buzz);
+/* click の確定を待たず pointerdown で反応する（タッチでも即時）。
+   ボタンは解禁待ち・送信済みでも disabled にしていないので、解禁直前の
+   pointerdown も届く（先行入力として保持）。pointerup/click では回答欄へ
+   フォーカスし直す: pointerdown での focus はモバイルでキーボードが
+   開かないことがあり、click の既定動作でフォーカスがボタン側へ移ることもある */
+$("buzz").addEventListener("pointerdown", e=>{ if(!$("buzz").disabled){ e.preventDefault(); buzz(); } });
+$("buzz").addEventListener("pointerup", e=>{
+  if((state === "answering" && answeringId === online.myId) || optimisticBuzzUntil > Date.now() || bufferedForLockUntil){
+    e.preventDefault(); focusAnswer();
+  }
+});
+$("buzz").addEventListener("click", e=>{
+  if((state === "answering" && answeringId === online.myId) || optimisticBuzzUntil > Date.now() || bufferedForLockUntil){
+    e.preventDefault(); focusAnswer(); return;
+  }
+  buzz();
+});
+document.addEventListener("click", e=>{
+  const btn = e.target.closest ? e.target.closest("[data-kick]") : null;
+  if(btn) hostKick(btn.dataset.kick);
+});
 $("submit").addEventListener("click", submit);
 $("next").addEventListener("click", ()=>{ if(online.role === "host") nextQuestion(); });
 $("answer").addEventListener("keydown", e=>{
+  if(e.isComposing || e.keyCode === 229) return; /* IME変換中のEnter/Spaceは確定操作なので奪わない */
   if(e.code === "Space"){ e.preventDefault(); return; }
   if(e.key === "Enter") submit();
 });
-$("answer").addEventListener("keyup", e=>{ if(e.code === "Space") e.preventDefault(); });
+$("answer").addEventListener("keyup", e=>{ if(!e.isComposing && e.code === "Space") e.preventDefault(); });
+/* 描画ループ: 問題文・バー・カウントダウンをホスト基準時刻から毎フレーム描く。
+   状態遷移そのものはホストの snapshot が正で、ここは表示と解禁タイミングだけを担う */
+(function renderLoop(){
+  requestAnimationFrame(renderLoop);
+  if(online.phase !== "playing" || !currentItem) return;
+  const nowH = hostNowEst();
+  if(state === "intro" && revealStartAt && nowH >= revealStartAt){
+    state = "revealing"; hideQuestionIntro(); setStatus("");
+  }
+  if(state === "revealing"){
+    renderQuestion();
+    if(nowH >= buzzLockUntil && $("autoNext").textContent === "まもなく回答できます") $("autoNext").style.display = "none";
+  } else if(state === "grace"){
+    renderQuestion(); renderGraceCountdown();
+  } else if(state === "answering"){
+    setBar($("timerBar"), (answerEndsAt - nowH) / (settings.time * 1000));
+  }
+  /* 解禁の見た目は毎フレームここで揃える。snapshot の到着タイミングに
+     依存しないので、古い snapshot で解禁後に塞がれることはない */
+  refreshBuzzButton();
+  /* 押下直後に click 等でフォーカスが外れたら取り戻す（900msだけ） */
+  if(answerFocusUntil > Date.now() && document.activeElement !== $("answer")
+     && ((state === "answering" && answeringId === online.myId) || optimisticBuzzUntil > Date.now() || bufferedForLockUntil)){
+    try{ $("answer").focus({preventScroll:true}); }catch(e){ $("answer").focus(); }
+  }
+  if(optimisticBuzzUntil && optimisticBuzzUntil <= Date.now()){
+    optimisticBuzzUntil = 0;
+    if(state === "revealing" || state === "grace"){
+      /* ホストに受理されなかった（拒否通知も来なかった）: 回答欄を閉じて押し直せるようにする */
+      guestBuzzSent = false; guestAnswerSent = false; pendingGuestAnswer = null; answerFocusUntil = 0;
+      $("answerRow").style.display = "none";
+      refreshBuzzButton();
+    }
+  }
+})();
 document.addEventListener("keydown", e=>{
   if(e.repeat) return;
   if(e.code === "Space" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "SELECT"){
-    if(state === "revealing" || state === "grace"){ e.preventDefault(); buzz(); }
+    if(state === "intro" || state === "revealing" || state === "grace"){ e.preventDefault(); buzz(); }
     else if(state === "done" && settings.interval === 0 && online.role === "host"){ e.preventDefault(); nextQuestion(); }
   }
 });
@@ -2473,5 +3104,6 @@ HubAvatar.mountBar({
   onLeave: function(){ try{ if (online.peer) online.peer.destroy(); }catch(e){} }
 });
 </script>
+<script>(function(){document.querySelectorAll(".pt-logo-wrap").forEach(function(w){var img=w.querySelector("img");if(img&&img.src)w.style.setProperty("--pt-logo-mask","url(\""+img.src+"\")");});})();</script>
 </body>
 </html>

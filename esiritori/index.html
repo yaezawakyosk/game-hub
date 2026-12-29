@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;800&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
-<script src="../shared/peerjs.min.js?v=20261219f"></script>
-<script src="../shared/room-peer.js?v=20261219j"></script>
+<script src="../shared/peerjs.min.js?v=20261228k"></script>
+<script src="../shared/room-peer.js?v=20261228k"></script>
 <style>
   *{box-sizing:border-box}
   html{-webkit-text-size-adjust:100%}
@@ -423,11 +423,11 @@
     .room-code .code{font-size:26px}
   }
 </style>
-<link rel="stylesheet" href="../shared/deco.css?v=20261220a">
-<script src="../shared/deco.js?v=20261219f"></script>
-<script src="../shared/hub-avatar.js?v=20261220a"></script>
-<script src="../account.js?v=20261221b"></script>
-<script src="../shared/coin-award.js?v=20261221b"></script>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228k">
+<script src="../shared/deco.js?v=20261228k"></script>
+<script src="../shared/hub-avatar.js?v=20261228k"></script>
+<script src="../account.js?v=20261228k"></script>
+<script src="../shared/coin-award.js?v=20261228k"></script>
 <style>
   /* 右上共通バー（アイコン・ガチャ・ゲーム置き場へ）とスピーカーに重ならないよう上部に余白を確保 */
   body{padding-top:78px}
@@ -680,11 +680,12 @@ body{color:#213f4a;
 .logo-sub.catchcopy .cc-a,.logo-sub.catchcopy .cc-b,.logo-sub.catchcopy .cc-c{
   display:inline-block;opacity:0;transform:translateY(8px) rotate(-2deg);
   animation:ccWrite .45s cubic-bezier(.34,1.6,.64,1) both}
-.logo-sub.catchcopy .cc-b{animation-delay:.28s;color:#e85d3d}
-.logo-sub.catchcopy .cc-c{animation-delay:.56s}
+.logo-sub.catchcopy .cc-a{animation-delay:2.18s}
+.logo-sub.catchcopy .cc-b{animation-delay:2.46s;color:#e85d3d}
+.logo-sub.catchcopy .cc-c{animation-delay:2.74s}
 .logo-sub.catchcopy .cc-line{position:absolute;left:4px;right:4px;bottom:2px;height:5px;border-radius:999px;
   background:linear-gradient(90deg,#14919b,#7ed3a6 55%,#ffd23f);transform-origin:left center;transform:scaleX(0);
-  animation:ccLine .7s ease-out .75s both}
+  animation:ccLine .7s ease-out 2.93s both}
 @keyframes ccWrite{to{opacity:1;transform:translateY(0) rotate(0)}}
 @keyframes ccLine{to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){
@@ -827,9 +828,9 @@ body.reveal-mode .gallery{flex:1 1 auto;min-height:0;height:auto}
 .lobby-card .seg button.selected:hover:not(:disabled),.lobby-card .segmented button.on:hover:not(:disabled),.lobby-card .round-btn.selected:hover:not(:disabled){
   background:#ffc928;color:#213f4a;border-color:#e8a90c}
 .lobby-card .seg button:disabled,.lobby-card .segmented button:disabled,.lobby-card .round-btn:disabled{
-  opacity:1;cursor:default}
+  opacity:.55;cursor:default}
 .lobby-card .seg button.selected:disabled,.lobby-card .segmented button.on:disabled,.lobby-card .round-btn.selected:disabled{
-  background:#ffc928;color:#213f4a;border-color:#ffc928}
+  background:#ffc928;color:#213f4a;border-color:#ffc928;opacity:.85}
 </style>
 
 <style>
@@ -883,6 +884,38 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
 }
 
 </style>
+<style>
+/* ===== 自由帳（落書き帳）は本番より描ける範囲を大きくする =====
+   本番は正方形（高さ=100dvh-294px）。自由帳は横長6:5にして、
+   待ち画面の下部・上部の余白を詰めた分だけ高さも少し増やす。
+   スマホは道具パネルが縦に長く横幅が限られるので、縦長4:5にして
+   道具列を少し細くし、本番の正方形より面積を大きくする。
+   内部解像度は syncDoodleCanvasSize() が表示比率に合わせて切り替える。 */
+#doodleCanvas{aspect-ratio:6/5;width:min(100%,calc((100dvh - 250px)*1.2))}
+body.waiting-mode .card{padding:10px 14px}
+body.waiting-mode .progress-row{margin:0 0 4px}
+body.waiting-mode .pdot{width:24px;height:24px}
+#waitPanel .turn-head{height:44px;margin-bottom:6px}
+#waitPanel .wait-bottom{min-height:0;margin-top:6px}
+@media (max-width:680px){
+  body.waiting-mode .card{padding:10px 6px}
+  body.waiting-mode .draw-layout,body.waiting-mode .turn-head{grid-template-columns:minmax(0,1fr) 100px}
+  #doodleCanvas{aspect-ratio:4/5;width:min(100%,calc((100dvh - 238px)*.8))}
+  body.waiting-mode .tool-panel{padding:9px 6px}
+  body.waiting-mode .tool-btn{font-size:10px}
+  body.waiting-mode .wait-title{font-size:13px}
+  body.waiting-mode .wait-author .pencil-anim{font-size:18px}
+}
+#syncCover{position:fixed;inset:0;z-index:940;display:grid;place-items:center;background:rgba(223,243,236,.96);color:#213f4a;font-weight:900;font-size:24px}
+#syncCover.hidden{display:none}
+/* ロビー縦スクロール圧縮: 統一骨格は変えず余白だけ詰める */
+.lobby-card .member-row{padding:4px 12px;min-height:48px}
+.lobby-card .member-list{gap:6px}
+.lobby-card .settings{margin-top:12px;padding-top:4px}
+.lobby-card .setting-row{padding:8px 0;gap:6px}
+.lobby-card .round-btn{min-height:40px;padding:8px 18px}
+#startBtn{margin-top:14px;min-height:54px}
+</style>
 </head>
 <body>
 <button id="seBtn" type="button" aria-label="効果音の切り替え"></button>
@@ -919,7 +952,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
         <h2 class="entry-title">友達の部屋に入る</h2>
         <p class="entry-desc">教えてもらった6文字のコードを入力</p>
         <div class="form-row">
-          <div class="grow"><input id="codeInput" class="text-input code-input" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" aria-label="部屋コード"></div>
+          <div class="grow"><input id="codeInput" class="text-input code-input" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" aria-label="部屋コード"></div>
           <button id="joinBtn" class="big-btn blue" type="button">入る</button>
         </div>
       </div>
@@ -928,11 +961,9 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
     <section class="rules" aria-label="遊び方">
       <h2>遊び方</h2>
       <ol>
-        <li>最初の人が絵を描く（お題／自由は部屋設定で選択）</li>
-        <li>次の人は直前の絵を見て、しりとりの続きを描く</li>
-        <li>描き終わったら、その絵の言葉を決めて送信（発表まで秘密）</li>
-        <li>言葉はひらがな・カタカナで2文字以上。「ん」で終わる言葉は不可</li>
-        <li>全員終わったら、絵と言葉を順番に発表。最後までつながっていたら成功</li>
+        <li>前の人の絵を見て、しりとりの続きを描こう</li>
+        <li>描いたら言葉を決めて送信。発表まで秘密</li>
+        <li>絵と言葉が最後までつながっていたら成功</li>
       </ol>
     </section>
   </section>
@@ -941,7 +972,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
   <section id="roomScreen" class="hidden">
     <div class="topbar">
       <div class="room-code" id="codeChip">
-        <span class="label">部屋コード</span>
+        <span class="label" id="roomCodeLabel">部屋コード</span>
         <span class="code" id="roomCodeText"></span>
         <button id="copyBtn" class="copy-btn" type="button">コピー</button>
       </div>
@@ -951,7 +982,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
 
     <!-- ロビー -->
     <div id="lobbyPanel" class="card lobby-card hidden">
-      <h2 class="phase-title">メンバー（<span id="lobbyCount">1</span>人）</h2>
+      <h2 class="phase-title">メンバー（<span id="lobbyCount">1</span>人／3〜6人）</h2>
       <div class="member-list" id="lobbyMembers"></div>
       <div class="settings">
         <h3>設定</h3>
@@ -1038,7 +1069,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
               </div>
               <div class="slider-row" style="margin-top:0">
                 <div class="s-head"><span>細い</span><span>太い</span></div>
-                <input type="range" id="widthSlider" min="2" max="36" step="1" aria-label="ペンの太さ">
+                <input type="range" id="widthSlider" min="1" max="56" step="1" aria-label="ペンの太さ">
               </div>
             </div>
           </aside>
@@ -1050,7 +1081,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
         <div class="turn-head"><div class="wait-author" id="waitAuthor"></div></div>
         <div class="draw-layout">
           <div class="canvas-col">
-            <canvas id="doodleCanvas" width="800" height="800" aria-label="落書きキャンバス"></canvas>
+            <canvas id="doodleCanvas" width="1080" height="900" aria-label="落書きキャンバス"></canvas>
             <div class="submit-row wait-bottom">
               <p class="wait-sub" id="waitSub"></p>
               <div class="wait-actions" id="waitActions"></div>
@@ -1100,7 +1131,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
               </div>
               <div class="slider-row" style="margin-top:0">
                 <div class="s-head"><span>細い</span><span>太い</span></div>
-                <input type="range" id="dWidthSlider" min="2" max="36" step="1" aria-label="ペンの太さ">
+                <input type="range" id="dWidthSlider" min="1" max="56" step="1" aria-label="ペンの太さ">
               </div>
             </div>
           </aside>
@@ -1116,6 +1147,7 @@ body.drawing-mode .wrap,body.waiting-mode .wrap,body.reveal-mode .wrap{padding:0
   </section>
 </div>
 
+<div id="syncCover" class="hidden" role="status">同期中…</div>
 <div id="modalRoot"></div>
 
 <script>
@@ -1170,6 +1202,53 @@ var conns = {};
 var state = null;        /* ホスト時は全状態、ゲスト時は受信した表示用状態 */
 var viewState = null;    /* 描画用（伏せたビュー） */
 var backupState = null;  /* 後継者用バックアップ（全文） */
+var backupRejoinableIds = null;
+var backupKickedIds = null;
+/* 切断後30秒は席・状態を保持して復帰を待つ。30秒過ぎたら退室扱いにし、
+   同じ部屋コードで再入室できる（描画中は末尾の番から、発表中は次のゲームから）。
+   個人ポイントはない協力系。IDは再読み込みで変わるため名前でも照合する。 */
+var DISCONNECT_GRACE_MS = 30000;
+var disconnectTimers = {};
+var rejoinableIds = {}; /* playerId -> 名前 */
+/* キックされた人はロビー含め再入室不可（部屋を作り直すまで記録を消さない）。
+   30秒期限切れ・自主退室の再入室権（rejoinableIds）とは分ける。 */
+var kickedIds = {}; /* playerId -> 名前 */
+function isKicked(pid,name){
+  if(kickedIds[pid]) return true;
+  var keys=Object.keys(kickedIds);
+  for(var i=0;i<keys.length;i++) if(kickedIds[keys[i]]===name) return true;
+  return false;
+}
+var hostMigrating=false, hostMigrationStartedAt=0, timerFrozenRemainMs=null;
+function cancelDisconnectTimer(id){
+  if(disconnectTimers[id]){ clearTimeout(disconnectTimers[id]); delete disconnectTimers[id]; }
+}
+function scheduleDisconnectExpiry(id){
+  cancelDisconnectTimer(id);
+  disconnectTimers[id] = setTimeout(function(){
+    delete disconnectTimers[id];
+    expireDisconnectedPlayer(id);
+  }, DISCONNECT_GRACE_MS);
+}
+function expireDisconnectedPlayer(id){
+  if(!isHost || !state) return;
+  var p = playerById(state, id);
+  if(!p || p.online) return;
+  rejoinableIds[id] = p.name;
+  if(state.phase==="reveal" || state.phase==="finished"){
+    /* 発表・結果画面は壊さず残すが、期限切れを記録しロビー遷移時に即時判定する */
+    p.expirePending = true;
+    broadcast();
+    return;
+  }
+  kickPlayer(id,true); /* 期限切れはキック扱いにせず、既存の退室処理で進行を進める */
+}
+function rejoinableKey(pid, name){
+  if(rejoinableIds[pid]) return pid;
+  var keys = Object.keys(rejoinableIds);
+  for(var i=0;i<keys.length;i++) if(rejoinableIds[keys[i]] === name) return keys[i];
+  return null;
+}
 var busy = false;
 var reconnecting = false;
 var reconnectTimer = null;
@@ -1179,6 +1258,37 @@ var audioCtx = null;
 var confirmLeave = false;
 var confirmSubmit = false;
 var lastSoundEvent = -1;
+/* ホスト基準時刻との差（ms）。turnDeadline はホストの時計で決まるため、
+   ゲストは受信した hostNow から差を推定して残り時間を出す（端末の時計ずれ対策） */
+var clockOffsetMs = 0;
+var clockOffsetKnown = false;
+function hostNowMs(){
+  if(isHost) return Date.now();
+  /* ホスト時刻の推定は shared/room-peer.js の peerNow()（死活pingの
+     往復から最小RTTサンプルで推定）を正とする。推定がまだ無い間
+     だけ、受信した hostNow からの従来の仮推定で補う。 */
+  try{
+    if(hostConn && hostConn.clockOffset){
+      var o = hostConn.clockOffset();
+      if(typeof o === "number" && isFinite(o)) return Date.now() + o;
+    }
+  }catch(e){}
+  return Date.now() + clockOffsetMs;
+}
+/* 番の開始・発表をホスト時刻で少し先に置き、全端末が同じ瞬間に
+   切り替えるためのリード。 */
+var TURN_LEAD_MS = 800, REVEAL_LEAD_MS = 600, STEP_LEAD_MS = 450;
+function leadMs(ms){ try { if (window.HubClock && HubClock.leadMs) return HubClock.leadMs(ms); } catch(e){} return ms; }
+function noteHostNow(hostNow){
+  if(isHost || typeof hostNow !== "number" || !isFinite(hostNow)) return;
+  /* サンプル = 真の差 − 通信遅延。遅延が小さいほど大きい値になるので最大値を残す */
+  var sample = hostNow - Date.now();
+  if(!clockOffsetKnown || sample > clockOffsetMs){
+    clockOffsetMs = sample;
+    clockOffsetKnown = true;
+  }
+}
+function resetClockOffset(){ clockOffsetMs = 0; clockOffsetKnown = false; }
 
 /* 描画ローカル状態 */
 var drawTurnKey = "";
@@ -1250,8 +1360,14 @@ $("seBtn").addEventListener("click",function(){
 renderSeBtn();
 
 /* ============ ゲーム状態 ============ */
+/* 受信した deco は必ず sanitizeEquip を通す */
+function cleanDeco(deco){
+  if(!deco) return null;
+  try{ if(window.Deco && Deco.sanitizeEquip) return Deco.sanitizeEquip(deco); }catch(e){}
+  return null;
+}
 function makePlayer(id,name,deco){
-  return {id:id,name:name,online:true,deco:deco||null,gachaOpen:false};
+  return {id:id,name:name,online:true,deco:cleanDeco(deco),gachaOpen:false};
 }
 function myDeco(){
   try{ return (window.HubAvatar && HubAvatar.myDeco) ? HubAvatar.myDeco() : null; }catch(e){ return null; }
@@ -1259,11 +1375,19 @@ function myDeco(){
 function newLobbyState(code, hostPlayer){
   return {
     phase:"lobby", roomCode:code, hostId:hostPlayer.id, successorId:null,
-    players:[hostPlayer], laps:1, firstMode:"prompt", timeLimit:0, turnDeadline:null,
+    players:[hostPlayer], laps:1, firstMode:"prompt", timeLimit:0, turnDeadline:null, turnBeginAt:null, phaseAt:0, hostNow:null,
     prompt:null, entries:[], currentIndex:0,
-    revealStep:0, verdict:null, coinAward:null,
+    revealStep:0, verdict:null, coinAward:null, coinParticipants:[],
     eventId:0, lastEvent:{id:0,kind:"info",text:""}
   };
+}
+/* コインはゲーム開始時点の参加者だけ（途中参加・観戦は対象外）。
+   切断→再接続（IDが変わっても名前が同じ）は対象のまま。 */
+function coinEligible(st){
+  if(!st || !st.coinAward) return false;
+  var list=st.coinParticipants||[];
+  for(var i=0;i<list.length;i++) if(list[i].id===myId || list[i].name===myName) return true;
+  return false;
 }
 function pushEvent(kind,text){
   state.eventId++;
@@ -1281,8 +1405,14 @@ function isFreeStart(st){ return !!st && st.firstMode==="free"; }
 function revealStartStep(st){ return isFreeStart(st)?1:0; }
 function revealStartText(st){ return isFreeStart(st)?"結果発表だよ。まずは最初の絵から。":"結果発表だよ。まずはお題から。"; }
 function setTurnDeadline(){
+  /* 番の開始は少し未来の turnBeginAt に置き、制限時間はそこから
+     数える。描き手が受信遅延の分だけ持ち時間を失わないし、
+     全員の残り時間表示も同じ期限にそろう。 */
+  var begin = Date.now() + leadMs(TURN_LEAD_MS);
+  state.turnBeginAt = state.phase==="drawing" ? begin : null;
+  state.phaseAt = state.phase==="drawing" ? begin : state.phaseAt;
   state.turnDeadline=(state.phase==="drawing" && Number(state.timeLimit)>0)
-    ? Date.now()+Number(state.timeLimit)*1000 : null;
+    ? begin+Number(state.timeLimit)*1000 : null;
 }
 function successorOf(st){
   for(var i=0;i<st.players.length;i++){
@@ -1331,7 +1461,8 @@ function isValidWord(w){
   return /^[ぁ-んァ-ヶー]{2,12}$/.test(w) && !/[んン]$/.test(w) && !/^ー/.test(w);
 }
 function kanaKey(ch){
-  var map={"ぁ":"あ","ぃ":"い","ぅ":"う","ぇ":"え","ぉ":"お","ゃ":"や","ゅ":"ゆ","ょ":"よ","っ":"つ","ゎ":"わ","ぢ":"じ","づ":"ず"};
+  var map={"ぁ":"あ","ぃ":"い","ぅ":"う","ぇ":"え","ぉ":"お","ゃ":"や","ゅ":"ゆ","ょ":"よ","っ":"つ","ゎ":"わ","ぢ":"じ","づ":"ず",
+    "を":"お","ゐ":"い","ゑ":"え","ゔ":"う","ゕ":"か","ゖ":"け"};
   var c=String(ch||"");
   var code=c.charCodeAt(0);
   if(code>=0x30a1 && code<=0x30f6) c=String.fromCharCode(code-0x60);
@@ -1364,6 +1495,7 @@ function computeVerdict(st){
 /* ============ ホスト: 配信 ============ */
 function broadcast(){
   if(!isHost || !state) return;
+  state.hostNow = Date.now(); /* ゲストが時計の差を推定するためのホスト基準時刻 */
   if(window.HubCoins) HubCoins.ensureAward(state,"esiritori",state.phase==="finished");
   state.successorId = successorOf(state);
   viewState = sanitizeFor(state,myId);
@@ -1373,7 +1505,7 @@ function broadcast(){
     if(c && c.open){
       try{ c.send({type:"state",state:sanitizeFor(state,pid)}); }catch(e){}
       if(pid===state.successorId){
-        try{ c.send({type:"backup",state:clone(state)}); }catch(e){}
+        try{ c.send({type:"backup",state:clone(state),rejoinableIds:clone(rejoinableIds),kickedIds:clone(kickedIds)}); }catch(e){}
       }
     }
   });
@@ -1382,9 +1514,12 @@ function broadcast(){
 /* ============ ホスト: ゲーム進行 ============ */
 function startGame(){
   if(!isHost || !state || state.phase!=="lobby") return;
-  if(state.players.length<2) return;
+  if(state.players.length<3) return; /* 3〜6人（2人では開始不可） */
   if(state.players.some(function(p){return !p.online;})) return;
   if(state.players.some(function(p){return p.gachaOpen;})) return;
+  state.players.forEach(function(p){ p.pendingJoin=false; });
+  state.coinParticipants=state.players
+    .map(function(p){return {id:p.id,name:p.name};});
   if(!state.firstMode) state.firstMode="prompt";
   if(state.timeLimit==null) state.timeLimit=0;
   beginEntries(state.players.map(function(p){return p.id;}), state.laps);
@@ -1400,7 +1535,9 @@ function beginEntries(playerIds,laps){
   var seq=state.gameSeq;
   state.prompt=prompt;
   state.entries=order.map(function(pid,i){
-    return {uid:seq+"-"+i, playerId:pid, word:null, image:null, done:false, skipped:false};
+    var author=playerById(state,pid);
+    return {uid:seq+"-"+i, playerId:pid, authorName:author?author.name:"",
+      word:null, image:null, done:false, skipped:false};
   });
   state.currentIndex=0;
   state.revealStep=0;
@@ -1414,27 +1551,45 @@ function advanceEntry(){
   if(state.currentIndex>=state.entries.length){
     state.phase="reveal";
     state.revealStep=revealStartStep(state);
-    state.turnDeadline=null;
+    state.turnDeadline=null; state.turnBeginAt=null;
+    state.phaseAt=Date.now()+leadMs(REVEAL_LEAD_MS); /* 発表開始を全員同時に */
     return true;
   }
   setTurnDeadline();
   return false;
 }
+function rejectSubmit(playerId, reason){
+  if(playerId===myId){ toast(reason); return; }
+  try{ if(conns[playerId]) conns[playerId].send({type:"submitRejected",reason:reason}); }catch(e){}
+}
 function applySubmit(playerId, action){
-  if(!isHost || !state || state.phase!=="drawing") return;
+  if(hostMigrating){ rejectSubmit(playerId,"まもなく開始…少し待ってから送信してね"); return false; }
+  if(!isHost || !state || state.phase!=="drawing"){
+    rejectSubmit(playerId,"今は送信できないよ。もう一度試してね"); return false;
+  }
   var entry=currentEntry(state);
-  if(!entry || entry.playerId!==playerId || entry.done) return;
+  if(!entry || entry.playerId!==playerId || entry.done){
+    rejectSubmit(playerId,"あなたの番ではないよ（番が進んだかも）"); return false;
+  }
+  if(state.turnBeginAt && Date.now()<state.turnBeginAt-50){
+    rejectSubmit(playerId,"まもなく開始…少し待ってから送信してね"); return false;
+  }
   var image=action && action.image;
   if(typeof image!=="string" || image.length>3000000 ||
-     !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(image)) return;
+     !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(image)){
+    rejectSubmit(playerId,"絵を送信できなかったよ。もう一度試してね"); return false;
+  }
   /* 言葉は描いた後に決めたものを受け取る。お題を描く番はお題そのもの */
   var promptTurn=(latestPrevDoneIndex(state)===-1 && !!state.prompt);
   var word=promptTurn?state.prompt:normalizeWord(action && action.word);
-  if(!isValidWord(word)) return;
+  if(!isValidWord(word)){
+    rejectSubmit(playerId, wordError(word) || "言葉を確認してね"); return false;
+  }
   entry.word=word;
   entry.image=image;
   entry.done=true;
   var drawer=playerById(state,playerId);
+  if(drawer) entry.authorName=drawer.name;
   var finishedAll=advanceEntry();
   if(finishedAll){
     pushEvent("reveal","全員描き終わった！ "+revealStartText(state));
@@ -1443,6 +1598,7 @@ function applySubmit(playerId, action){
     pushEvent("submit",(drawer?drawer.name:"")+"が描き終わった。次は"+(next?next.name:"")+"の番。");
   }
   broadcast();
+  return true;
 }
 function skipCurrent(force,reason){
   if(!isHost || !state || state.phase!=="drawing") return;
@@ -1471,8 +1627,10 @@ function applyTimeoutSkip(playerId){
 }
 function revealNext(){
   if(!isHost || !state || state.phase!=="reveal") return;
+  if(state.phaseAt && Date.now()<state.phaseAt-20) return; /* 表示待ち中の連打で飛ばさない */
   if(state.revealStep>=state.entries.length*2) return;
   state.revealStep++;
+  state.phaseAt=Date.now()+leadMs(STEP_LEAD_MS); /* めくる瞬間を全員同時に */
   var i=Math.ceil(state.revealStep/2)-1;
   pushEvent("reveal",(i+1)+"枚目の"+(state.revealStep%2===1?"絵":"言葉")+"だよ。");
   broadcast();
@@ -1482,20 +1640,50 @@ function decideVerdict(){
   if(state.revealStep<state.entries.length*2) return;
   state.verdict=computeVerdict(state);
   state.phase="finished";
+  state.phaseAt=Date.now()+leadMs(REVEAL_LEAD_MS); /* 結果表示を全員同時に */
   pushEvent(state.verdict, state.verdict==="success"?"しりとり成功！":"しりとり失敗…");
   broadcast();
 }
 function returnLobby(){
   if(!isHost || !state) return;
+  /* 発表・結果中に期限が切れた切断者は、ロビーへ来た時点で即退室扱いにする。
+     まだ期限内なら残り時間だけタイマーを張り直す（30秒を最初から数え直さない） */
+  var now=Date.now(), expiredNames=[];
+  state.players=state.players.filter(function(p){
+    if(p.online) return true;
+    var deadline=p.disconnectedAt ? p.disconnectedAt+DISCONNECT_GRACE_MS : null;
+    if(p.expirePending || (deadline && deadline<=now)){
+      rejoinableIds[p.id]=p.name;
+      expiredNames.push(p.name);
+      cancelDisconnectTimer(p.id);
+      return false;
+    }
+    return true;
+  });
+  state.players.forEach(function(p){
+    p.pendingJoin=false;
+    if(!p.online){
+      var remain=p.disconnectedAt
+        ? Math.max(0,p.disconnectedAt+DISCONNECT_GRACE_MS-now) : DISCONNECT_GRACE_MS;
+      cancelDisconnectTimer(p.id);
+      disconnectTimers[p.id]=setTimeout(function(){
+        delete disconnectTimers[p.id];
+        expireDisconnectedPlayer(p.id);
+      },remain);
+    }
+  });
   state.phase="lobby";
-  state.entries=[]; state.prompt=null; state.turnDeadline=null;
+  state.entries=[]; state.prompt=null; state.turnDeadline=null; state.turnBeginAt=null; state.phaseAt=0;
   state.currentIndex=0;
   state.revealStep=0;
   state.verdict=null;
   state.coinAward=null;
-  pushEvent("info","ロビーに戻りました。");
+  pushEvent("info", expiredNames.length
+    ? expiredNames.join("・")+"は切断期限が切れたので退室扱いになりました。"
+    : "ロビーに戻りました。");
   broadcast();
 }
+
 
 /* ============ アクション送信 ============ */
 function sendAction(action){
@@ -1551,25 +1739,36 @@ function enterRoomScreen(){
   $("entryScreen").classList.add("hidden"); $("entryHero").classList.add("hidden");
   $("roomScreen").classList.remove("hidden");
   $("roomCodeText").textContent=roomCode;
+  $("roomCodeLabel").textContent="部屋コード";
+  $("copyBtn").style.display="";
 }
 function backToEntry(msg){
   cleanupPeer();
   state=null; viewState=null; backupState=null;
   isHost=false; reconnecting=false;
+  $("copyBtn").style.display="";
+  resetClockOffset();
   clearTimeout(reconnectTimer);
   confirmLeave=false; confirmSubmit=false;
   submitPending=false; clearTimeout(submitTimer);
+  clearTimeout(pendingRenderTimer); pendingRenderTimer=null; pendingRenderAt=0;
   drawTurnKey=""; contextKey=""; lockedWord="";
+  if(typeof endDoodleStroke==="function") endDoodleStroke();
   document.body.classList.remove("drawing-mode");
+  document.body.classList.remove("waiting-mode");
   document.body.classList.remove("reveal-mode");
   $("roomScreen").classList.add("hidden");
   $("entryScreen").classList.remove("hidden"); $("entryHero").classList.remove("hidden");
   $("modalRoot").innerHTML="";
+  var cover=$("syncCover"); if(cover) cover.classList.add("hidden");
   hideReconnectBar();
   setBusy(false);
   if(msg) $("entryError").textContent=msg;
 }
 function cleanupPeer(){
+  Object.keys(disconnectTimers).forEach(cancelDisconnectTimer);
+  rejoinableIds={}; kickedIds={}; backupKickedIds=null;
+  hostMigrating=false; timerFrozenRemainMs=null;
   Object.keys(conns).forEach(function(k){ try{conns[k].close();}catch(e){} });
   conns={};
   if(hostConn){ try{hostConn.close();}catch(e){} hostConn=null; }
@@ -1660,20 +1859,29 @@ function connectToHost(callback){
   function finish(ok,msg){ if(!done){ done=true; clearTimeout(connTimeout); callback(ok,msg); } }
   conn.on("open",function(){
     try{ conn.send({type:"join",playerId:myId,name:myName,deco:myDeco()}); }catch(e){}
+    if(conn.syncClock){ try{ conn.syncClock(); }catch(e){} } /* ホスト時刻推定を早める */
   });
   conn.on("data",function(data){
     if(!data) return;
     if(data.type==="state"){
+      noteHostNow(data.state && data.state.hostNow);
       state=data.state; viewState=data.state;
-      reconnecting=false; reconnectTries=0;
+      reconnecting=false; reconnectTries=0; timerFrozenRemainMs=null;
       hideReconnectBar();
       render();
       finish(true);
     }else if(data.type==="backup"){
       backupState=data.state;
+      backupRejoinableIds=data.rejoinableIds||null;
+      backupKickedIds=data.kickedIds||null;
     }else if(data.type==="joinError"){
       finish(false,data.message);
+      if(data.message==="部屋から外されています。") backToEntry(data.message);
+    }else if(data.type==="submitRejected"){
+      submitPending=false; clearTimeout(submitTimer); renderSubmitBtn();
+      toast(data.reason || "送信できませんでした。もう一度試してね");
     }else if(data.type==="kicked"){
+      finish(false,"部屋から外されました。");
       backToEntry("部屋から外されました。");
     }else if(data.type==="roomClosed"){
       backToEntry("部屋が閉じられました。");
@@ -1715,7 +1923,7 @@ function hostAccept(conn){
       else if(pid && data.action && data.action.kind==="timeoutSkip") applyTimeoutSkip(pid);
     }else if(data.type==="gacha"){
       var gp=conn._playerId?playerById(state,conn._playerId):null;
-      if(gp){ gp.gachaOpen=!!data.open; if(data.deco) gp.deco=data.deco; broadcast(); }
+      if(gp){ gp.gachaOpen=!!data.open; if(data.deco) gp.deco=cleanDeco(data.deco); broadcast(); }
     }else if(data.type==="leave"){
       var p=conn._playerId?playerById(state,conn._playerId):null;
       if(p) handlePlayerGone(p,false);
@@ -1743,6 +1951,11 @@ function hostAccept(conn){
 function handleJoin(conn,data){
   var pid=data.playerId, name=String(data.name||"").slice(0,12)||"ゲスト";
   if(!pid){ try{conn.close();}catch(e){} return; }
+  if(isKicked(pid,name)){
+    try{conn.send({type:"joinError",message:"部屋から外されています。"});}catch(e){}
+    setTimeout(function(){try{conn.close();}catch(e){}},300);
+    return;
+  }
   var existing=playerById(state,pid);
   if(!existing){
     /* 名前が一致する切断中プレイヤーがいれば復帰として引き継ぐ */
@@ -1750,8 +1963,10 @@ function handleJoin(conn,data){
     state.players.forEach(function(p){ if(!p.online && p.name===name) offlineSame=p; });
     if(offlineSame){
       var oldId=offlineSame.id;
+      cancelDisconnectTimer(oldId);
       offlineSame.id=pid;
       state.entries.forEach(function(e){ if(e.playerId===oldId) e.playerId=pid; });
+      (state.coinParticipants||[]).forEach(function(cp){ if(cp.id===oldId) cp.id=pid; });
       if(state.hostId===oldId && pid!==myId){
         /* 旧ホストの復帰でもホストは現在のまま */
       }
@@ -1759,14 +1974,17 @@ function handleJoin(conn,data){
     }
   }
   if(existing){
+    cancelDisconnectTimer(pid);
     existing.online=true; existing.name=name; existing.gachaOpen=false;
-    if(data.deco) existing.deco=data.deco;
+    existing.disconnectedAt=null; existing.expirePending=false;
+    if(data.deco) existing.deco=cleanDeco(data.deco);
     conn._playerId=pid; conns[pid]=conn;
     pushEvent("info",name+"が再接続しました。");
     broadcast();
     return;
   }
-  if(state.phase!=="lobby"){
+  var rejoinKey = rejoinableKey(pid,name);
+  if(state.phase!=="lobby" && !rejoinKey){
     try{conn.send({type:"joinError",message:"ゲームが始まっている部屋には入室できません。"});}catch(e){}
     setTimeout(function(){try{conn.close();}catch(e){}},300);
     return;
@@ -1776,7 +1994,16 @@ function handleJoin(conn,data){
     setTimeout(function(){try{conn.close();}catch(e){}},300);
     return;
   }
-  state.players.push(makePlayer(pid,name,data.deco||null));
+  if(rejoinKey) delete rejoinableIds[rejoinKey];
+  (state.coinParticipants||[]).forEach(function(cp){ if(cp.name===name) cp.id=pid; });
+  var newPlayer = makePlayer(pid,name,data.deco);
+  if(state.phase==="drawing"){
+    /* 描画中の再入室は末尾に番を1つ足して参加（しりとりの順番を壊さない） */
+    state.entries.push({uid:(state.gameSeq||0)+"-rejoin-"+pid,playerId:pid,authorName:name,word:null,image:null,done:false,skipped:false});
+  }else if(state.phase!=="lobby"){
+    newPlayer.pendingJoin=true; /* 発表中は観戦、次のゲームから参加 */
+  }
+  state.players.push(newPlayer);
   conn._playerId=pid; conns[pid]=conn;
   pushEvent("info",name+"が入室しました。");
   broadcast();
@@ -1788,14 +2015,22 @@ function handlePlayerGone(p,disconnected){
     pushEvent("info",p.name+"が退室しました。");
   }else{
     p.online=false; p.gachaOpen=false;
+    if(!p.disconnectedAt) p.disconnectedAt=Date.now();
+    /* 30秒復帰しなければ退室扱い（手番はそれまで復帰待ち、時間制限は通常通り進む） */
+    scheduleDisconnectExpiry(p.id);
     pushEvent("info",p.name+(disconnected?"の接続が切れました。":"が退室しました。"));
   }
   broadcast();
 }
-function kickPlayer(pid){
+function kickPlayer(pid,expired){
   if(!isHost || !state) return;
   var p=playerById(state,pid);
   if(!p || p.online || pid===myId) return;
+  cancelDisconnectTimer(pid);
+  if(!expired){
+    kickedIds[pid]=p.name;
+    var rk=rejoinableKey(pid,p.name); if(rk) delete rejoinableIds[rk];
+  }
   state.players=state.players.filter(function(x){return x.id!==pid;});
   if(conns[pid]){
     try{conns[pid].send({type:"kicked"});}catch(e){}
@@ -1813,21 +2048,21 @@ function kickPlayer(pid){
       return !remove;
     });
     state.currentIndex-=removedBeforeCurrent;
-    if(state.players.length<2){
-      state.phase="lobby"; state.entries=[]; state.prompt=null; state.turnDeadline=null; state.currentIndex=0; state.verdict=null;
+    if(state.players.length<3){
+      state.phase="lobby"; state.entries=[]; state.prompt=null; state.turnDeadline=null; state.turnBeginAt=null; state.phaseAt=0; state.currentIndex=0; state.verdict=null;
       pushEvent("info","人数が足りなくなったのでロビーに戻りました。");
     }else if(state.currentIndex>=state.entries.length){
-      state.phase="reveal"; state.revealStep=revealStartStep(state); state.turnDeadline=null;
+      state.phase="reveal"; state.revealStep=revealStartStep(state); state.turnDeadline=null; state.turnBeginAt=null;
+      state.phaseAt=Date.now()+leadMs(REVEAL_LEAD_MS);
       pushEvent("reveal","全員分が終わった！ "+revealStartText(state));
     }else if(curBefore && curBefore.playerId===pid && !curBefore.done){
       setTurnDeadline();
       var next=playerById(state,state.entries[state.currentIndex].playerId);
       pushEvent("info","次は"+(next?next.name:"")+"の番。");
     }
-  }else if(state.phase!=="lobby" && state.players.length<2){
-    state.phase="lobby"; state.entries=[]; state.prompt=null; state.turnDeadline=null; state.currentIndex=0; state.verdict=null;
-    pushEvent("info","人数が足りなくなったのでロビーに戻りました。");
   }
+  /* 発表・結果中は3人未満になってもロビーへ強制遷移しない（発表を最後まで見せる）。
+     作者名はエントリー側に保持しているので、キック後も空白にならない */
   broadcast();
 }
 
@@ -1846,12 +2081,31 @@ function becomeHost(){
   if(oldPeer){ try{oldPeer.destroy();}catch(e){} }
   state=clone(backupState);
   backupState=null;
+  /* turnDeadline 等は旧ホストの時計基準なので、新ホスト（自分）の
+     時計へ換算する（換算しないと残り時間が時計の差だけずれる） */
+  var clockShift=hostNowMs()-Date.now();
+  if(state.turnDeadline) state.turnDeadline-=clockShift;
+  if(state.turnBeginAt) state.turnBeginAt-=clockShift;
+  if(state.phaseAt) state.phaseAt-=clockShift;
+  rejoinableIds=backupRejoinableIds||{};
+  backupRejoinableIds=null;
+  kickedIds=backupKickedIds||{};
+  backupKickedIds=null;
+  /* 移行中は制限時間の時計を止め、残り時間をそのまま引き継ぐ */
+  hostMigrating=true; hostMigrationStartedAt=Date.now();
+  timerFrozenRemainMs=state.turnDeadline?Math.max(0,state.turnDeadline-Date.now()):null;
+  disconnectTimers={};
   var oldHost=playerById(state,state.hostId);
   if(oldHost) oldHost.online=false;
   state.hostId=myId;
   isHost=true;
+  resetClockOffset(); /* 自分がホストになったら自分の時計が基準 */
   conns={};
   reconnecting=false;
+  /* 旧ホストを含む切断中の人は、引き継ぎ時点から30秒復帰を待つ */
+  state.players.forEach(function(p){
+    if(!p.online){ p.disconnectedAt=Date.now(); p.expirePending=false; scheduleDisconnectExpiry(p.id); }
+  });
   pushEvent("info","ホストが切り替わりました。新しいホストは"+myName+"です。");
   var attempts=0;
   function tryHost(){
@@ -1860,6 +2114,11 @@ function becomeHost(){
     var opened=false;
     peer.on("open",function(){
       opened=true;
+      var shiftMs=Date.now()-hostMigrationStartedAt;
+      if(state.turnDeadline) state.turnDeadline+=shiftMs;
+      if(state.turnBeginAt) state.turnBeginAt+=shiftMs;
+      if(state.phaseAt) state.phaseAt+=shiftMs;
+      hostMigrating=false; timerFrozenRemainMs=null;
       hideReconnectBar();
       toast("ホストを引き継ぎました");
       broadcast();
@@ -1883,6 +2142,9 @@ function becomeHost(){
 }
 function startReconnect(){
   if(reconnecting) return;
+  timerFrozenRemainMs=(viewState&&viewState.phase==="drawing"&&viewState.turnDeadline)
+    ? Math.max(0,viewState.turnDeadline-hostNowMs()) : null;
+  resetClockOffset(); /* 引き継いだ新ホストの時計で推定し直す */
   reconnecting=true;
   reconnectTries=0;
   showReconnectBar("ホストに再接続中…");
@@ -1892,7 +2154,7 @@ function attemptReconnect(){
   if(!reconnecting) return;
   reconnectTries++;
   if(reconnectTries>20){
-    showReconnectBar("再接続できませんでした。",true);
+    showReconnectBar("再接続できませんでした。部屋を作り直すか、退室してコードを入れ直してね。",true);
     return;
   }
   if(!peer || peer.destroyed){
@@ -2197,7 +2459,7 @@ function renderTools(){
   shade.value=penShade; width.value=penWidth;
   shade.style.setProperty("--track","linear-gradient(90deg,"+hslCss(penHue,penSat,0)+","+hslCss(penHue,penSat,50)+","+hslCss(penHue,penSat,100)+")");
   width.style.setProperty("--track","linear-gradient(90deg,rgba(255,255,255,.25),#ffd94d)");
-  var d=Math.min(32,Math.max(3,penWidth));
+  var d=Math.min(32,Math.max(2,penWidth));
   var dot=$("widthDot");
   dot.style.width=d+"px"; dot.style.height=d+"px";
   dot.style.background=(toolMode==="eraser"?"transparent":penColorCss());
@@ -2273,6 +2535,26 @@ function resetDoodleCache(){
   doodleCacheCount=0;
 }
 resetDoodleCache();
+/* 自由帳の内部解像度を表示比率に合わせる（PC横長6:5／スマホ縦長4:5）。
+   切り替わるときは描きかけの線・塗りつぶしの座標も比率で移すので、
+   回転や画面幅の変更で落書きが消えたり歪んだりしない。 */
+function syncDoodleCanvasSize(){
+  var mobile=!!(window.matchMedia && window.matchMedia("(max-width:680px)").matches);
+  var w=mobile?800:1080, h=mobile?1000:900;
+  if(doodleCanvas.width===w && doodleCanvas.height===h) return;
+  var sx=w/doodleCanvas.width, sy=h/doodleCanvas.height;
+  doodleStrokes.forEach(function(s){
+    if(s.fill){ s.x*=sx; s.y*=sy; }
+    else if(s.points){
+      s.points.forEach(function(pt){ pt.x*=sx; pt.y*=sy; });
+      s.width*=(sx+sy)/2;
+    }
+  });
+  doodleCanvas.width=w; doodleCanvas.height=h;
+  doodleCache.width=w; doodleCache.height=h;
+  resetDoodleCache();
+  redrawDoodle();
+}
 function redrawDoodle(){
   var inProgress=doodleCurrent&&doodleStrokes[doodleStrokes.length-1]===doodleCurrent;
   var target=inProgress?doodleStrokes.length-1:doodleStrokes.length;
@@ -2375,6 +2657,8 @@ $("dClearBtn").addEventListener("click",function(){
   renderTools();
   toast("全部消したよ（戻すで復活できる）");
 });
+syncDoodleCanvasSize();
+window.addEventListener("resize",syncDoodleCanvasSize);
 redrawDoodle();
 function openSubmitModal(forced){
   if(submitPending) return;
@@ -2441,8 +2725,8 @@ function exportImage(){
 }
 function doSubmit(){
   var st=viewState;
-  if(!st || st.phase!=="drawing") return;
-  if(!isValidWord(lockedWord)){ toast("絵の言葉を決めてね"); return; }
+  if(!st || st.phase!=="drawing"){ toast("今は送信できないよ"); return; }
+  if(!isValidWord(lockedWord)){ toast(wordError(lockedWord) || "絵の言葉を決めてね"); return; }
   var action={kind:"submit",image:exportImage(),word:lockedWord};
   if(isHost){
     applySubmit(myId,action);
@@ -2475,20 +2759,52 @@ function formatRemain(ms){
 function tickTimer(){
   var chip=$("timerChip");
   var st=viewState;
-  var active=!!(st && st.phase==="drawing" && st.turnDeadline);
+  var now=hostNowMs(); /* 期限はホスト時刻基準なので、ゲストは推定したホスト時刻で比べる */
+  var active=!!(st && st.phase==="drawing" && st.turnDeadline && !(st.phaseAt && now<st.phaseAt));
+  if((hostMigrating||reconnecting) && timerFrozenRemainMs!=null){
+    if(chip && active){
+      chip.classList.remove("hidden");
+      chip.textContent="残り "+formatRemain(timerFrozenRemainMs);
+      chip.classList.toggle("urgent",timerFrozenRemainMs<=10000);
+    }
+    return; /* 移行・再接続中は時計を止める（残りは引き継ぎ後に再開） */
+  }
   if(chip){
     chip.classList.toggle("hidden",!active);
     if(active){
-      var remain=st.turnDeadline-Date.now();
+      var remain=st.turnDeadline-now;
       chip.textContent="残り "+formatRemain(remain);
       chip.classList.toggle("urgent",remain<=10000);
     }
   }
-  if(!active || Date.now()<st.turnDeadline) return;
+  if(!active || now<st.turnDeadline) return;
   var entry=currentEntry(st);
   if(!entry) return;
   var key=entry.uid||(st.currentIndex+"-"+entry.playerId);
   if(entry.playerId===myId){
+    /* 猶予（締切+20秒）を過ぎても言葉入力モーダルで止まっていたら、
+       ゲスト描き手をホストが飛ばすのと同じ条件で自動送信／スキップする。
+       ホスト自身が描き手でも無限停止しない */
+    if(now>st.turnDeadline+20000){
+      if(timerFiredKey==="grace-"+key) return;
+      timerFiredKey="grace-"+key;
+      var wi=$("wordInput");
+      if(wi && isValidWord(normalizeWord(wi.value))){
+        lockedWord=normalizeWord(wi.value);
+        confirmSubmit=false; $("modalRoot").innerHTML="";
+        toast("時間切れ！ 自動で送信するよ");
+        doSubmit();
+      }else if(hasDrawing() && isValidWord(lockedWord)){
+        confirmSubmit=false; $("modalRoot").innerHTML="";
+        toast("時間切れ！ 自動で送信するよ");
+        doSubmit();
+      }else{
+        confirmSubmit=false; $("modalRoot").innerHTML="";
+        toast("時間切れ！ 番を飛ばすよ");
+        sendAction({kind:"timeoutSkip"});
+      }
+      return;
+    }
     if(timerFiredKey===key) return;
     timerFiredKey=key;
     if(confirmSubmit){
@@ -2505,7 +2821,7 @@ function tickTimer(){
       toast("時間切れ！ 言葉を決めて送信してね");
       openSubmitModal(true);
     }
-  }else if(isHost && Date.now()>st.turnDeadline+20000){
+  }else if(isHost && now>st.turnDeadline+20000){
     /* 描き手が言葉入力のまま止まっていたら、猶予のあと番を飛ばす */
     if(timerFiredKey==="host-"+key) return;
     timerFiredKey="host-"+key;
@@ -2534,6 +2850,7 @@ function memberHtml(p,st,lobby){
   if(p.id===st.hostId) tags+='<span class="tag host">ホスト</span>';
   if(isTurn) tags+='<span class="tag turn-tag">描き手</span>';
   if(!p.online) tags+='<span class="tag off">切断中</span>';
+  else if(p.pendingJoin) tags+='<span class="tag off">次のゲームから参加</span>';
   if(p.gachaOpen) tags+='<span class="tag gacha">ガチャ中</span>';
   var kick=(isHost && !p.online && p.id!==myId)
     ? '<button class="kick-btn" type="button" data-act="kick" data-pid="'+esc(p.id)+'">キック</button>' : "";
@@ -2558,7 +2875,7 @@ function progressHtml(st){
     else if(st.phase==="drawing" && i===st.currentIndex){ cls+=" current"; }
     else if(st.phase==="reveal" && st.revealStep>0 && i===Math.ceil(st.revealStep/2)-1){ cls+=" current"; }
     else if(st.phase==="finished"){ cls+=" done"; label="✓"; }
-    return '<span class="'+cls+'" title="'+esc(p?p.name:"")+'">'+label+"</span>";
+    return '<span class="'+cls+'" title="'+esc(p?p.name:(e.authorName||""))+'">'+label+"</span>";
   }).join("");
 }
 function renderReveal(st){
@@ -2571,7 +2888,7 @@ function renderReveal(st){
       +"</div>"
       +'<div class="reveal-actions">'
       +(isHost
-        ? '<button type="button" class="big-btn green" data-act="revealNext">最初の絵へ</button>'
+        ? '<button type="button" class="big-btn green" data-act="revealNext"'+(st.phaseAt && hostNowMs()<st.phaseAt?' disabled':'')+'>最初の絵へ</button>'
         : '<p class="hint" style="text-align:center;width:100%;font-weight:800">ホスト待ち…</p>')
       +"</div>";
     $("revealPanel").innerHTML=html;
@@ -2586,8 +2903,8 @@ function renderReveal(st){
   var prevWord=prevWordFor(st,i);
   var chain=(wordRevealed&&!e.skipped&&prevWord)?chainCheck(prevWord,e.word):null;
   html='<div class="reveal-card">'
-    +'<div class="reveal-author"><div class="r-head r-num">'+(i+1)+"枚目｜</div>"+avatarHtml(pl,52)
-    +'<div class="r-head">'+esc(pl?pl.name:"")+"</div></div>"
+    +'<div class="reveal-author"><div class="r-head r-num">'+(i+1)+"枚目｜</div>"+avatarHtml(pl||{name:e.authorName||"?"},52)
+    +'<div class="r-head">'+esc(pl?pl.name:(e.authorName||""))+"</div></div>"
     +(e.skipped
       ? '<div class="skipped-box">スキップ</div>'
       : '<img src="'+esc(e.image)+'" alt="'+(i+1)+'枚目の絵">')
@@ -2601,7 +2918,8 @@ function renderReveal(st){
     +"</p></div>"
     +'<div class="reveal-actions">'
     +(isHost
-      ? '<button type="button" class="big-btn green" data-act="'+(isLast&&wordRevealed?"verdict":"revealNext")+'">'
+      ? '<button type="button" class="big-btn green" data-act="'+(isLast&&wordRevealed?"verdict":"revealNext")+'"'
+        +(st.phaseAt && hostNowMs()<st.phaseAt?' disabled':'')+'>'
         +(!wordRevealed?"言葉を発表":!isLast?"次の絵へ":"結果を見る")+"</button>"
       : '<p class="hint" style="text-align:center;width:100%;font-weight:800">ホスト待ち…</p>')
     +"</div>";
@@ -2621,15 +2939,15 @@ function renderFinished(st){
       var prevWord=prevWordFor(st,i);
       var chain=(!e.skipped&&prevWord)?chainCheck(prevWord,e.word):null;
       return '<div class="g-card">'
-        +'<div class="g-author"><div class="g-num r-num">'+(i+1)+"枚目｜</div>"+avatarHtml(pl,40)
-        +'<div class="g-num">'+esc(pl?pl.name:"")+"</div></div>"
+        +'<div class="g-author"><div class="g-num r-num">'+(i+1)+"枚目｜</div>"+avatarHtml(pl||{name:e.authorName||"?"},40)
+        +'<div class="g-num">'+esc(pl?pl.name:(e.authorName||""))+"</div></div>"
         +(e.skipped?'<div class="g-skip">スキップ</div>':'<img src="'+esc(e.image)+'" alt="'+(i+1)+'枚目の絵">')
         +'<div class="g-word">'+(e.skipped?"―":"「"+esc(e.word||"")+"」")
         +(chain===true?' <span class="ok">○</span>':chain===false?' <span class="ng">×</span>':"")
         +"</div></div>";
     }).join("")
     +"</div>"
-    +(window.HubCoins && st.coinAward ? '<div class="coin-row">'+HubCoins.html(st.coinAward)+"</div>" : "")
+    +(window.HubCoins && coinEligible(st) ? '<div class="coin-row">'+HubCoins.html(st.coinAward)+"</div>" : "")
     +'<div class="reveal-actions">'
     +(isHost
         ? '<button type="button" class="big-btn green" data-act="toLobby">もう一度あそぶ（ロビーへ）</button>'
@@ -2637,9 +2955,35 @@ function renderFinished(st){
     +"</div>";
   $("finishedPanel").innerHTML=html;
 }
+var pendingRenderTimer=null, pendingRenderAt=0;
 function render(){
   var st=viewState;
   if(!st) return;
+  /* ホストが決めた開始時刻（phaseAt）までは前の画面のまま待つ。
+     ホスト自身も同じだけ待つので、番の開始・発表の瞬間がそろう。 */
+  if(st.phaseAt && st.phase!=="lobby"){
+    var waitMs=st.phaseAt-hostNowMs();
+    if(waitMs>20){
+      /* 4秒以上先でも即描画して先バレさせない。同期中カバーのまま
+         1秒ごとに再確認し、表示時刻が来たら描く */
+      var cover=$("syncCover");
+      if(cover) cover.classList.toggle("hidden", waitMs<4000);
+      /* 連打防止中は発表ボタンを disabled 表示にする（無反応に見せない） */
+      document.querySelectorAll('#revealPanel [data-act="revealNext"],#revealPanel [data-act="verdict"]')
+        .forEach(function(b){ b.disabled=true; });
+      if(pendingRenderAt!==st.phaseAt || !pendingRenderTimer){
+        pendingRenderAt=st.phaseAt;
+        clearTimeout(pendingRenderTimer);
+        pendingRenderTimer=setTimeout(function(){
+          pendingRenderTimer=null; pendingRenderAt=0; render();
+        },Math.min(waitMs,1000));
+      }
+      return;
+    }
+  }
+  var cover2=$("syncCover");
+  if(cover2) cover2.classList.add("hidden");
+  if(pendingRenderTimer){ clearTimeout(pendingRenderTimer); pendingRenderTimer=null; pendingRenderAt=0; }
   $("roomCodeText").textContent=roomCode;
   var inLobby=st.phase==="lobby";
   $("roomPill").textContent=inLobby?"ロビー":(st.phase==="drawing"?"ゲーム中":"結果発表");
@@ -2658,11 +3002,12 @@ function render(){
     }
   }
   if(inLobby){
+    if(typeof doodleDrawing!=="undefined" && doodleDrawing) endDoodleStroke();
     document.body.classList.remove("drawing-mode");
     document.body.classList.remove("waiting-mode");
     document.body.classList.remove("reveal-mode");
     $("lobbyMembers").innerHTML=st.players.map(function(p){return memberHtml(p,st,true);}).join("");
-     $("lobbyCount").textContent=st.players.filter(function(p){return p.online;}).length;
+     $("lobbyCount").textContent=st.players.length; /* 開始判定（3〜6人）と同じ登録人数で出す */
     $("lapBtns").innerHTML=[1,2].map(function(n){
       return '<button type="button" class="round-btn'+(st.laps===n?" selected":"")+'" data-act="laps" data-n="'+n+'"'
         +(isHost?"":" disabled")+">"+n+"周</button>";
@@ -2679,16 +3024,21 @@ function render(){
     }).join("");
     $("startBtn").classList.toggle("hidden",!isHost);
     $("guestWait").classList.toggle("hidden",isHost);
+    var n=st.players.length;
+    if(!isHost){
+      $("guestWait").textContent=n<3
+        ? "あと"+(3-n)+"人集まると開始できるよ（3〜6人）"
+        : "ホストの開始を待っています…";
+    }
     if(isHost){
-      var n=st.players.length;
       var offline=st.players.some(function(p){return !p.online;});
       var gachaOpen=st.players.some(function(p){return p.gachaOpen;});
       var msg="";
-      if(n>=2 && offline) msg='<span class="phrase">切断中のプレイヤーがいるよ。</span><span class="phrase">再接続を待つか、外してね。</span>';
+      if(n>=3 && offline) msg='<span class="phrase">切断中のプレイヤーがいるよ。</span><span class="phrase">再接続を待つか、外してね。</span>';
       $("lobbyError").innerHTML=msg;
-      $("startBtn").disabled=n<2 || !!msg || gachaOpen;
+      $("startBtn").disabled=n<3 || !!msg || gachaOpen;
       $("startBtn").textContent=gachaOpen ? "ガチャを開いている人がいます"
-        : (n<2 ? "あと1人必要です（2人から開始できます）" : "ゲーム開始（"+n+"人）");
+        : (n<3 ? "あと"+(3-n)+"人必要です（3人から開始できます）" : "ゲーム開始（"+n+"人）");
     }
     return;
   }
@@ -2712,6 +3062,11 @@ function render(){
   document.body.classList.toggle("reveal-mode",st.phase==="reveal"||st.phase==="finished");
   $("drawPanel").classList.toggle("hidden",!myTurn);
   $("waitPanel").classList.toggle("hidden",!(st.phase==="drawing" && !myTurn));
+  /* 落書き中に自分の番・発表へ移ったら、描きかけの線をそこで確定させる
+     （非表示のまま pointerup を取り逃して、次の待ち時間に線が暴れるのを防ぐ） */
+  if($("waitPanel").classList.contains("hidden") && typeof doodleDrawing!=="undefined" && doodleDrawing){
+    endDoodleStroke();
+  }
   $("revealPanel").classList.toggle("hidden",st.phase!=="reveal");
   $("finishedPanel").classList.toggle("hidden",st.phase!=="finished");
 
@@ -2764,7 +3119,8 @@ function render(){
       submitPending=false;
       clearTimeout(submitTimer);
     }
-    if(confirmSubmit && st.phase!=="drawing"){
+    if(confirmSubmit){
+      /* 自分の番が終わったら（発表・次の人の番とも）言葉入力モーダルを残さない */
       confirmSubmit=false;
       $("modalRoot").innerHTML="";
     }
@@ -2798,7 +3154,16 @@ $("createBtn").addEventListener("click",createRoom);
 $("joinBtn").addEventListener("click",joinRoom);
 $("nameInput").addEventListener("keydown",function(e){ if(e.key==="Enter") createRoom(); });
 $("codeInput").addEventListener("keydown",function(e){ if(e.key==="Enter") joinRoom(); });
-$("codeInput").addEventListener("input",function(e){ e.target.value=e.target.value.toUpperCase(); });
+/* 部屋コードは半角英数字のみ受け付ける（全角・記号は入力時点で除く） */
+$("codeInput").addEventListener("input", function(ev){
+  var el = ev.target, caret = el.selectionStart;
+  var v = el.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+  if (el.value !== v){
+    var pos = caret==null ? v.length : el.value.slice(0,caret).toUpperCase().replace(/[^A-Z0-9]/g,"").length;
+    el.value = v;
+    try{ el.setSelectionRange(Math.min(pos,v.length), Math.min(pos,v.length)); }catch(e){}
+  }
+});
 try{
   var savedName=localStorage.getItem("eshiritori-name");
   if(savedName) $("nameInput").value=savedName;
@@ -2839,8 +3204,8 @@ document.addEventListener("click",function(e){
   }
   else if(act==="kick"){ kickPlayer(el.getAttribute("data-pid")); }
   else if(act==="skip"){ skipCurrent(); }
-  else if(act==="revealNext"){ revealNext(); }
-  else if(act==="verdict"){ decideVerdict(); }
+  else if(act==="revealNext"){ el.disabled=true; revealNext(); }
+  else if(act==="verdict"){ el.disabled=true; decideVerdict(); }
   else if(act==="toLobby"){ returnLobby(); }
   else if(act==="enlargePrev"){
     var st2=viewState;
@@ -2886,6 +3251,111 @@ HubAvatar.mountBar({
   },
   onLeave: function(){ try{ notifyLeaving(); }catch(e){} }
 });
+</script>
+<style>
+#colortile-btn{position:fixed;left:14px;bottom:14px;z-index:900;display:none;padding:11px 18px;border:0;border-radius:999px;background:#7dd3fc;color:#082f49;font:inherit;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#colortile-btn:focus{outline:none}
+#colortile-overlay{position:fixed;inset:0;z-index:950;display:none;background:#dff3ec;padding:0}
+#colortile-overlay.open{display:flex;flex-direction:column;align-items:center;gap:10px;padding-top:calc(58px + env(safe-area-inset-top,0px));box-sizing:border-box}
+#colortile-frame{flex:1;width:100%;height:100%;border:0;background:#dff3ec}
+#colortile-close{position:absolute;left:14px;top:calc(10px + env(safe-area-inset-top,0px));z-index:951;padding:11px 26px;border:0;border-radius:999px;background:#ffd23f;color:#231a00;font:inherit;font-weight:900;cursor:pointer}
+#colortile-close:focus{outline:none}
+/* 絵しりとりの進行状況（誰が描いているか／何枚目か／残り時間）。
+   盤面（iframe）の上の帯に置くので、盤面には被らない。
+   名前が長いときは名前側だけ省略し、枚数と残り時間は必ず出す */
+#colortile-status{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 280px);top:calc(10px + env(safe-area-inset-top,0px));z-index:951;height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:0 16px;border:2px solid #9fd8ce;border-radius:999px;background:rgba(255,255,255,.94);color:#213f4a;font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden}
+#colortile-status .ct-drawer{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#colortile-status .ct-meta{flex:none}
+#colortile-status.urgent{background:#ff5d7e;border-color:#ff8fab;color:#fff}
+@media (max-width:640px){
+  #colortile-close{padding:9px 18px}
+  /* 狭い画面では2行にして、名前も枚数・残り時間も切らない */
+  #colortile-status{left:98px;right:10px;transform:none;width:auto;max-width:none;height:40px;padding:0 10px;font-size:12px;flex-direction:column;line-height:1.25;border-radius:16px}
+  #colortile-status .ct-drawer{max-width:100%}
+}
+</style>
+<button id="colortile-btn" type="button">カラータイル</button>
+<div id="colortile-overlay">
+  <iframe id="colortile-frame" title="カラータイル"></iframe>
+  <button id="colortile-close" type="button">閉じる</button>
+  <div id="colortile-status"><span class="ct-drawer"></span><span class="ct-meta"></span></div>
+</div>
+<script>
+(function(){
+  var btn=document.getElementById("colortile-btn"), ov=document.getElementById("colortile-overlay"),
+      frame=document.getElementById("colortile-frame"),
+      statusEl=document.getElementById("colortile-status"),
+      drawerEl=statusEl.querySelector(".ct-drawer"),
+      metaEl=statusEl.querySelector(".ct-meta"),
+      lastStatus="", lastNarrow=null;
+  function closeColorTile(){
+    if(!ov.classList.contains("open")) return;
+    ov.classList.remove("open");
+    /* 一時停止を伝える（タイマーを止め、盤面はそのまま残すので
+       次の待ち時間に開き直すと続きから再開できる） */
+    try{ frame.contentWindow.postMessage({type:"colortile-pause"},"*"); }catch(e){}
+    if(document.activeElement===frame) frame.blur();
+  }
+  function canPlayColorTile(){
+    /* waiting-mode は「描画フェーズで自分の番でない」ときだけ付く。
+       自分の番・発表・ロビー・退室では外れるので、waitPanel の
+       表示だけで判定するより確実（退室時は waitPanel が残ることがある） */
+    var wait=document.getElementById("waitPanel");
+    return document.body.classList.contains("waiting-mode")
+      && !!(wait && !wait.classList.contains("hidden"));
+  }
+  function syncStatus(){
+    /* 既存の進行表示（待ち画面の見出し・枚数・残り時間）をそのまま写す。
+       名前は他プレイヤーの入力なので textContent で入れる */
+    var title=document.querySelector("#waitAuthor .wait-title");
+    var progress=document.getElementById("progressLabel");
+    var timer=document.getElementById("timerChip");
+    var sub=document.getElementById("waitSub");
+    var drawer=title?title.textContent.trim():"";
+    if(drawer && sub && sub.textContent.indexOf("接続が切れています")>=0) drawer+="（接続切れ）";
+    var meta=progress?progress.textContent.trim():"";
+    var timerShown=!!(timer && !timer.classList.contains("hidden") && timer.textContent.trim());
+    if(timerShown) meta+=(meta?"｜":"")+timer.textContent.trim();
+    var full=drawer+(drawer&&meta?"｜":"")+meta;
+    /* 狭い画面では2行表示になるので、行頭の区切りは付けない */
+    var narrow=!!(window.matchMedia && window.matchMedia("(max-width:640px)").matches);
+    if(full!==lastStatus || narrow!==lastNarrow){
+      lastStatus=full; lastNarrow=narrow;
+      drawerEl.textContent=drawer;
+      metaEl.textContent=meta?(narrow?meta:"｜"+meta):"";
+      statusEl.title=full;
+    }
+    statusEl.classList.toggle("urgent",!!(timerShown && timer.classList.contains("urgent")));
+  }
+  function syncColorTile(){
+    var canPlay=canPlayColorTile();
+    btn.style.display=canPlay?"block":"none";
+    if(!canPlay) closeColorTile();
+    else if(ov.classList.contains("open")) syncStatus();
+  }
+  btn.addEventListener("click",function(){
+    /* 自分の番が来た直後のクリックで開いてしまわないよう、開く前に判定する */
+    if(!canPlayColorTile()){ syncColorTile(); return; }
+    syncStatus();
+    if(!frame.getAttribute("src")) frame.setAttribute("src","../shared/colortile.html?v=20261228k");
+    else { try{ frame.contentWindow.postMessage({type:"colortile-resume"},"*"); }catch(e){} }
+    ov.classList.add("open"); btn.blur();
+  });
+  document.getElementById("colortile-close").addEventListener("click",function(){
+    closeColorTile(); this.blur();
+  });
+  /* 自分の番・発表・退室へ移ったら、ポーリングを待たずその場で閉じて
+     一時停止し、絵しりとり側へ戻る */
+  if(window.MutationObserver){
+    var mo=new MutationObserver(syncColorTile);
+    mo.observe(document.body,{attributes:true,attributeFilter:["class"]});
+    var waitPanel=document.getElementById("waitPanel");
+    if(waitPanel) mo.observe(waitPanel,{attributes:true,attributeFilter:["class"]});
+  }
+  /* 残り時間の表示更新と、念のための自動クローズ確認（タイマー表示と同じ250ms） */
+  setInterval(syncColorTile,250);
+  syncColorTile();
+})();
 </script>
 </body>
 </html>
