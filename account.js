@@ -103,6 +103,7 @@
   function emit() {
     listeners.forEach(function (fn) { try { fn(state); } catch (e) { /* noop */ } });
     renderPanel();
+    try { syncPresenceHeartbeat(); } catch (e) { /* noop */ }
   }
 
   function escapeHtml(s) {
@@ -118,6 +119,112 @@
     var bytes = new TextEncoder().encode(normalized);
     var hex = Array.from(bytes).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
     return 'u' + hex + '@game-hub.local';
+  }
+
+
+  /* ログイン中プレイヤーの記録（本人だけ見るオンライン一覧用）。
+     ページを開いたとき・表示に戻ったとき・ログインしたときに即記録し、
+     あとは1分ごと。タブが裏の間は止める。Supabase側の列
+     （last_seen_at / current_page）が無い間は静かに失敗し、ゲームは壊さない。
+     ゲストとデモログインは記録しない。 */
+  var PRESENCE_INTERVAL_MS = 60000;
+  var presenceTimer = null;
+  var presenceUid = null;
+  var presenceDisabled = false;
+  var presenceInFlight = false;
+  function currentPageName() {
+    var seg = [];
+    try {
+      seg = location.pathname.split('/').map(function (x) {
+        try { return decodeURIComponent(x); } catch (e) { return x; }
+      }).filter(Boolean);
+    } catch (e) { seg = []; }
+    var names = {
+      poketap: 'PokeTap', poketen: 'PokeHunt', dasen: '打線組んだ',
+      hilo: 'PokeHi-Lo', hitokotoba: 'ヒトコトバ', esiritori: '絵しりとり',
+      fivebomber: 'ファイブボンバー', tasuketsu: 'あつまれ 多数決の森',
+      chickenranker: 'ChickenRanker', gacha: 'ガチャ',
+      admin: 'オンライン一覧', 'design-mock': 'デザイン見本'
+    };
+    for (var i = 0; i < seg.length; i++) {
+      if (names[seg[i]]) return names[seg[i]];
+      if (seg[i] === 'colortile.html') return 'カラータイル';
+    }
+    if (seg.indexOf('production-top') >= 0) return '確認用トップ';
+    return 'ゲーム置き場トップ';
+  }
+  function presenceBeat() {
+    if (DEMO_LOGIN || presenceDisabled || presenceInFlight) return;
+    if (!state.user || !state.profile) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    var uid = state.user.id;
+    presenceInFlight = true;
+    loadSupabase().then(function () {
+      return getClient().from('profiles')
+        .update({ last_seen_at: new Date().toISOString(), current_page: currentPageName() })
+        .eq('id', uid);
+    }).then(function (res) {
+      presenceInFlight = false;
+      if (res && res.error) {
+        var msg = String((res.error && res.error.message) || '');
+        var code = String((res.error && res.error.code) || '');
+        /* 列がまだ無い（SQL未実行）なら、このページではもう試さない */
+        if (code === 'PGRST204' || code === '42703' ||
+            (/last_seen_at|current_page/.test(msg) && /column|schema cache/i.test(msg))) {
+          presenceDisabled = true;
+          stopPresence();
+        }
+      }
+    }).catch(function () { presenceInFlight = false; /* 次の1分で再試行 */ });
+  }
+  function startPresence() {
+    if (presenceTimer || presenceDisabled) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    presenceBeat();
+    presenceTimer = setInterval(presenceBeat, PRESENCE_INTERVAL_MS);
+  }
+  function stopPresence() {
+    if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
+  }
+  function syncPresenceHeartbeat() {
+    var uid = (!DEMO_LOGIN && state.user && state.profile) ? state.user.id : null;
+    if (uid !== presenceUid) {
+      presenceUid = uid;
+      presenceDisabled = false;
+      stopPresence();
+      if (uid) startPresence();
+    } else if (uid && !presenceTimer) {
+      startPresence();
+    }
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) stopPresence();
+      else if (presenceUid) startPresence();
+    });
+  }
+  /* オンライン一覧の取得。本人（くえすと）以外はここでも止めるが、
+     本当の制限はSupabase側のビュー（online_players）でかける。 */
+  function fetchOnlinePlayers() {
+    var name = state.profile && state.profile.name;
+    var normalized = String(name || '').trim().normalize('NFKC').toLowerCase();
+    if (!state.user || normalized !== 'くえすと') {
+      return Promise.reject(new Error('この一覧は表示できません'));
+    }
+    return loadSupabase().then(function () {
+      return getClient().from('online_players')
+        .select('name,selected_icon,equip_state,last_seen_at,current_page')
+        .order('last_seen_at', { ascending: false, nullsFirst: false });
+    }).then(function (res) {
+      if (res.error) {
+        var msg = String((res.error && res.error.message) || '');
+        if (/online_players/.test(msg) && /schema cache|does not exist|not find/i.test(msg)) {
+          throw new Error('Supabase側の設定（SQL）がまだ実行されていません');
+        }
+        throw res.error;
+      }
+      return res.data || [];
+    });
   }
 
   var supabaseLoadPromise = null;
@@ -1688,6 +1795,8 @@
     mergeProtectedGacha: mergeProtectedGacha,
     mergeGachaDelta: mergeGachaDelta,
     normalizeCode: normalizeCode,
+    fetchOnlinePlayers: fetchOnlinePlayers,
+    currentPageName: currentPageName,
     onChange: function (fn) { listeners.push(fn); }
   };
 

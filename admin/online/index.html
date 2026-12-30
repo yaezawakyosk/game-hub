@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>オンライン一覧（本人用） | ゲーム置き場</title>
+<link rel="stylesheet" href="../../shared/deco.css?v=20261228k">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 24px 16px 48px;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: linear-gradient(180deg, #101a33 0%, #16244a 55%, #1d2f5e 100%);
+    color: #eef2ff;
+  }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 24px; margin: 8px 0 4px; }
+  .sub { color: #aebadd; font-size: 13px; margin: 0 0 20px; line-height: 1.7; }
+  h2 { font-size: 16px; margin: 28px 0 10px; }
+  h2 .count { color: #ffd75e; }
+  .row {
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 14px; padding: 10px 14px; margin-bottom: 8px;
+  }
+  .row .avatar { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; }
+  .row .who { flex: 1 1 auto; min-width: 0; }
+  .row .name { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .page { color: #aebadd; font-size: 13px; margin-top: 2px; }
+  .row .when { flex: 0 0 auto; text-align: right; font-size: 13px; color: #cdd7f5; }
+  .row .when .clock { display: block; color: #8fa0c9; font-size: 12px; margin-top: 2px; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #4ade80; margin-right: 6px; vertical-align: 1px; }
+  .empty, .note {
+    background: rgba(255,255,255,.06); border: 1px dashed rgba(255,255,255,.22);
+    border-radius: 14px; padding: 16px; color: #cdd7f5; line-height: 1.8; font-size: 14px;
+  }
+  .bar { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
+  button {
+    font: inherit; font-weight: 800; cursor: pointer;
+    background: #ffd75e; color: #3a2c00; border: 0; border-radius: 999px;
+    padding: 9px 20px; box-shadow: 0 3px 0 #c9a52e;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #c9a52e; }
+  button:disabled { opacity: .55; cursor: default; }
+  .updated { color: #8fa0c9; font-size: 12px; }
+  a { color: #9ec1ff; }
+  .back { display: inline-block; margin-bottom: 6px; font-size: 14px; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="../../?v=20261231a">← ゲーム置き場へ戻る</a>
+  <h1>オンライン一覧</h1>
+  <p class="sub">ログイン中のプレイヤーだけを、本人だけが見れるページです。<br>
+  直近2分以内に記録がある人を「今いる人」としています。1分ごとに自動で更新します。</p>
+  <div id="content"><div class="note">ログインを確認しています…</div></div>
+  <div class="bar">
+    <button id="refresh" type="button">更新</button>
+    <span class="updated" id="updated"></span>
+  </div>
+</main>
+<script src="../../shared/deco.js?v=20261228k"></script>
+<script src="../../account.js?v=20261231a"></script>
+<script>
+(function () {
+  'use strict';
+  var content = document.getElementById('content');
+  var updated = document.getElementById('updated');
+  var refreshBtn = document.getElementById('refresh');
+  var loading = false;
+  var lastRows = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>\"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function parseEquip(v) {
+    if (!v) return null;
+    if (typeof v === 'string') { try { return JSON.parse(v); } catch (e) { return null; } }
+    return v;
+  }
+  function avatarHTML(row) {
+    var equip = parseEquip(row.equip_state);
+    if (equip && window.Deco && Deco.avatarHTML) {
+      try { return Deco.avatarHTML(equip, 44, row.name); } catch (e) { /* fall through */ }
+    }
+    if (window.GameHubAccount && GameHubAccount.avatarHTML) {
+      return GameHubAccount.avatarHTML(row, 44);
+    }
+    return '';
+  }
+  function agoText(ms) {
+    if (ms < 60 * 1000) return 'たった今';
+    var min = Math.floor(ms / 60000);
+    if (min < 60) return min + '分前';
+    var hour = Math.floor(min / 60);
+    if (hour < 24) return hour + '時間前';
+    return Math.floor(hour / 24) + '日前';
+  }
+  function clockText(d) {
+    function z(n) { return String(n).padStart(2, '0'); }
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+  }
+  function rowHTML(row, now, online) {
+    var seen = row.last_seen_at ? new Date(row.last_seen_at) : null;
+    var when = seen && !isNaN(seen)
+      ? (online ? '<span class="dot"></span>' : '') + agoText(now - seen.getTime()) +
+        '<span class="clock">' + clockText(seen) + '</span>'
+      : '記録なし';
+    return '<div class="row"><span class="avatar">' + avatarHTML(row) + '</span>' +
+      '<span class="who"><div class="name">' + esc(row.name) + '</div>' +
+      '<div class="page">' + esc(row.current_page || '—') + '</div></span>' +
+      '<span class="when">' + when + '</span></div>';
+  }
+  function renderRows(rows) {
+    var now = Date.now();
+    var online = [], recent = [], none = [];
+    rows.forEach(function (row) {
+      var t = row.last_seen_at ? new Date(row.last_seen_at).getTime() : NaN;
+      if (isNaN(t)) none.push(row);
+      else if (now - t <= 2 * 60 * 1000) online.push(row);
+      else recent.push(row);
+    });
+    var html = '<h2>今いる人 <span class="count">' + online.length + '人</span></h2>';
+    html += online.length
+      ? online.map(function (r) { return rowHTML(r, now, true); }).join('')
+      : '<div class="empty">今ログインしている人はいません。</div>';
+    if (recent.length) {
+      html += '<h2>最近いた人</h2>' +
+        recent.map(function (r) { return rowHTML(r, now, false); }).join('');
+    }
+    if (none.length) {
+      html += '<h2>まだ記録がない人</h2>' +
+        none.map(function (r) { return rowHTML(r, now, false); }).join('');
+    }
+    content.innerHTML = html;
+    var d = new Date();
+    updated.textContent = '最終更新 ' + clockText(d) + ':' + String(d.getSeconds()).padStart(2, '0');
+  }
+  function note(html) { content.innerHTML = '<div class="note">' + html + '</div>'; }
+
+  function load() {
+    if (loading || !window.GameHubAccount) return;
+    var st = GameHubAccount.getState();
+    if (st.loading || !st.sessionKnown) { note('ログインを確認しています…'); return; }
+    if (!st.user || !st.profile) {
+      note('このページは本人専用です。<a href="../../?v=20261231a">ゲーム置き場トップ</a>から「くえすと」でログインしてから開いてください。');
+      return;
+    }
+    var name = String(st.profile.name || '').trim().normalize('NFKC').toLowerCase();
+    if (name !== 'くえすと') {
+      note('この一覧は表示できません。');
+      return;
+    }
+    loading = true;
+    refreshBtn.disabled = true;
+    GameHubAccount.fetchOnlinePlayers().then(function (rows) {
+      lastRows = rows;
+      renderRows(rows);
+    }).catch(function (e) {
+      var msg = (e && e.message) || '読み込めませんでした';
+      note(esc(msg) + '<br>Supabase側のSQLを実行した直後は、このページを再読み込みしてください。');
+    }).then(function () {
+      loading = false;
+      refreshBtn.disabled = false;
+    });
+  }
+
+  refreshBtn.addEventListener('click', load);
+  if (window.GameHubAccount) {
+    GameHubAccount.onChange(load);
+    GameHubAccount.init().then(load).catch(load);
+  } else {
+    note('アカウント機能を読み込めませんでした。再読み込みしてください。');
+  }
+  setInterval(function () {
+    if (document.hidden) return;
+    if (lastRows) renderRows(lastRows);
+    load();
+  }, 60000);
+})();
+</script>
+</body>
+</html>
