@@ -1,0 +1,2282 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>PokeSpell</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;overflow:hidden}
+  body{
+    margin:0;color:#e8eef7;height:100dvh;
+    font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -10%, rgba(64,120,200,.35), transparent 65%),
+      linear-gradient(180deg,#0d2142 0%,#0a1a34 55%,#081426 100%);
+  }
+  button{font-family:inherit;cursor:pointer}
+  button:disabled{cursor:not-allowed}
+  .wrap{position:relative;z-index:1;height:100dvh;max-width:880px;margin:0 auto;
+    padding:calc(56px + env(safe-area-inset-top,0px)) 16px calc(12px + env(safe-area-inset-bottom,0px));
+    display:flex;flex-direction:column;gap:8px;overflow:hidden}
+  section{margin:0;min-height:0}
+  #screen-home[hidden],#screen-lobby[hidden],#screen-game[hidden],#stage[hidden]{display:none}
+
+  /* ===== ロゴA: タイルフリップ（見本PokeSpell_タイトル見本.html A案を移植） ===== */
+  .stage{flex:none;text-align:center;padding-top:2px}
+  #logo{font-size:clamp(34px,min(10.5vw,9dvh),56px);display:flex;align-items:center;justify-content:center;min-height:1.05em}
+  .logo-tiles{display:flex;gap:.09em;perspective:600px}
+  .logo-tiles .lt{
+    width:1.6em;height:1.6em;border-radius:.26em;
+    display:grid;place-items:center;
+    font-family:"Baloo 2",sans-serif;font-weight:800;
+    font-size:.58em;color:#fff;line-height:1;
+    background:var(--c);border:.08em solid var(--c);
+    box-shadow:0 .1em 0 rgba(0,0,0,.35);
+  }
+  .logo-tiles .lt.gap{margin-left:.13em}
+  .anim .logo-tiles .lt{animation:tileFlip .45s ease both;animation-delay:calc(var(--i)*70ms)}
+  @keyframes tileFlip{
+    0%{transform:rotateX(0);background:#16283f;border-color:#3d5878}
+    49%{transform:rotateX(-90deg);background:#16283f;border-color:#3d5878}
+    51%{transform:rotateX(-90deg);background:var(--c);border-color:var(--c)}
+    100%{transform:rotateX(0);background:var(--c);border-color:var(--c)}
+  }
+  /* キャッチコピーはロゴのフリップが終わってから（A案の遅延0.95s） */
+  .catch{margin:10px 0 2px;font-size:clamp(14px,3.4vw,19px);font-weight:700;
+    letter-spacing:.14em;color:#f4f7fc;text-shadow:0 2px 14px rgba(0,0,0,.45);white-space:nowrap}
+  .catch.play{animation:catchIn .65s cubic-bezier(.2,.9,.3,1) both;animation-delay:.95s}
+  @keyframes catchIn{from{opacity:0;transform:translateY(10px);letter-spacing:.3em}to{opacity:1;transform:none}}
+  /* 左上ミニロゴ（完成形の静止表示。hub-avatar側にpokespell定義が入ったらそちらが優先される） */
+  #hubGameLogo{position:relative;flex:none;display:flex;align-items:center;height:40px;pointer-events:none}
+  #hubGameLogo.hub-logo-hidden{visibility:hidden}
+  #hubGameLogo .logo-tiles{font-size:20px}
+  #hubGameLogo *{animation:none!important;transition:none!important}
+
+  /* ===== 他ゲームと統一した骨格（tasuketsu＝PokeHunt標準） ===== */
+  .avatar{flex:none;width:32px;height:32px;border-radius:50%;background:#4361ee;color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;line-height:1}
+  .sound-toggle{position:fixed;right:16px;top:calc(16px + env(safe-area-inset-top,0px));z-index:90;
+    width:48px;height:48px;border-radius:50%;padding:0;border:2px solid rgba(255,255,255,.55);
+    background:rgba(16,27,60,.88);color:#fff;display:grid;place-items:center;
+    box-shadow:0 8px 22px rgba(4,10,36,.4);cursor:pointer}
+  .sound-toggle svg{width:24px;height:24px;display:block}
+  .sound-toggle .sound-slash{display:none}
+  .sound-toggle.off{color:#aab4d4}.sound-toggle.off .sound-waves{display:none}
+  .sound-toggle.off .sound-slash{display:block}
+  .card{background:rgba(248,250,253,.97);color:#1c2a42;border-radius:18px;
+    box-shadow:0 18px 44px rgba(0,0,0,.42);padding:20px 24px}
+  .field-label{display:block;font-weight:900;font-size:14px;margin:0 0 8px;color:#5a6c87;letter-spacing:.08em}
+  input[type="text"]{width:100%;min-height:50px;border:2px solid #d4dde9;border-radius:12px;
+    padding:10px 14px;font:inherit;font-size:17px;font-weight:700;color:#1c2a42;background:#fff;outline:none}
+  input[type="text"]:focus{border-color:#3f8cff;box-shadow:0 0 0 4px rgba(63,140,255,.18)}
+  .entry-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+  .entry-panel{border:2px solid;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column}
+  .entry-panel.create{background:#e9f7ee;border-color:#35c163}
+  .entry-panel.join{background:#eaf2fe;border-color:#7db3f5}
+  .entry-title{font-size:19px;font-weight:900;margin:0}
+  .entry-panel.create .entry-title{color:#14703a}
+  .entry-panel.join .entry-title{color:#1d5fc4}
+  .entry-desc{font-size:13px;font-weight:700;color:#5a6c87;margin:4px 0 10px;line-height:1.5}
+  .entry-panel .form-row{display:flex;gap:8px;margin-top:auto}
+  .entry-panel .grow{flex:1;min-width:0}
+  .code-input{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:19px!important;min-height:48px!important}
+  .btn{border:none;border-radius:13px;padding:12px 22px;font:inherit;font-weight:900;font-size:16px;
+    min-height:50px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+  .btn:active{transform:translateY(2px)}
+  .btn-green{background:linear-gradient(180deg,#35c163,#1f9d4d);color:#fff;box-shadow:0 5px 0 #14703a}
+  .btn-blue{background:linear-gradient(180deg,#3f8cff,#2270e0);color:#fff;box-shadow:0 4px 0 #17529f}
+  .btn-yellow{background:#ffd95e;color:#4e2c10;box-shadow:0 4px 0 #c79500}
+  .btn-block{width:100%;margin-top:auto}
+  .btn-sm{padding:8px 16px;font-size:14px;border-radius:11px;min-height:38px}
+  .btn:disabled{opacity:.45;filter:grayscale(.35)}
+  .rules{margin-top:16px;border-top:2px dashed #d9e2ee;padding-top:12px;text-align:left}
+  .rules h2{font-size:15px;margin:0;color:#5a6c87;letter-spacing:.14em}
+  .rules ol{margin:8px 0 0;padding:0;list-style:none}
+  .rules li{display:flex;align-items:baseline;gap:9px;font-size:14.5px;font-weight:700;
+    line-height:1.65;color:#2b3c58;white-space:nowrap}
+  .rules li i{flex:0 0 auto;width:11px;height:11px;border-radius:3px;background:var(--c);transform:translateY(1px)}
+  .error-text{color:#d63b3b;font-weight:900;margin:12px 0 0;font-size:14px}
+  #screen-home{flex:1;display:flex;flex-direction:column;overflow:hidden}
+  #screen-home .card{width:min(660px,100%);margin:0 auto}
+
+  /* ===== ロビー ===== */
+  #screen-lobby{flex:1;display:flex;flex-direction:column;overflow:hidden}
+  .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:0 4px 10px}
+  .room-code{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .room-code .label{font-size:12px;font-weight:900;letter-spacing:.12em;color:#9db2cf}
+  .room-code .code{font-weight:900;font-size:30px;letter-spacing:.22em;color:#ffd23f;line-height:1}
+  .pill{display:inline-flex;align-items:center;min-height:34px;padding:5px 14px;border-radius:999px;
+    background:rgba(13,28,52,.72);border:1.5px solid #2a4066;font-weight:900;font-size:14px;color:#c7d5e8}
+  #screen-lobby .card{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;padding:16px 22px}
+  .lobby-cols{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:6px 26px;flex:1 0 auto;align-content:start}
+  .lobby-cols h2{font-size:16px;margin:0 0 10px}
+  .member-list{display:flex;flex-direction:column;gap:7px}
+  .member-row{display:flex;align-items:center;gap:10px;font-weight:900;font-size:15px;min-width:0}
+  .member-row .avatar{width:40px;height:40px;font-size:17px}
+  .member-row .deco-av{flex:none}
+  .member-row .member-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .member-row.offline{opacity:.55}
+  .host-badge{flex:none;font-size:11px;background:#ffd95e;color:#4e2c10;border-radius:99px;padding:3px 8px}
+  .cpu-badge{flex:none;font-size:11px;background:#46536a;color:#fff;border-radius:99px;padding:3px 8px}
+  .m-status{flex:none;font-size:12px;font-weight:900;padding:2px 9px;border-radius:999px;background:#f3e3bd;color:#7d6a4a}
+  .kick-btn{margin-left:auto;flex:none;padding:5px 12px;border-radius:999px;border:1.5px solid #d88a8a;
+    background:#fff0f0;color:#a33;font:inherit;font-size:12px;font-weight:900;cursor:pointer}
+  .cpu-remove{margin-left:auto;flex:none;padding:5px 12px;border-radius:999px;border:1.5px solid #b9c6da;
+    background:#fff;color:#5a6c87;font:inherit;font-size:12px;font-weight:900;cursor:pointer}
+  .cpu-diff{flex:none;font:inherit;font-size:12px;font-weight:900;color:#2b3c58;
+    border:1.5px solid #b9c6da;border-radius:999px;padding:4px 6px;background:#fff}
+  .lobby-settings h3{font-size:16px;margin:0 0 2px}
+  .setting-row{display:flex;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid #e3eaf4}
+  .setting-row:last-child{border-bottom:none}
+  .setting-label{flex:none;min-width:86px;font-weight:900;font-size:14px;color:#2b3c58}
+  .segmented{display:inline-flex;gap:6px;flex-wrap:wrap}
+  .segmented button{border:2px solid #c9d6e8;background:#fff;color:#2b3c58;border-radius:999px;
+    padding:6px 14px;font:inherit;font-weight:900;font-size:13.5px;min-height:36px;cursor:pointer}
+  .segmented button.on{background:#ffd23f;color:#1a2436;border-color:#ffd23f}
+  .segmented button:disabled{opacity:.75;cursor:default}
+  .segmented button.on:disabled{opacity:1}
+  .setting-note{font-size:12.5px;font-weight:700;color:#7d8aa5;margin:8px 0 0;line-height:1.55}
+  .cpu-add-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;
+    border-top:2px dashed #d9e2ee;padding-top:12px}
+  .cpu-add-row .setting-label{min-width:0}
+  .start-btn{width:100%;height:56px;margin-top:14px;font-size:18px;flex:none}
+
+  /* ===== ゲーム画面 ===== */
+  #screen-game{flex:1;display:flex;flex-direction:column;overflow:hidden;gap:8px}
+  .players{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,240px));justify-content:center;gap:8px}
+  .p{display:flex;align-items:center;gap:8px;min-width:0;position:relative;
+    background:rgba(13,28,52,.72);border:1.5px solid #2a4066;border-radius:999px;padding:4px 12px 4px 5px;
+    font-size:13.5px;font-weight:800;color:#c7d5e8}
+  .p .avatar{width:28px;height:28px;font-size:13px}
+  .p .deco-av{flex:none}
+  .p .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .p .sc{flex:none;color:#ffd23f}
+  .p.turn{border-color:#ffd23f;background:rgba(66,54,10,.55);color:#ffe9a8}
+  .p.offline{opacity:.55}.p.left{opacity:.4}
+  .p .card-kick{position:absolute;top:-8px;right:2px;margin:0;padding:2px 8px;font-size:11px;z-index:2}
+  #main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;
+    background:rgba(13,28,52,.72);border:1.5px solid #2a4066;border-radius:18px;padding:12px 16px 14px}
+  .meta{flex:none;display:flex;justify-content:space-between;align-items:center;gap:10px;
+    font-weight:900;font-size:15px;color:#dbe4fb}
+  .meta .sub{color:#9db2cf;font-size:13px}
+  .bar{flex:none;height:8px;background:#1c3054;border-radius:99px;overflow:hidden;margin:8px 0 2px}
+  .bar i{display:block;height:100%;background:#35c163;border-radius:99px;transition:width .1s linear}
+  .bar.low i{background:#e05252}
+  .board{flex:none;display:grid;grid-template-columns:auto auto;justify-content:center;gap:6px 26px;margin:auto auto 0;width:100%;max-width:800px}
+  .brow{display:flex;align-items:center;gap:8px}
+  .brow .who{flex:none;width:96px;display:flex;align-items:center;gap:6px;min-width:0;
+    font-size:12.5px;font-weight:800;color:#c7d5e8}
+  .brow .who .avatar{width:24px;height:24px;font-size:12px}
+  .brow .who .deco-av{flex:none}
+  .brow .who .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .brow.current .who{color:#ffe9a8}
+  .cells{display:flex;gap:4px}
+  .cell{width:42px;height:42px;border-radius:8px;display:grid;place-items:center;
+    font-weight:800;font-size:21px;color:#fff;line-height:1;
+    background:rgba(16,32,58,.65);border:2px solid #33507c}
+  .cell.filled{border-color:#7d97ba;background:rgba(24,44,76,.9)}
+  .cell.cursor{border-color:#ffd23f}
+  .cell.correct{background:#2e9e57;border-color:#2e9e57}
+  .cell.present{background:#d9a514;border-color:#d9a514}
+  .cell.absent{background:#46536a;border-color:#46536a}
+  .cell.flip{animation:cellFlip .5s ease both}
+  @keyframes cellFlip{0%{transform:rotateX(0)}49%{transform:rotateX(-90deg)}51%{transform:rotateX(-90deg)}100%{transform:rotateX(0)}}
+  .cell.pop{animation:cellPop .14s ease}
+  @keyframes cellPop{40%{transform:scale(1.13)}}
+  .board-msg{flex:none;min-height:24px;margin:8px 0 0;text-align:center;
+    font-size:15px;font-weight:900;color:#ffe9a8}
+  .kb{flex:none;width:min(560px,100%);margin:6px auto 0;display:flex;flex-direction:column;gap:5px}
+  .krow{display:flex;gap:5px;justify-content:center}
+  .key{flex:1 1 0;max-width:52px;height:42px;border:0;border-radius:8px;padding:0;
+    background:#2c4468;color:#eef3fa;font-weight:800;font-size:16px;
+    box-shadow:0 3px 0 rgba(0,0,0,.4)}
+  .key:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.4)}
+  .key.spacer{visibility:hidden;pointer-events:none}
+  .key.correct{background:#2e9e57}
+  .key.present{background:#d9a514}
+  .key.absent{background:#232f45;color:#71829c}
+  .key:disabled{opacity:.55}
+  .kb-actions{flex:none;width:min(560px,100%);margin:8px auto auto;display:flex;gap:8px}
+  .kb-actions button{border:1.5px solid #2a4066;background:rgba(10,22,42,.6);color:#c7d5e8;
+    font-weight:900;font-size:14px;border-radius:12px;min-height:46px;padding:8px 14px}
+  .kb-actions .kb-toggle{flex:1.2}
+  .kb-actions .kb-del{flex:.8}
+  .kb-actions .kb-submit{flex:1.6;border:0;background:linear-gradient(180deg,#35c163,#1f9d4d);
+    color:#fff;box-shadow:0 4px 0 #14703a;font-size:16px}
+  .kb-actions button:disabled{opacity:.45}
+  .kb-actions .kb-submit:disabled{filter:grayscale(.4)}
+
+  /* 結果・最終結果 */
+  .result-panel{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:6px;text-align:center;overflow-y:auto;padding:8px 0}
+  .result-title{font-size:clamp(20px,4.5vw,28px);font-weight:900;color:#fff}
+  .result-answer{display:flex;align-items:center;gap:14px}
+  .result-answer img{width:92px;height:92px;object-fit:contain}
+  .result-answer .ans-name{font-size:clamp(26px,6vw,38px);font-weight:900;letter-spacing:.06em;color:#ffd23f}
+  .result-answer .ans-dex{font-size:13px;font-weight:800;color:#9db2cf;text-align:center}
+  .result-sub{font-size:15px;font-weight:800;color:#dbe4fb;line-height:1.6}
+  .rank{font-size:17px;line-height:2;font-weight:900;text-align:center;color:#e8eef7}
+  .rank .rank-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;line-height:1.6;padding:2px 0}
+  .rank .deco-av{flex:none}
+  .rank .rank-name{min-width:0;overflow-wrap:anywhere}
+  .row{display:flex;gap:12px;justify-content:center;align-items:center;margin-top:14px;flex-wrap:wrap}
+  button.main{border:2px solid #14703a;border-radius:14px;padding:13px 34px;font:inherit;
+    font-weight:900;font-size:17px;min-height:54px;cursor:pointer;color:#fff;
+    background:linear-gradient(180deg,#35c163,#1f9d4d);box-shadow:0 5px 0 #14703a}
+  button.main:active{transform:translateY(2px)}
+  button.main:disabled{opacity:.5;filter:grayscale(.4)}
+  .confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:50}
+  .confetti i{position:absolute;top:-20px;border-radius:2px;animation:confFall linear forwards}
+  @keyframes confFall{to{transform:translateY(110dvh) rotate(720deg)}}
+  #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:200;
+    background:rgba(10,20,40,.95);color:#ffe9a8;border:1px solid #c9a24a;border-radius:12px;
+    padding:12px 20px;font-weight:800;font-size:15px;opacity:0;transition:opacity .25s;
+    pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+  #reconnectBar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:120;display:none;
+    padding:10px 18px;border-radius:999px;background:rgba(10,20,40,.94);
+    border:1px solid rgba(255,233,168,.5);color:#fff6dc;font-weight:800;font-size:14px;white-space:nowrap}
+  #reconnectBar.show{display:block}
+  #reconnectBar button{margin-left:8px;padding:4px 12px;border-radius:999px;border:0;font:inherit;font-weight:800;cursor:pointer}
+
+  @media(max-width:640px){
+    .wrap{padding:calc(54px + env(safe-area-inset-top,0px)) 10px calc(10px + env(safe-area-inset-bottom,0px));gap:6px}
+    .card{padding:16px}
+    .entry-grid{grid-template-columns:1fr;gap:10px;margin-top:12px}
+    .entry-panel{padding:12px 14px}
+    .rules li{font-size:13px}
+    .room-code .code{font-size:25px}
+    #screen-lobby .card{padding:14px 16px}
+    .lobby-cols{grid-template-columns:1fr;gap:14px}
+    .member-row{font-size:14px}
+    .member-row .avatar{width:34px;height:34px;font-size:15px}
+    .setting-label{min-width:76px;font-size:13px}
+    .segmented button{padding:5px 11px;font-size:12.5px;min-height:34px}
+    .players{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}
+    .p{font-size:12.5px;padding:3px 10px 3px 4px}
+    #main{padding:10px 10px 12px}
+    /* スマホは盤面を1列10行にして、文字とタップ領域を確保する */
+    .board{grid-template-columns:1fr;gap:4px;max-width:420px}
+    .brow{gap:6px}
+    .brow .who{width:84px;font-size:11.5px}
+    .brow .who .avatar{width:21px;height:21px;font-size:11px}
+    .cells{gap:3px}
+    .cell{width:34px;height:29px;font-size:16px;border-radius:6px}
+    .board-msg{font-size:13.5px;min-height:21px;margin-top:6px}
+    .key{height:38px;font-size:15px}
+    .kb-actions button{min-height:44px}
+    .result-answer img{width:72px;height:72px}
+    #hubGameLogo .logo-tiles{font-size:11px}
+    .topbar{flex-wrap:nowrap}
+    .room-code .code{font-size:22px}
+    .pill{min-height:30px;padding:4px 10px;font-size:12.5px}
+    .brow{justify-content:center}
+    .kb-actions button{white-space:nowrap;font-size:13px;padding:8px 8px}
+    .rules li{font-size:12.5px}
+    /* ロビーを1画面に収める詰め */
+    #screen-lobby .card{padding:12px 14px}
+    .lobby-cols{gap:10px}
+    .lobby-cols h2{font-size:15px;margin-bottom:6px}
+    .member-list{gap:5px}
+    .member-row .avatar{width:30px;height:30px;font-size:14px}
+    .cpu-add-row{margin-top:8px;padding-top:8px;gap:6px}
+    .lobby-settings h3{font-size:15px}
+    .setting-row{padding:5px 0;gap:8px}
+    .setting-label{min-width:64px;font-size:12.5px}
+    .segmented{gap:5px}
+    .segmented button{padding:4px 9px;font-size:12px;min-height:31px}
+    .setting-note{font-size:11.5px;margin-top:6px}
+    .start-btn{height:50px;margin-top:10px}
+    .member-list{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px}
+    .member-row{flex-wrap:wrap;row-gap:3px;font-size:13px;gap:6px}
+    .member-row .avatar{width:26px;height:26px;font-size:12px}
+    .cpu-diff{font-size:11px;padding:2px 4px}
+    .cpu-remove,.kick-btn{padding:3px 9px;font-size:11px}
+    .cpu-add-row .btn-sm{min-height:31px;padding:5px 12px}
+    .cpu-add-row .setting-label{display:none}
+    .cpu-badge{display:none}
+    .cpu-diff{width:76px}
+    .segmented button{white-space:nowrap}
+    .setting-note{font-size:11px;line-height:1.45}
+    #screen-lobby .card{padding:10px 12px}
+    .start-btn{height:46px;margin-top:8px}
+    .setting-row{padding:4px 0}
+    .segmented button{min-height:29px;padding:3px 8px}
+    .region-row .segmented button{padding:3px 7px;font-size:11.5px}
+    .member-row .avatar{width:24px;height:24px;font-size:11px}
+    .cpu-add-row{margin-top:6px;padding-top:6px}
+    .lobby-cols{gap:8px}
+    .lobby-cols h2,.lobby-settings h3{font-size:14px;margin-bottom:4px}
+    .setting-note{font-size:10.5px;margin-top:4px}
+  }
+  @media(max-height:700px){
+    .wrap{padding-top:calc(52px + env(safe-area-inset-top,0px))}
+    #logo{font-size:clamp(30px,min(9vw,7.5dvh),44px)}
+    .catch{margin-top:6px;font-size:14px}
+    #screen-home .card{padding:14px 18px}
+    .entry-desc{display:none}
+    .entry-title{margin-bottom:8px}
+    .rules{margin-top:10px;padding-top:8px}
+    .rules li{line-height:1.5;font-size:13px}
+    .cell{width:38px;height:36px;font-size:19px}
+    .key{height:37px}
+    .kb-actions button{min-height:42px}
+  }
+  @media(max-height:700px) and (max-width:640px){
+    .cell{width:32px;height:25px;font-size:15px}
+    .key{height:34px}
+    .players{gap:5px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .anim .logo-tiles .lt,.catch.play,.cell.flip,.cell.pop{animation-duration:.01s}
+  }
+</style>
+<link rel="stylesheet" href="../shared/deco.css?v=20261228k">
+<script src="../shared/deco.js?v=20261228k"></script>
+<script src="../shared/hub-avatar.js?v=20261228k"></script>
+<script src="../account.js?v=20261231a"></script>
+<script src="../shared/peerjs.min.js?v=20261228k"></script>
+<script src="../shared/room-peer.js?v=20261228k"></script>
+<script src="../shared/coin-award.js?v=20261228k"></script>
+</head>
+<body>
+<div class="sound-wrap"><button id="btn-sound" class="sound-toggle" type="button" aria-pressed="true" aria-label="効果音をオフにする" title="効果音 ON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="sound-waves" d="M16 9.5a3.6 3.6 0 0 1 0 5M18.4 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="sound-slash" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+<div class="wrap">
+  <div class="stage" id="stage">
+    <div id="logo" class="anim" role="img" aria-label="PokeSpell"></div>
+    <p class="catch play">外した文字にも、意味がある。</p>
+  </div>
+  <section id="screen-home"></section>
+  <section id="screen-lobby" hidden></section>
+  <section id="screen-game" hidden>
+    <div class="players" id="players"></div>
+    <div id="main"></div>
+  </section>
+</div>
+<script>
+"use strict";
+/* ============================================================
+   PokeSpell
+   隠れたポケモンの名前を、文字の色（緑=文字も場所も正解／
+   黄=文字だけ正解／灰=なし）を手がかりに当てる。
+   対戦: 同じ盤面を順番に回答し、正解+1点、目標ポイント先取。
+   協力: みんなで同じ盤面、設定した問題数で何問クリアできるか。
+   出題: Normal（5文字）／All-star（2〜6文字、文字数は秘密）。
+   オンラインはホスト権威。答えはホストだけが持ち、ゲストへは
+   発表まで送らない（ホスト移行に備えた控えは後継者だけへ送る）。
+   ============================================================ */
+/* ポケモンデータ（元POKEMONIA_v131.htmlのconst Pをそのまま移植）。
+   [名前, 世代]。並び順=全国図鑑番号（ヒスイ新規7匹は"hisui"、899〜905番）。 */
+const P=[
+["フシギダネ",1],["フシギソウ",1],["フシギバナ",1],["ヒトカゲ",1],["リザード",1],["リザードン",1],
+["ゼニガメ",1],["カメール",1],["カメックス",1],["キャタピー",1],["トランセル",1],["バタフリー",1],
+["ビードル",1],["コクーン",1],["スピアー",1],["ポッポ",1],["ピジョン",1],["ピジョット",1],
+["コラッタ",1],["ラッタ",1],["オニスズメ",1],["オニドリル",1],["アーボ",1],["アーボック",1],
+["ピカチュウ",1],["ライチュウ",1],["サンド",1],["サンドパン",1],["ニドラン♀",1],["ニドリーナ",1],
+["ニドクイン",1],["ニドラン♂",1],["ニドリーノ",1],["ニドキング",1],["ピッピ",1],["ピクシー",1],
+["ロコン",1],["キュウコン",1],["プリン",1],["プクリン",1],["ズバット",1],["ゴルバット",1],
+["ナゾノクサ",1],["クサイハナ",1],["ラフレシア",1],["パラス",1],["パラセクト",1],["コンパン",1],
+["モルフォン",1],["ディグダ",1],["ダグトリオ",1],["ニャース",1],["ペルシアン",1],["コダック",1],
+["ゴルダック",1],["マンキー",1],["オコリザル",1],["ガーディ",1],["ウインディ",1],["ニョロモ",1],
+["ニョロゾ",1],["ニョロボン",1],["ケーシィ",1],["ユンゲラー",1],["フーディン",1],["ワンリキー",1],
+["ゴーリキー",1],["カイリキー",1],["マダツボミ",1],["ウツドン",1],["ウツボット",1],["メノクラゲ",1],
+["ドククラゲ",1],["イシツブテ",1],["ゴローン",1],["ゴローニャ",1],["ポニータ",1],["ギャロップ",1],
+["ヤドン",1],["ヤドラン",1],["コイル",1],["レアコイル",1],["カモネギ",1],["ドードー",1],
+["ドードリオ",1],["パウワウ",1],["ジュゴン",1],["ベトベター",1],["ベトベトン",1],["シェルダー",1],
+["パルシェン",1],["ゴース",1],["ゴースト",1],["ゲンガー",1],["イワーク",1],["スリープ",1],
+["スリーパー",1],["クラブ",1],["キングラー",1],["ビリリダマ",1],["マルマイン",1],["タマタマ",1],
+["ナッシー",1],["カラカラ",1],["ガラガラ",1],["サワムラー",1],["エビワラー",1],["ベロリンガ",1],
+["ドガース",1],["マタドガス",1],["サイホーン",1],["サイドン",1],["ラッキー",1],["モンジャラ",1],
+["ガルーラ",1],["タッツー",1],["シードラ",1],["トサキント",1],["アズマオウ",1],["ヒトデマン",1],
+["スターミー",1],["バリヤード",1],["ストライク",1],["ルージュラ",1],["エレブー",1],["ブーバー",1],
+["カイロス",1],["ケンタロス",1],["コイキング",1],["ギャラドス",1],["ラプラス",1],["メタモン",1],
+["イーブイ",1],["シャワーズ",1],["サンダース",1],["ブースター",1],["ポリゴン",1],["オムナイト",1],
+["オムスター",1],["カブト",1],["カブトプス",1],["プテラ",1],["カビゴン",1],["フリーザー",1],
+["サンダー",1],["ファイヤー",1],["ミニリュウ",1],["ハクリュー",1],["カイリュー",1],["ミュウツー",1],
+["ミュウ",1],["チコリータ",2],["ベイリーフ",2],["メガニウム",2],["ヒノアラシ",2],["マグマラシ",2],
+["バクフーン",2],["ワニノコ",2],["アリゲイツ",2],["オーダイル",2],["オタチ",2],["オオタチ",2],
+["ホーホー",2],["ヨルノズク",2],["レディバ",2],["レディアン",2],["イトマル",2],["アリアドス",2],
+["クロバット",2],["チョンチー",2],["ランターン",2],["ピチュー",2],["ピィ",2],["ププリン",2],
+["トゲピー",2],["トゲチック",2],["ネイティ",2],["ネイティオ",2],["メリープ",2],["モココ",2],
+["デンリュウ",2],["キレイハナ",2],["マリル",2],["マリルリ",2],["ウソッキー",2],["ニョロトノ",2],
+["ハネッコ",2],["ポポッコ",2],["ワタッコ",2],["エイパム",2],["ヒマナッツ",2],["キマワリ",2],
+["ヤンヤンマ",2],["ウパー",2],["ヌオー",2],["エーフィ",2],["ブラッキー",2],["ヤミカラス",2],
+["ヤドキング",2],["ムウマ",2],["アンノーン",2],["ソーナンス",2],["キリンリキ",2],["クヌギダマ",2],
+["フォレトス",2],["ノコッチ",2],["グライガー",2],["ハガネール",2],["ブルー",2],["グランブル",2],
+["ハリーセン",2],["ハッサム",2],["ツボツボ",2],["ヘラクロス",2],["ニューラ",2],["ヒメグマ",2],
+["リングマ",2],["マグマッグ",2],["マグカルゴ",2],["ウリムー",2],["イノムー",2],["サニーゴ",2],
+["テッポウオ",2],["オクタン",2],["デリバード",2],["マンタイン",2],["エアームド",2],["デルビル",2],
+["ヘルガー",2],["キングドラ",2],["ゴマゾウ",2],["ドンファン",2],["ポリゴン2",2],["オドシシ",2],
+["ドーブル",2],["バルキー",2],["カポエラー",2],["ムチュール",2],["エレキッド",2],["ブビィ",2],
+["ミルタンク",2],["ハピナス",2],["ライコウ",2],["エンテイ",2],["スイクン",2],["ヨーギラス",2],
+["サナギラス",2],["バンギラス",2],["ルギア",2],["ホウオウ",2],["セレビィ",2],["キモリ",3],
+["ジュプトル",3],["ジュカイン",3],["アチャモ",3],["ワカシャモ",3],["バシャーモ",3],["ミズゴロウ",3],
+["ヌマクロー",3],["ラグラージ",3],["ポチエナ",3],["グラエナ",3],["ジグザグマ",3],["マッスグマ",3],
+["ケムッソ",3],["カラサリス",3],["アゲハント",3],["マユルド",3],["ドクケイル",3],["ハスボー",3],
+["ハスブレロ",3],["ルンパッパ",3],["タネボー",3],["コノハナ",3],["ダーテング",3],["スバメ",3],
+["オオスバメ",3],["キャモメ",3],["ペリッパー",3],["ラルトス",3],["キルリア",3],["サーナイト",3],
+["アメタマ",3],["アメモース",3],["キノココ",3],["キノガッサ",3],["ナマケロ",3],["ヤルキモノ",3],
+["ケッキング",3],["ツチニン",3],["テッカニン",3],["ヌケニン",3],["ゴニョニョ",3],["ドゴーム",3],
+["バクオング",3],["マクノシタ",3],["ハリテヤマ",3],["ルリリ",3],["ノズパス",3],["エネコ",3],
+["エネコロロ",3],["ヤミラミ",3],["クチート",3],["ココドラ",3],["コドラ",3],["ボスゴドラ",3],
+["アサナン",3],["チャーレム",3],["ラクライ",3],["ライボルト",3],["プラスル",3],["マイナン",3],
+["バルビート",3],["イルミーゼ",3],["ロゼリア",3],["ゴクリン",3],["マルノーム",3],["キバニア",3],
+["サメハダー",3],["ホエルコ",3],["ホエルオー",3],["ドンメル",3],["バクーダ",3],["コータス",3],
+["バネブー",3],["ブーピッグ",3],["パッチール",3],["ナックラー",3],["ビブラーバ",3],["フライゴン",3],
+["サボネア",3],["ノクタス",3],["チルット",3],["チルタリス",3],["ザングース",3],["ハブネーク",3],
+["ルナトーン",3],["ソルロック",3],["ドジョッチ",3],["ナマズン",3],["ヘイガニ",3],["シザリガー",3],
+["ヤジロン",3],["ネンドール",3],["リリーラ",3],["ユレイドル",3],["アノプス",3],["アーマルド",3],
+["ヒンバス",3],["ミロカロス",3],["ポワルン",3],["カクレオン",3],["カゲボウズ",3],["ジュペッタ",3],
+["ヨマワル",3],["サマヨール",3],["トロピウス",3],["チリーン",3],["アブソル",3],["ソーナノ",3],
+["ユキワラシ",3],["オニゴーリ",3],["タマザラシ",3],["トドグラー",3],["トドゼルガ",3],["パールル",3],
+["ハンテール",3],["サクラビス",3],["ジーランス",3],["ラブカス",3],["タツベイ",3],["コモルー",3],
+["ボーマンダ",3],["ダンバル",3],["メタング",3],["メタグロス",3],["レジロック",3],["レジアイス",3],
+["レジスチル",3],["ラティアス",3],["ラティオス",3],["カイオーガ",3],["グラードン",3],["レックウザ",3],
+["ジラーチ",3],["デオキシス",3],["ナエトル",4],["ハヤシガメ",4],["ドダイトス",4],["ヒコザル",4],
+["モウカザル",4],["ゴウカザル",4],["ポッチャマ",4],["ポッタイシ",4],["エンペルト",4],["ムックル",4],
+["ムクバード",4],["ムクホーク",4],["ビッパ",4],["ビーダル",4],["コロボーシ",4],["コロトック",4],
+["コリンク",4],["ルクシオ",4],["レントラー",4],["スボミー",4],["ロズレイド",4],["ズガイドス",4],
+["ラムパルド",4],["タテトプス",4],["トリデプス",4],["ミノムッチ",4],["ミノマダム",4],["ガーメイル",4],
+["ミツハニー",4],["ビークイン",4],["パチリス",4],["ブイゼル",4],["フローゼル",4],["チェリンボ",4],
+["チェリム",4],["カラナクシ",4],["トリトドン",4],["エテボース",4],["フワンテ",4],["フワライド",4],
+["ミミロル",4],["ミミロップ",4],["ムウマージ",4],["ドンカラス",4],["ニャルマー",4],["ブニャット",4],
+["リーシャン",4],["スカンプー",4],["スカタンク",4],["ドーミラー",4],["ドータクン",4],["ウソハチ",4],
+["マネネ",4],["ピンプク",4],["ペラップ",4],["ミカルゲ",4],["フカマル",4],["ガバイト",4],
+["ガブリアス",4],["ゴンベ",4],["リオル",4],["ルカリオ",4],["ヒポポタス",4],["カバルドン",4],
+["スコルピ",4],["ドラピオン",4],["グレッグル",4],["ドクロッグ",4],["マスキッパ",4],["ケイコウオ",4],
+["ネオラント",4],["タマンタ",4],["ユキカブリ",4],["ユキノオー",4],["マニューラ",4],["ジバコイル",4],
+["ベロベルト",4],["ドサイドン",4],["モジャンボ",4],["エレキブル",4],["ブーバーン",4],["トゲキッス",4],
+["メガヤンマ",4],["リーフィア",4],["グレイシア",4],["グライオン",4],["マンムー",4],["ポリゴンZ",4],
+["エルレイド",4],["ダイノーズ",4],["ヨノワール",4],["ユキメノコ",4],["ロトム",4],["ユクシー",4],
+["エムリット",4],["アグノム",4],["ディアルガ",4],["パルキア",4],["ヒードラン",4],["レジギガス",4],
+["ギラティナ",4],["クレセリア",4],["フィオネ",4],["マナフィ",4],["ダークライ",4],["シェイミ",4],
+["アルセウス",4],["ビクティニ",5],["ツタージャ",5],["ジャノビー",5],["ジャローダ",5],["ポカブ",5],
+["チャオブー",5],["エンブオー",5],["ミジュマル",5],["フタチマル",5],["ダイケンキ",5],["ミネズミ",5],
+["ミルホッグ",5],["ヨーテリー",5],["ハーデリア",5],["ムーランド",5],["チョロネコ",5],["レパルダス",5],
+["ヤナップ",5],["ヤナッキー",5],["バオップ",5],["バオッキー",5],["ヒヤップ",5],["ヒヤッキー",5],
+["ムンナ",5],["ムシャーナ",5],["マメパト",5],["ハトーボー",5],["ケンホロウ",5],["シママ",5],
+["ゼブライカ",5],["ダンゴロ",5],["ガントル",5],["ギガイアス",5],["コロモリ",5],["ココロモリ",5],
+["モグリュー",5],["ドリュウズ",5],["タブンネ",5],["ドッコラー",5],["ドテッコツ",5],["ローブシン",5],
+["オタマロ",5],["ガマガル",5],["ガマゲロゲ",5],["ナゲキ",5],["ダゲキ",5],["クルミル",5],
+["クルマユ",5],["ハハコモリ",5],["フシデ",5],["ホイーガ",5],["ペンドラー",5],["モンメン",5],
+["エルフーン",5],["チュリネ",5],["ドレディア",5],["バスラオ",5],["メグロコ",5],["ワルビル",5],
+["ワルビアル",5],["ダルマッカ",5],["ヒヒダルマ",5],["マラカッチ",5],["イシズマイ",5],["イワパレス",5],
+["ズルッグ",5],["ズルズキン",5],["シンボラー",5],["デスマス",5],["デスカーン",5],["プロトーガ",5],
+["アバゴーラ",5],["アーケン",5],["アーケオス",5],["ヤブクロン",5],["ダストダス",5],["ゾロア",5],
+["ゾロアーク",5],["チラーミィ",5],["チラチーノ",5],["ゴチム",5],["ゴチミル",5],["ゴチルゼル",5],
+["ユニラン",5],["ダブラン",5],["ランクルス",5],["コアルヒー",5],["スワンナ",5],["バニプッチ",5],
+["バニリッチ",5],["バイバニラ",5],["シキジカ",5],["メブキジカ",5],["エモンガ",5],["カブルモ",5],
+["シュバルゴ",5],["タマゲタケ",5],["モロバレル",5],["プルリル",5],["ブルンゲル",5],["ママンボウ",5],
+["バチュル",5],["デンチュラ",5],["テッシード",5],["ナットレイ",5],["ギアル",5],["ギギアル",5],
+["ギギギアル",5],["シビシラス",5],["シビビール",5],["シビルドン",5],["リグレー",5],["オーベム",5],
+["ヒトモシ",5],["ランプラー",5],["シャンデラ",5],["キバゴ",5],["オノンド",5],["オノノクス",5],
+["クマシュン",5],["ツンベアー",5],["フリージオ",5],["チョボマキ",5],["アギルダー",5],["マッギョ",5],
+["コジョフー",5],["コジョンド",5],["クリムガン",5],["ゴビット",5],["ゴルーグ",5],["コマタナ",5],
+["キリキザン",5],["バッフロン",5],["ワシボン",5],["ウォーグル",5],["バルチャイ",5],["バルジーナ",5],
+["クイタラン",5],["アイアント",5],["モノズ",5],["ジヘッド",5],["サザンドラ",5],["メラルバ",5],
+["ウルガモス",5],["コバルオン",5],["テラキオン",5],["ビリジオン",5],["トルネロス",5],["ボルトロス",5],
+["レシラム",5],["ゼクロム",5],["ランドロス",5],["キュレム",5],["ケルディオ",5],["メロエッタ",5],
+["ゲノセクト",5],["ハリマロン",6],["ハリボーグ",6],["ブリガロン",6],["フォッコ",6],["テールナー",6],
+["マフォクシー",6],["ケロマツ",6],["ゲコガシラ",6],["ゲッコウガ",6],["ホルビー",6],["ホルード",6],
+["ヤヤコマ",6],["ヒノヤコマ",6],["ファイアロー",6],["コフキムシ",6],["コフーライ",6],["ビビヨン",6],
+["シシコ",6],["カエンジシ",6],["フラベベ",6],["フラエッテ",6],["フラージェス",6],["メェークル",6],
+["ゴーゴート",6],["ヤンチャム",6],["ゴロンダ",6],["トリミアン",6],["ニャスパー",6],["ニャオニクス",6],
+["ヒトツキ",6],["ニダンギル",6],["ギルガルド",6],["シュシュプ",6],["フレフワン",6],["ペロッパフ",6],
+["ペロリーム",6],["マーイーカ",6],["カラマネロ",6],["カメテテ",6],["ガメノデス",6],["クズモー",6],
+["ドラミドロ",6],["ウデッポウ",6],["ブロスター",6],["エリキテル",6],["エレザード",6],["チゴラス",6],
+["ガチゴラス",6],["アマルス",6],["アマルルガ",6],["ニンフィア",6],["ルチャブル",6],["デデンネ",6],
+["メレシー",6],["ヌメラ",6],["ヌメイル",6],["ヌメルゴン",6],["クレッフィ",6],["ボクレー",6],
+["オーロット",6],["バケッチャ",6],["パンプジン",6],["カチコール",6],["クレベース",6],["オンバット",6],
+["オンバーン",6],["ゼルネアス",6],["イベルタル",6],["ジガルデ",6],["ディアンシー",6],["フーパ",6],
+["ボルケニオン",6],["モクロー",7],["フクスロー",7],["ジュナイパー",7],["ニャビー",7],["ニャヒート",7],
+["ガオガエン",7],["アシマリ",7],["オシャマリ",7],["アシレーヌ",7],["ツツケラ",7],["ケララッパ",7],
+["ドデカバシ",7],["ヤングース",7],["デカグース",7],["アゴジムシ",7],["デンヂムシ",7],["クワガノン",7],
+["マケンカニ",7],["ケケンカニ",7],["オドリドリ",7],["アブリー",7],["アブリボン",7],["イワンコ",7],
+["ルガルガン",7],["ヨワシ",7],["ヒドイデ",7],["ドヒドイデ",7],["ドロバンコ",7],["バンバドロ",7],
+["シズクモ",7],["オニシズクモ",7],["カリキリ",7],["ラランテス",7],["ネマシュ",7],["マシェード",7],
+["ヤトウモリ",7],["エンニュート",7],["ヌイコグマ",7],["キテルグマ",7],["アマカジ",7],["アママイコ",7],
+["アマージョ",7],["キュワワー",7],["ヤレユータン",7],["ナゲツケサル",7],["コソクムシ",7],["グソクムシャ",7],
+["スナバァ",7],["シロデスナ",7],["ナマコブシ",7],["タイプ：ヌル",7],["シルヴァディ",7],["メテノ",7],
+["ネッコアラ",7],["バクガメス",7],["トゲデマル",7],["ミミッキュ",7],["ハギギシリ",7],["ジジーロン",7],
+["ダダリン",7],["ジャラコ",7],["ジャランゴ",7],["ジャラランガ",7],["カプ・コケコ",7],["カプ・テテフ",7],
+["カプ・ブルル",7],["カプ・レヒレ",7],["コスモッグ",7],["コスモウム",7],["ソルガレオ",7],["ルナアーラ",7],
+["ウツロイド",7],["マッシブーン",7],["フェローチェ",7],["デンジュモク",7],["テッカグヤ",7],["カミツルギ",7],
+["アクジキング",7],["ネクロズマ",7],["マギアナ",7],["マーシャドー",7],["ベベノム",7],["アーゴヨン",7],
+["ツンデツンデ",7],["ズガドーン",7],["ゼラオラ",7],["メルタン",7],["メルメタル",7],["サルノリ",8],
+["バチンキー",8],["ゴリランダー",8],["ヒバニー",8],["ラビフット",8],["エースバーン",8],["メッソン",8],
+["ジメレオン",8],["インテレオン",8],["ホシガリス",8],["ヨクバリス",8],["ココガラ",8],["アオガラス",8],
+["アーマーガア",8],["サッチムシ",8],["レドームシ",8],["イオルブ",8],["クスネ",8],["フォクスライ",8],
+["ヒメンカ",8],["ワタシラガ",8],["ウールー",8],["バイウールー",8],["カムカメ",8],["カジリガメ",8],
+["ワンパチ",8],["パルスワン",8],["タンドン",8],["トロッゴン",8],["セキタンザン",8],["カジッチュ",8],
+["アップリュー",8],["タルップル",8],["スナヘビ",8],["サダイジャ",8],["ウッウ",8],["サシカマス",8],
+["カマスジョー",8],["エレズン",8],["ストリンダー",8],["ヤクデ",8],["マルヤクデ",8],["タタッコ",8],
+["オトスパス",8],["ヤバチャ",8],["ポットデス",8],["ミブリム",8],["テブリム",8],["ブリムオン",8],
+["ベロバー",8],["ギモー",8],["オーロンゲ",8],["タチフサグマ",8],["ニャイキング",8],["サニゴーン",8],
+["ネギガナイト",8],["バリコオル",8],["デスバーン",8],["マホミル",8],["マホイップ",8],["タイレーツ",8],
+["バチンウニ",8],["ユキハミ",8],["モスノウ",8],["イシヘンジン",8],["コオリッポ",8],["イエッサン",8],
+["モルペコ",8],["ゾウドウ",8],["ダイオウドウ",8],["パッチラゴン",8],["パッチルドン",8],["ウオノラゴン",8],
+["ウオチルドン",8],["ジュラルドン",8],["ドラメシヤ",8],["ドロンチ",8],["ドラパルト",8],["ザシアン",8],
+["ザマゼンタ",8],["ムゲンダイナ",8],["ダクマ",8],["ウーラオス",8],["ザルード",8],["レジエレキ",8],
+["レジドラゴ",8],["ブリザポス",8],["レイスポス",8],["バドレックス",8],["アヤシシ","hisui"],["バサギリ","hisui"],
+["ガチグマ","hisui"],["イダイトウ","hisui"],["オオニューラ","hisui"],["ハリーマン","hisui"],["ラブトロス","hisui"],["ニャオハ",9],
+["ニャローテ",9],["マスカーニャ",9],["ホゲータ",9],["アチゲータ",9],["ラウドボーン",9],["クワッス",9],
+["ウェルカモ",9],["ウェーニバル",9],["グルトン",9],["パフュートン",9],["タマンチュラ",9],["ワナイダー",9],
+["マメバッタ",9],["エクスレッグ",9],["パモ",9],["パモット",9],["パーモット",9],["ワッカネズミ",9],
+["イッカネズミ",9],["パピモッチ",9],["バウッツェル",9],["ミニーブ",9],["オリーニョ",9],["オリーヴァ",9],
+["イキリンコ",9],["コジオ",9],["ジオヅム",9],["キョジオーン",9],["カルボウ",9],["グレンアルマ",9],
+["ソウブレイズ",9],["ズピカ",9],["ハラバリー",9],["カイデン",9],["タイカイデン",9],["オラチフ",9],
+["マフィティフ",9],["シルシュルー",9],["タギングル",9],["アノクサ",9],["アノホラグサ",9],["ノノクラゲ",9],
+["リククラゲ",9],["ガケガニ",9],["カプサイジ",9],["スコヴィラン",9],["シガロコ",9],["ベラカス",9],
+["ヒラヒナ",9],["クエスパトラ",9],["カヌチャン",9],["ナカヌチャン",9],["デカヌチャン",9],["ウミディグダ",9],
+["ウミトリオ",9],["オトシドリ",9],["ナミイルカ",9],["イルカマン",9],["ブロロン",9],["ブロロローム",9],
+["モトトカゲ",9],["ミミズズ",9],["キラーメ",9],["キラフロル",9],["ボチ",9],["ハカドッグ",9],
+["カラミンゴ",9],["アルクジラ",9],["ハルクジラ",9],["ミガルーサ",9],["ヘイラッシャ",9],["シャリタツ",9],
+["コノヨザル",9],["ドオー",9],["リキキリン",9],["ノココッチ",9],["ドドゲザン",9],["イダイナキバ",9],
+["サケブシッポ",9],["アラブルタケ",9],["ハバタクカミ",9],["チヲハウハネ",9],["スナノケガワ",9],["テツノワダチ",9],
+["テツノツツミ",9],["テツノカイナ",9],["テツノコウベ",9],["テツノドクガ",9],["テツノイバラ",9],["セビエ",9],
+["セゴール",9],["セグレイブ",9],["コレクレー",9],["サーフゴー",9],["チオンジェン",9],["パオジアン",9],
+["ディンルー",9],["イーユイ",9],["トドロクツキ",9],["テツノブジン",9],["コライドン",9],["ミライドン",9],
+["ウネルミナモ",9],["テツノイサハ",9],["カミッチュ",9],["チャデス",9],["ヤバソチャ",9],["イイネイヌ",9],
+["マシマシラ",9],["キチキギス",9],["オーガポン",9],["ブリジュラス",9],["カミツオロチ",9],["ウガツホムラ",9],
+["タケルライコ",9],["テツノイワオ",9],["テツノカシラ",9],["テラパゴス",9],["モモワロウ",9]
+];
+
+const PEER_PREFIX="pokespell-v1-";
+const MIN_PLAYERS=2,MAX_PLAYERS=6,MAX_GUESSES=10;
+const DISCONNECT_GRACE_MS=30000;
+const REVEAL_STEP_MS=220; /* 1文字ずつめくる間隔（元ゲームと同じ） */
+const REGIONS=[
+  {gen:"all",label:"全国"},{gen:1,label:"カントー"},{gen:2,label:"ジョウト"},
+  {gen:3,label:"ホウエン"},{gen:4,label:"シンオウ"},{gen:5,label:"イッシュ"},
+  {gen:6,label:"カロス"},{gen:7,label:"アローラ"},{gen:8,label:"ガラル・ヒスイ"},
+  {gen:9,label:"パルデア"}
+];
+/* キーボード配列（元ゲームのnormalRows／specialRowsそのまま。
+   画面では「通常」と「濁点・小文字」を切り替えて出す） */
+const KB_NORMAL=[
+  ["ア","カ","サ","タ","ナ","ハ","マ","ヤ","ラ","ワ"],
+  ["イ","キ","シ","チ","ニ","ヒ","ミ","","リ","ヲ"],
+  ["ウ","ク","ス","ツ","ヌ","フ","ム","ユ","ル","ン"],
+  ["エ","ケ","セ","テ","ネ","ヘ","メ","","レ",""],
+  ["オ","コ","ソ","ト","ノ","ホ","モ","ヨ","ロ","ー"]
+];
+const KB_SPECIAL=[
+  ["ァ","ガ","ザ","ダ","","バ","パ","ャ","","♀"],
+  ["ィ","ギ","ジ","ヂ","","ビ","ピ","","","♂"],
+  ["ゥ","グ","ズ","ヅ","ッ","ブ","プ","ュ","ヴ",""],
+  ["ェ","ゲ","ゼ","デ","","ベ","ペ","","・","2"],
+  ["ォ","ゴ","ゾ","ド","","ボ","ポ","ョ","：","Z"]
+];
+function defaultSettings(){
+  return {mode:"versus",spell:"normal",regions:["all"],target:3,questions:10,
+    timeLimit:0,starterRule:"random"};
+}
+const myId="p"+Math.random().toString(36).slice(2,10);
+let mode="home"; /* home | online */
+let phase="home"; /* home | lobby | play | result | end */
+let players=[],roomCode="------",myName="あなた";
+let audioCtx=null,seOn=true,lastTick=99;
+let peer=null,hostConn=null,conns={},roomState=null,hostGame=null,publicGame=null,isHost=false;
+let entryBusy=false,reconnecting=false,reconnectTimer=null,reconnectTries=0;
+let hostMigrating=false,takeoverTimer=null;
+let hostTickTimer=null,countdownTimer=null,cpuTimer=null,cpuTimerKey="";
+let draft="",kbGroup="normal",pendingWord=null;
+let backupGame=null; /* 後継者だけが受け取るホスト移行用の控え（答え含む） */
+let resultSeKey=null,endSeGameSeq=null,startSeKey=null,flipSeKey="";
+let endAppliedAt=0,lastMobile=window.innerWidth<=640;
+const $=id=>document.getElementById(id);
+const clone=o=>JSON.parse(JSON.stringify(o));
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function chars(s){return [...String(s)]}
+function myDeco(){try{return (window.HubAvatar&&HubAvatar.myDeco)?HubAvatar.myDeco():null}catch(e){return null}}
+function sanitizeDeco(d){try{return (window.Deco&&Deco.sanitizeEquip)?Deco.sanitizeEquip(d):null}catch(e){return null}}
+function paw(color,name){return '<span class="avatar" style="background:'+color+'">'+esc((name||"?").charAt(0))+"</span>"}
+function playerIcon(p,size){
+  if(p&&p.cpu)return paw(p.color||"#46536a",p.name);
+  try{if(window.HubAvatar&&HubAvatar.html)return HubAvatar.html(p||{name:"?"},size,"#4361ee")}catch(e){}
+  return paw("#4361ee",p?p.name:"?");
+}
+
+/* ===== ロゴ（A案タイルフリップ） ===== */
+const LOGO_LETTERS="PokeSpell".split("");
+const LOGO_COLORS=["#2e9e57","#d9a514","#46536a","#2e9e57","#d9a514","#2e9e57","#46536a","#d9a514","#2e9e57"];
+function buildLogoTiles(){
+  return '<div class="logo-tiles">'+LOGO_LETTERS.map((ch,i)=>
+    '<span class="lt'+(i===4?" gap":"")+'" style="--i:'+i+";--c:"+LOGO_COLORS[i]+'">'+ch.toUpperCase()+"</span>"
+  ).join("")+"</div>";
+}
+
+/* ===== SE ===== */
+function ensureAudio(){if(!audioCtx){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(audioCtx&&audioCtx.state==="suspended")audioCtx.resume()}
+function tone(freq,dur,type,vol,delay,slideTo){if(!seOn||!audioCtx)return;
+  const t=audioCtx.currentTime+(delay||0);
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type=type||"sine";o.frequency.setValueAtTime(freq,t);
+  if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.14,t+0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+dur+0.05)}
+function se(name){ensureAudio();if(!seOn)return;
+  if(name==="click")tone(700,0.07,"triangle",0.08);
+  else if(name==="key")tone(880,0.05,"triangle",0.06);
+  else if(name==="start"){tone(523,0.12,"triangle",0.13);tone(784,0.18,"triangle",0.13,0.1)}
+  else if(name==="submit")tone(660,0.09,"sine",0.11,0,990);
+  else if(name==="flipCorrect")tone(1047,0.12,"triangle",0.13);
+  else if(name==="flipPresent")tone(784,0.1,"triangle",0.11);
+  else if(name==="flipAbsent")tone(392,0.09,"triangle",0.08);
+  else if(name==="tick")tone(1050,0.07,"square",0.06);
+  else if(name==="timeout"){tone(392,0.16,"triangle",0.12);tone(311,0.24,"triangle",0.12,0.15)}
+  else if(name==="win"){[784,1047,1319].forEach((f,i)=>tone(f,0.24,"triangle",0.15,i*0.11))}
+  else if(name==="lose"){[330,262,196].forEach((f,i)=>tone(f,0.24,"triangle",0.11,i*0.16))}
+  else if(name==="finish"){[523,659,784,1047].forEach((f,i)=>tone(f,0.3,"triangle",0.14,i*0.13))}
+}
+function toggleSE(){seOn=!seOn;const b=$("btn-sound");b.classList.toggle("off",!seOn);
+  b.setAttribute("aria-pressed",seOn);b.title=seOn?"効果音 ON":"効果音 OFF";
+  toast(seOn?"効果音 ON":"効果音 OFF");if(seOn)se("click")}
+
+/* ===== 出題プール・判定 ===== */
+function poolEntries(settings){
+  const regions=settings.regions&&settings.regions.length?settings.regions:["all"];
+  const all=regions.includes("all");
+  return P.map((p,i)=>({name:p[0],gen:p[1],dex:i+1}))
+    .filter(e=>all||regions.includes(e.gen)||(regions.includes(8)&&e.gen==="hisui"))
+    .filter(e=>settings.spell==="normal"?chars(e.name).length===5
+      :(chars(e.name).length>=2&&chars(e.name).length<=6));
+}
+function poolNames(settings){return poolEntries(settings).map(e=>e.name)}
+function regionLabel(settings){
+  const regions=settings.regions&&settings.regions.length?settings.regions:["all"];
+  if(regions.includes("all"))return "全国";
+  return REGIONS.filter(r=>regions.includes(r.gen)).map(r=>r.label).join("・");
+}
+/* 緑（位置一致）→黄（残り文字に含む）→灰。重複文字は個数まで（元ゲームと同じ） */
+function judgeColors(guess,answer){
+  const g=chars(guess),a=chars(answer),remaining=a.slice();
+  const colors=Array(g.length).fill("absent");
+  for(let i=0;i<g.length;i++)if(i<a.length&&g[i]===a[i]){colors[i]="correct";remaining[i]=null}
+  for(let i=0;i<g.length;i++)if(colors[i]!=="correct"){
+    const j=remaining.indexOf(g[i]);
+    if(j!==-1){colors[i]="present";remaining[j]=null}
+  }
+  return colors;
+}
+function boardCols(settings){return settings.spell==="normal"?5:6}
+function inputLimit(settings){return settings.spell==="normal"?5:6}
+
+/* ===== 画面共通 ===== */
+function toast(msg){const t=$("toast");if(!t)return;t.textContent=msg;t.style.opacity=1;
+  clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,2600)}
+function showScreen(id){
+  ["screen-home","screen-lobby","screen-game"].forEach(x=>$(x).hidden=x!==id);
+  $("stage").hidden=id!=="screen-home";
+  syncHub();
+}
+function syncHub(){
+  document.body.classList.toggle("in-game",phase==="play"||phase==="result");
+  checkLogoOverlap();
+}
+function checkLogoOverlap(){
+  const stage=$("stage"),logo=$("hubGameLogo"),tl=$("hubTopLeft");
+  if(!logo||!tl)return;
+  if(!stage||stage.hidden){logo.classList.remove("hub-logo-hidden");tl.classList.remove("hub-logo-overlap");return}
+  const r=$("logo").getBoundingClientRect();
+  const overlap=r.top<64&&r.left<210;
+  logo.classList.toggle("hub-logo-hidden",overlap);
+  tl.classList.toggle("hub-logo-overlap",overlap);
+}
+window.addEventListener("resize",()=>{
+  checkLogoOverlap();
+  const m=window.innerWidth<=640;
+  if(m!==lastMobile){lastMobile=m;if(mode==="online"&&roomState)renderOnline()}
+});
+function launchConfetti(){
+  const box=document.createElement("div");box.className="confetti";
+  const colors=["#2e9e57","#d9a514","#ffd23f","#6aa8d8","#e58aa5","#9a7fc9"];
+  for(let i=0;i<90;i++){const el=document.createElement("i");
+    const size=6+Math.random()*7;
+    el.style.left=(Math.random()*100)+"vw";el.style.width=size+"px";el.style.height=(size*0.45)+"px";
+    el.style.background=colors[i%colors.length];
+    el.style.animationDuration=(1.7+Math.random()*1.3)+"s";
+    el.style.animationDelay=(Math.random()*0.45)+"s";
+    box.appendChild(el)}
+  document.body.appendChild(box);setTimeout(()=>box.remove(),3600);
+}
+
+/* ===== タイトル（入室） ===== */
+function title(msg){
+  mode="home";phase="home";stopCountdown();
+  players=[];draft="";pendingWord=null;
+  showScreen("screen-home");
+  $("screen-home").innerHTML='<div class="card">'
+    +'<label class="field-label" for="my-name">名前</label>'
+    +'<input type="text" id="my-name" maxlength="12" placeholder="例：はなこ" autocomplete="off" value="'+esc(myName==="あなた"?"":myName)+'">'
+    +'<div class="entry-grid">'
+    +'<div class="entry-panel create"><h2 class="entry-title">部屋を作る</h2><p class="entry-desc">部屋を作って、コードを友達に渡そう</p>'
+    +'<button class="btn btn-green btn-block" id="btn-create" onclick="createRoom()">部屋を作る</button></div>'
+    +'<div class="entry-panel join"><h2 class="entry-title">友達の部屋に入る</h2><p class="entry-desc">教えてもらった6文字のコードを入力</p>'
+    +'<div class="form-row"><div class="grow"><input type="text" id="join-code" class="code-input" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>'
+    +'<button class="btn btn-blue" id="btn-join" onclick="joinRoom()">入る</button></div></div></div>'
+    +'<p class="error-text" id="home-error"'+(msg?"":" hidden")+">"+esc(msg||"")+"</p>"
+    +'<section class="rules" aria-label="遊び方"><h2>遊び方</h2><ol>'
+    +'<li><i style="--c:#2e9e57"></i>隠れたポケモンの名前を、色を手がかりに当てよう</li>'
+    +'<li><i style="--c:#d9a514"></i>緑は文字も場所も正解、黄は文字だけ正解、灰はなし</li>'
+    +'<li><i style="--c:#46536a"></i>順番に答えて、正解した人がポイント獲得</li>'
+    +"</ol></section></div>";
+  const inp=$("my-name");
+  inp.addEventListener("input",()=>{myName=inp.value.trim().slice(0,12)||"あなた";syncHub()});
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)createRoom()});
+  const code=$("join-code");
+  code.addEventListener("input",()=>{code.value=code.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6)});
+  code.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing)joinRoom()});
+  try{HubAvatar.applyLoginName("my-name")}catch(e){}
+  if(inp.value.trim())myName=inp.value.trim().slice(0,12);
+  setEntryBusy(false);
+  syncHub();
+}
+function homeError(msg){
+  const e=$("home-error");if(!e)return;
+  e.hidden=!msg;e.textContent=msg||"";
+}
+function readName(requireOnline){
+  const inp=$("my-name");
+  const v=inp?inp.value.trim().slice(0,12):"";
+  if(!v){
+    if(requireOnline){homeError("名前を入力してね");if(inp)inp.focus();return false}
+    myName="あなた";return true;
+  }
+  myName=v;homeError("");
+  try{HubAvatar.setName(myName)}catch(e){}
+  return true;
+}
+function setEntryBusy(on,label){
+  entryBusy=on;
+  const c=$("btn-create"),j=$("btn-join");
+  if(c){c.disabled=on;c.textContent=on?(label||"処理中…"):"部屋を作る"}
+  if(j){j.disabled=on;j.textContent=on?"接続中…":"入る"}
+}
+function copyCode(){
+  se("click");
+  const done=ok=>toast(ok?"部屋コードをコピーしました":"コピーできませんでした。コードは "+roomCode+" です");
+  const fallback=()=>{
+    try{
+      const ta=document.createElement("textarea");
+      ta.value=roomCode;ta.style.position="fixed";ta.style.opacity="0";
+      document.body.appendChild(ta);ta.select();
+      const ok=document.execCommand("copy");
+      ta.remove();done(ok);
+    }catch(e){done(false)}
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(roomCode).then(()=>done(true)).catch(fallback);
+  }else fallback();
+}
+
+/* ============================================================
+   CPU（テスト専用として分離しやすい形）
+   公開時にCPUを外す場合は CPU_ENABLED を false にするだけで、
+   ロビーのCPU追加UIが出なくなる（CPUの思考・進行コードは
+   この区画と hostSubmitGuess 経由の呼び出しだけに閉じている）。
+   思考ロジックは元ゲーム（POKEMONIA）の chooseCpuGuess 系を移植。
+   ============================================================ */
+const CPU_ENABLED=true;
+const CPU_DIFFICULTIES=[
+  {id:"easy",label:"EASY"},{id:"normal",label:"NORMAL"},
+  {id:"hard",label:"HARD"},{id:"expert",label:"EXPERT"}
+];
+const CPU_COLORS=["#46536a","#7a5ea8","#b05a7a","#4a7a8c","#8c6a3a"];
+let cpuDifficultyDraft="normal",cpuSeq=0;
+function cpuDelay(difficulty){return difficulty==="expert"?1100:difficulty==="hard"?950:difficulty==="normal"?850:650}
+function cpuDifficultyLabel(id){
+  const d=CPU_DIFFICULTIES.find(x=>x.id===id);return d?d.label:"NORMAL";
+}
+/* 全員の回答と色ヒントを使い、正解として成立する候補だけを残す。
+   All-starでは正解の文字数をCPUにも知らせない（2〜6文字すべて候補）。 */
+function cpuPossibleAnswers(candidates,guesses){
+  return candidates.filter(candidate=>
+    guesses.every(g=>judgeColors(g.word,candidate).join(",")===g.colors.join(",")));
+}
+/* 既知の色ヒントを破らない「調査回答」だけを通す（緑固定・黄の位置・灰の個数制限） */
+function cpuGuessRespectsClues(name,guesses){
+  const nameChars=chars(name);
+  const fixed=new Map(),minCounts=new Map(),maxCounts=new Map(),yellowPositions=new Map();
+  for(const row of guesses){
+    const word=chars(row.word),colors=row.colors;
+    const positive=new Map(),gray=new Map(),yellowByChar=new Map();
+    for(let i=0;i<word.length;i++){
+      const ch=word[i],color=colors[i];
+      if(color==="correct"){
+        if(fixed.has(i)&&fixed.get(i)!==ch)return false;
+        fixed.set(i,ch);positive.set(ch,(positive.get(ch)||0)+1);
+      }else if(color==="present"){
+        positive.set(ch,(positive.get(ch)||0)+1);
+        if(!yellowByChar.has(ch))yellowByChar.set(ch,new Set());
+        yellowByChar.get(ch).add(i);
+      }else{
+        gray.set(ch,(gray.get(ch)||0)+1);
+      }
+    }
+    for(const [ch,count] of positive.entries())
+      minCounts.set(ch,Math.max(minCounts.get(ch)||0,count));
+    for(const [ch,count] of gray.entries()){
+      if(positive.has(ch))maxCounts.set(ch,Math.min(maxCounts.has(ch)?maxCounts.get(ch):Infinity,positive.get(ch)));
+      else maxCounts.set(ch,0);
+    }
+    for(const [ch,positions] of yellowByChar.entries()){
+      if(!yellowPositions.has(ch))yellowPositions.set(ch,new Set());
+      positions.forEach(i=>yellowPositions.get(ch).add(i));
+    }
+  }
+  for(const [i,ch] of fixed.entries())if(nameChars[i]!==ch)return false;
+  const counts=new Map();nameChars.forEach(ch=>counts.set(ch,(counts.get(ch)||0)+1));
+  for(const [ch,count] of minCounts.entries())if((counts.get(ch)||0)<count)return false;
+  for(const [ch,count] of maxCounts.entries())if((counts.get(ch)||0)>count)return false;
+  for(const [ch,positions] of yellowPositions.entries()){
+    let usable=0;
+    nameChars.forEach((value,i)=>{if(value===ch&&!positions.has(i))usable++});
+    const required=guesses.reduce((best,row)=>{
+      let n=0;const w=chars(row.word);
+      for(let i=0;i<w.length;i++)if(w[i]===ch&&row.colors[i]==="present")n++;
+      return Math.max(best,n);
+    },0);
+    if(usable<required)return false;
+  }
+  return true;
+}
+function cpuRandom(items){return items.length?items[Math.floor(Math.random()*items.length)]:null}
+function cpuPickWeighted(items,weights){
+  const total=weights.reduce((a,b)=>a+b,0);let roll=Math.random()*total;
+  for(let i=0;i<items.length;i++){roll-=weights[i];if(roll<=0)return items[i]}
+  return items[items.length-1];
+}
+/* ctx: {poolNames, guesses:[{word,colors,pid}], myPid, playerCount} */
+function chooseCpuGuess(difficulty,ctx){
+  const guesses=ctx.guesses;
+  const usedWords=new Set(guesses.map(g=>g.word));
+  const allLegal=ctx.poolNames.filter(name=>!usedWords.has(name));
+  if(!allLegal.length)return null;
+  const possible=cpuPossibleAnswers(ctx.poolNames,guesses);
+  if(!possible.length)return cpuRandom(allLegal);
+  const possibleAvailable=possible.filter(name=>allLegal.includes(name));
+  const possibleSet=new Set(possible);
+  const totalGreen=guesses.reduce((sum,row)=>sum+row.colors.filter(c=>c==="correct").length,0);
+  const totalYellow=guesses.reduce((sum,row)=>sum+row.colors.filter(c=>c==="present").length,0);
+  const usedChars=new Set(guesses.flatMap(g=>chars(g.word)));
+  const otherUsedChars=new Set(
+    guesses.filter(g=>g.pid!==ctx.myPid).flatMap(g=>chars(g.word)));
+  const pickCandidate=()=>cpuRandom(possibleAvailable)||cpuRandom(allLegal);
+  const pickRandom=()=>cpuRandom(allLegal);
+  const applyEfficiency=(items,inefficientRate)=>{
+    if(!items.length)return null;
+    const inefficient=items.filter(name=>{
+      const cs=chars(name);
+      return new Set(cs).size<cs.length||cs.some(ch=>usedChars.has(ch));
+    });
+    const efficient=items.filter(name=>!inefficient.includes(name));
+    const pool=Math.random()<inefficientRate
+      ?(inefficient.length?inefficient:items):(efficient.length?efficient:items);
+    return cpuRandom(pool);
+  };
+  const pickOtherUsed=rate=>{
+    const matching=allLegal.filter(name=>chars(name).some(ch=>otherUsedChars.has(ch)));
+    return applyEfficiency(matching.length?matching:allLegal,rate)||cpuRandom(allLegal);
+  };
+  const pickOtherUnused=rate=>{
+    const matching=allLegal.filter(name=>!chars(name).some(ch=>otherUsedChars.has(ch)));
+    return applyEfficiency(matching.length?matching:allLegal,rate)||cpuRandom(allLegal);
+  };
+  const pickMisguided=()=>{
+    const violates=allLegal.filter(name=>!cpuGuessRespectsClues(name,guesses));
+    if(violates.length)return cpuRandom(violates);
+    const poor=allLegal.filter(name=>{
+      const cs=chars(name);
+      return new Set(cs).size<cs.length||cs.some(ch=>usedChars.has(ch));
+    });
+    return cpuRandom(poor.length?poor:allLegal);
+  };
+  const waitGuess=()=>{
+    const nonCandidates=allLegal.filter(name=>!possibleSet.has(name));
+    const base=nonCandidates.length?nonCandidates:allLegal;
+    const clueRespecting=base.filter(name=>cpuGuessRespectsClues(name,guesses));
+    const pool=clueRespecting.length?clueRespecting:base;
+    const scored=pool.map(name=>({name,
+      score:chars(name).filter(ch=>usedChars.has(ch)).length
+        +(chars(name).length-new Set(chars(name)).size)}));
+    const best=Math.max(...scored.map(item=>item.score));
+    const choices=scored.filter(item=>item.score===best&&item.score>0).map(item=>item.name);
+    return cpuRandom(choices);
+  };
+  const canTakeAnotherTurn=guesses.length+ctx.playerCount<MAX_GUESSES;
+  const waitAvailable=possibleAvailable.length>1&&canTakeAnotherTurn&&!!waitGuess();
+  const everyday=(used,unused,random,ineff)=>{
+    const action=cpuPickWeighted(["used","unused","random"],[used,unused,random]);
+    if(action==="used")return pickOtherUsed(ineff);
+    if(action==="unused")return pickOtherUnused(ineff);
+    return applyEfficiency(allLegal,ineff)||cpuRandom(allLegal);
+  };
+  const hunt=(candidate,random,misguided)=>{
+    const action=cpuPickWeighted(["candidate","random","misguided"],[candidate,random,misguided]);
+    if(action==="candidate")return pickCandidate();
+    if(action==="random")return pickRandom();
+    return pickMisguided();
+  };
+  const hardHunt=(candidate,random,misguided,wait)=>{
+    const labels=["candidate","random","misguided"],weights=[candidate,random,misguided];
+    if(waitAvailable){labels.push("wait");weights.push(wait)}
+    const action=cpuPickWeighted(labels,weights);
+    if(action==="candidate")return pickCandidate();
+    if(action==="random")return pickRandom();
+    if(action==="misguided")return pickMisguided();
+    return waitGuess()||pickRandom();
+  };
+  /* 強さは緑・黄の累計で候補を狙う確率を上げる方式（元ゲームと同じ） */
+  if(difficulty==="easy"){
+    if((totalYellow>=2&&totalGreen>=4)||(totalYellow>=4&&totalGreen>=2)||(totalYellow>=3&&totalGreen>=3))
+      return hunt(30,40,30);
+    if(totalYellow>=3||totalGreen>=2)return hunt(10,40,50);
+    return everyday(70,20,10,0.70);
+  }
+  if(difficulty==="normal"){
+    if(totalYellow>=3||totalGreen>=3||(totalYellow>=4&&totalGreen>=2))return hunt(30,30,40);
+    if(totalYellow>=2||totalGreen>=2)return hunt(20,40,40);
+    return everyday(50,20,30,0.50);
+  }
+  if(difficulty==="hard"){
+    if(totalYellow>=3||totalGreen>=2||(totalYellow>=2&&totalGreen>=2))return hardHunt(75,15,10,0);
+    if(totalYellow>=2||totalGreen>=1)return hardHunt(65,20,5,10);
+    return everyday(25,50,25,0.25);
+  }
+  /* EXPERT: 候補1件なら即答 */
+  if(possibleAvailable.length===1)return possibleAvailable[0];
+  if(totalYellow>=2||totalGreen>=2){
+    const labels=["candidate"],weights=[90];
+    if(waitAvailable){labels.push("wait");weights.push(10)}
+    return cpuPickWeighted(labels,weights)==="wait"?(waitGuess()||pickCandidate()):pickCandidate();
+  }
+  if(totalYellow>=1||totalGreen>=1){
+    const labels=["candidate","random"],weights=[70,5];
+    if(waitAvailable){labels.push("wait");weights.push(25)}
+    const action=cpuPickWeighted(labels,weights);
+    if(action==="wait")return waitGuess()||pickCandidate();
+    if(action==="random")return pickRandom();
+    return pickCandidate();
+  }
+  return everyday(5,60,35,0.05);
+}
+
+/* ===== ロビー ===== */
+function segButtons(key,options,current){
+  return '<span class="segmented">'+options.map(o=>
+    '<button type="button" class="'+(String(current)===String(o.value)?"on":"")+'"'
+    +(isHost?' onclick="setSetting(\''+key+"','"+o.value+'\')"':" disabled")
+    +">"+esc(o.label)+"</button>").join("")+"</span>";
+}
+function settingRow(label,inner){
+  return '<div class="setting-row"><span class="setting-label">'+label+"</span>"+inner+"</div>";
+}
+function settingsHTML(s){
+  let html='<div class="lobby-settings"><h3>設定</h3>';
+  html+=settingRow("モード",segButtons("mode",[
+    {value:"versus",label:"対戦"},{value:"coop",label:"協力"}],s.mode));
+  html+=settingRow("出題",segButtons("spell",[
+    {value:"normal",label:"Normal（5文字）"},{value:"all",label:"All-star（2〜6文字）"}],s.spell));
+  html+='<div class="setting-row region-row"><span class="setting-label">地方</span><span class="segmented">'
+    +REGIONS.map(r=>{
+      const on=s.regions.includes(r.gen);
+      return '<button type="button" class="'+(on?"on":"")+'"'
+        +(isHost?' onclick="toggleRegion(\''+r.gen+'\')"':" disabled")
+        +">"+esc(r.label)+"</button>";
+    }).join("")+"</span></div>";
+  if(s.mode==="versus"){
+    html+=settingRow("目標ポイント",segButtons("target",
+      [1,3,5,10].map(v=>({value:v,label:v+"点"})),s.target));
+  }else{
+    html+=settingRow("問題数",segButtons("questions",
+      [5,10,15,20].map(v=>({value:v,label:v+"問"})),s.questions));
+  }
+  html+=settingRow("制限時間",segButtons("timeLimit",[
+    {value:0,label:"なし"},{value:60,label:"1分"},{value:120,label:"2分"},{value:180,label:"3分"}],s.timeLimit));
+  html+=settingRow("開始者",segButtons("starterRule",[
+    {value:"random",label:"ランダム"},{value:"winner",label:"前正解者"},
+    {value:"next",label:"前正解者の次"}],s.starterRule));
+  const poolCount=poolEntries(s).length;
+  html+='<p class="setting-note">'
+    +(s.mode==="versus"
+      ?"同じ盤面を順番に回答。正解した人が+1点、先に"+s.target+"点取った人の勝ち。"
+      :"みんなで同じ盤面。"+s.questions+"問中、何問クリアできるか挑戦。")
+    +"<br>"+esc(regionLabel(s))+"・"+(s.spell==="normal"?"5文字":"2〜6文字（文字数は秘密）")
+    +"のポケモン"+poolCount+"匹から出題。1問につき合計"+MAX_GUESSES+"回まで回答できる。"
+    +(s.timeLimit?"制限時間は1人"+(s.timeLimit/60)+"分（時間切れはパス、回答回数は減らない）。":"")
+    +"</p></div>";
+  return html;
+}
+function memberRows(list,hostId){
+  return list.map(p=>{
+    const st=!p.cpu&&!p.online?'<span class="m-status">接続切れ</span>'
+      :!p.cpu&&p.gachaOpen?'<span class="m-status">ガチャ中</span>':"";
+    const kick=isHost&&!p.cpu&&!p.online&&!p.left&&p.id!==myId
+      ?'<button type="button" class="kick-btn" onclick="kickPlayer(\''+esc(p.id)+'\')">キック</button>':"";
+    let cpuCtl="";
+    if(p.cpu){
+      cpuCtl='<span class="cpu-badge">CPU</span>';
+      if(isHost){
+        cpuCtl+='<select class="cpu-diff" aria-label="CPUの強さ" onchange="setCpuDifficulty(\''+esc(p.id)+'\',this.value)">'
+          +CPU_DIFFICULTIES.map(d=>'<option value="'+d.id+'"'+(p.difficulty===d.id?" selected":"")+">"+d.label+"</option>").join("")
+          +"</select>"
+          +'<button type="button" class="cpu-remove" onclick="removeCpu(\''+esc(p.id)+'\')">削除</button>';
+      }else{
+        cpuCtl+='<span class="m-status">'+cpuDifficultyLabel(p.difficulty)+"</span>";
+      }
+    }
+    return '<div class="member-row'+(!p.cpu&&!p.online?" offline":"")+'">'
+      +playerIcon(p,40)+'<span class="member-name">'+esc(p.name)+"</span>"
+      +(p.id===hostId?'<span class="host-badge">ホスト</span>':"")
+      +cpuCtl+st+kick+"</div>";
+  }).join("");
+}
+function renderOnlineLobby(){
+  if(!roomState)return;
+  const members=roomState.players,n=members.length;
+  const s=roomState.settings||defaultSettings();
+  const humans=members.filter(p=>!p.cpu);
+  const offline=humans.some(p=>!p.online),gacha=humans.some(p=>p.gachaOpen);
+  let btn,err="";
+  if(!isHost)btn='<button class="btn btn-green start-btn" disabled>ホスト待ち…</button>';
+  else if(n<MIN_PLAYERS){btn='<button class="btn btn-green start-btn" disabled>'+MIN_PLAYERS+"人必要です</button>";
+    err=MIN_PLAYERS+"〜"+MAX_PLAYERS+"人で開始できるよ（現在"+n+"人）。コードを友達に渡すか、CPUを追加しよう。";}
+  else if(offline){btn='<button class="btn btn-green start-btn" disabled>ゲーム開始（'+n+"人）</button>";
+    err="切断中のプレイヤーがいるよ。再接続を待つか、キックしてね。";}
+  else if(gacha)btn='<button class="btn btn-green start-btn" disabled>ガチャを開いている人がいます</button>';
+  else btn='<button class="btn btn-green start-btn" onclick="se(\'click\');hostStartMatch()">ゲーム開始（'+n+"人）</button>";
+  const cpuAdd=(CPU_ENABLED&&isHost)
+    ?'<div class="cpu-add-row" data-cpu-ui><span class="setting-label">CPU追加</span>'
+      +'<span class="segmented">'+CPU_DIFFICULTIES.map(d=>
+        '<button type="button" class="'+(cpuDifficultyDraft===d.id?"on":"")+'" onclick="cpuDifficultyDraft=\''+d.id+'\';se(\'click\');renderOnlineLobby()">'+d.label+"</button>").join("")
+      +"</span>"
+      +'<button type="button" class="btn btn-blue btn-sm" onclick="addCpu()"'+(n>=MAX_PLAYERS?" disabled":"")+">CPUを追加</button></div>"
+    :"";
+  $("screen-lobby").innerHTML=
+    '<div class="topbar"><div class="room-code"><span class="label">部屋コード</span>'
+    +'<span class="code">'+esc(roomCode)+'</span><button class="btn btn-yellow btn-sm" onclick="copyCode()">コピー</button></div>'
+    +'<span class="pill">ロビー</span></div>'
+    +'<div class="card"><div class="lobby-cols">'
+    +"<div><h2>メンバー（"+n+"人）</h2>"
+    +'<div class="member-list">'+memberRows(members,roomState.hostId)+"</div>"
+    +cpuAdd+"</div>"
+    +"<div>"+settingsHTML(s)+"</div>"
+    +"</div>"+btn
+    +(err?'<p class="error-text">'+esc(err)+"</p>":"")
+    +"</div>";
+}
+/* 設定変更はホストだけ。roomState.settings に入れて全員へ共有する */
+function setSetting(key,value){
+  if(!isHost||!roomState||roomState.phase!=="lobby")return;
+  const s=roomState.settings;
+  if(key==="target"||key==="questions"||key==="timeLimit")value=Number(value);
+  s[key]=value;se("click");broadcastState();
+}
+function toggleRegion(gen){
+  if(!isHost||!roomState||roomState.phase!=="lobby")return;
+  const s=roomState.settings;
+  if(gen==="all"){s.regions=["all"]}
+  else{
+    gen=Number(gen);
+    let regs=s.regions.filter(r=>r!=="all");
+    regs=regs.includes(gen)?regs.filter(r=>r!==gen):[...regs,gen];
+    s.regions=regs.length?regs.sort((a,b)=>a-b):["all"];
+  }
+  se("click");broadcastState();
+}
+function addCpu(){
+  if(!CPU_ENABLED||!isHost||!roomState||roomState.phase!=="lobby")return;
+  if(roomState.players.length>=MAX_PLAYERS){toast("合計"+MAX_PLAYERS+"人までだよ");return}
+  cpuSeq++;
+  const cpuCount=roomState.players.filter(p=>p.cpu).length;
+  roomState.players.push({id:"cpu"+cpuSeq+"-"+Math.random().toString(36).slice(2,6),
+    name:"CPU"+(cpuCount+1),cpu:true,difficulty:cpuDifficultyDraft,
+    color:CPU_COLORS[cpuCount%CPU_COLORS.length],
+    online:true,gachaOpen:false,score:0,left:false,joiningNextRound:false,disconnectedAt:null});
+  se("click");broadcastState();
+}
+function removeCpu(pid){
+  if(!isHost||!roomState||roomState.phase!=="lobby")return;
+  roomState.players=roomState.players.filter(p=>!(p.cpu&&p.id===pid));
+  se("click");broadcastState();
+}
+function setCpuDifficulty(pid,difficulty){
+  if(!isHost||!roomState||roomState.phase!=="lobby")return;
+  const p=playerById(pid);
+  if(p&&p.cpu&&CPU_DIFFICULTIES.some(d=>d.id===difficulty)){p.difficulty=difficulty;broadcastState()}
+}
+
+/* ===== オンライン共通 ===== */
+function playerById(id){return roomState?roomState.players.find(p=>p.id===id)||null:null}
+function successorOf(){
+  if(!roomState)return null;
+  const p=roomState.players.find(p=>!p.cpu&&p.online&&!p.left&&p.id!==roomState.hostId);
+  return p?p.id:null;
+}
+function myDecoPlayer(){
+  return {id:myId,name:myName,deco:myDeco(),online:true,gachaOpen:false,
+    score:0,left:false,joiningNextRound:false,disconnectedAt:null};
+}
+function newRoomState(code){
+  return {phase:"lobby",roomCode:code,hostId:myId,successorId:null,
+    players:[myDecoPlayer()],settings:defaultSettings(),
+    coinAward:null,gameSeq:0,kickedIds:[],kickedNames:[],coinParticipants:[]};
+}
+/* コインは開始時点の参加者だけ（途中参加は対象外）。
+   人間が2人以上いた試合だけ配布する（CPU相手の1人周回防止）。 */
+function coinEligible(){
+  if(mode!=="online"||!roomState||!roomState.coinAward)return false;
+  return (roomState.coinParticipants||[]).some(cp=>cp.id===myId||cp.name===myName);
+}
+function publicGameFromHost(){
+  if(!hostGame)return null;
+  const g=clone(hostGame);
+  /* 答え・図鑑番号・出題済み一覧は発表までゲストへ送らない */
+  if(g.phase!=="result"&&g.phase!=="end"){delete g.answer;delete g.answerDex}
+  delete g.usedAnswers;delete g.pickRemainMs;delete g.awaitingHostPeer;
+  g.coinAward=roomState?roomState.coinAward:null;
+  return g;
+}
+function broadcastState(){
+  if(!isHost||!roomState)return;
+  roomState.successorId=successorOf();
+  const game=publicGameFromHost();
+  const msg={type:"state",room:clone(roomState),game:clone(game)};
+  Object.values(conns).forEach(c=>{if(c&&c.open){try{c.send(msg)}catch(e){}}});
+  /* ホスト移行の控え（答え含む）は後継者だけへ送る */
+  const succ=roomState.successorId;
+  if(succ&&conns[succ]&&conns[succ].open&&hostGame){
+    try{conns[succ].send({type:"backup",game:clone(hostGame)})}catch(e){}
+  }
+  applyOnlineState(clone(roomState),clone(game));
+  scheduleCpuIfNeeded();
+}
+/* 開始・発表をホスト時刻で少し先に置き、全端末が同じ瞬間に切り替えるためのリード */
+function leadMs(cap){try{if(window.HubClock&&HubClock.leadMs)return HubClock.leadMs(cap)}catch(e){}return cap}
+let pendingStates=[],pendingStateTimer=null;
+function clearPendingStates(){
+  pendingStates=[];
+  if(pendingStateTimer){clearTimeout(pendingStateTimer);pendingStateTimer=null}
+}
+function applyOnlineState(room,game){
+  const now=hostNowMs();
+  if(!game||room.phase==="lobby"){
+    const pendingEnd=pendingStates.filter(x=>x.game&&x.game.phase==="end").pop();
+    const endShowAt=pendingEnd?pendingEnd.game.showAt
+      :(publicGame&&publicGame.phase==="end"&&endAppliedAt?endAppliedAt:null);
+    if(!isHost&&endShowAt&&now<endShowAt+1500){
+      const lobbyGame={phase:"lobby",epoch:publicGame?publicGame.epoch:0,showAt:endShowAt+1500};
+      const idx=pendingStates.findIndex(x=>x.game&&x.game.phase==="lobby");
+      if(idx>=0)pendingStates[idx]={room,game:lobbyGame};
+      else pendingStates.push({room,game:lobbyGame});
+      pendingStates.sort((a,b)=>a.game.showAt-b.game.showAt);
+      schedulePendingStates();
+      return;
+    }
+    clearPendingStates();
+    applyOnlineStateNow(room,game);
+    return;
+  }
+  if(game.showAt||pendingStates.length){
+    const wait=(game.showAt||0)-now;
+    if((wait>20&&wait<4000)||pendingStates.length){
+      const idx=pendingStates.findIndex(x=>x.game&&x.game.showAt===game.showAt
+        &&x.game.phase===game.phase&&x.game.epoch===game.epoch);
+      if(idx>=0)pendingStates[idx]={room,game};
+      else{
+        const g2=clone(game);
+        if(pendingStates.length&&(!g2.showAt||g2.showAt<=pendingStates[pendingStates.length-1].game.showAt))
+          g2.showAt=pendingStates[pendingStates.length-1].game.showAt+1;
+        pendingStates.push({room,game:g2});
+      }
+      pendingStates.sort((a,b)=>a.game.showAt-b.game.showAt);
+      schedulePendingStates();
+      return;
+    }
+  }
+  applyOnlineStateNow(room,game);
+}
+function schedulePendingStates(){
+  if(pendingStateTimer||!pendingStates.length)return;
+  const wait=Math.max(0,pendingStates[0].game.showAt-hostNowMs());
+  pendingStateTimer=setTimeout(()=>{
+    pendingStateTimer=null;
+    while(pendingStates.length&&pendingStates[0].game.showAt-hostNowMs()<=20){
+      const next=pendingStates.shift();
+      applyOnlineStateNow(next.room,next.game);
+    }
+    schedulePendingStates();
+  },wait);
+}
+function applyOnlineStateNow(room,game){
+  roomState=room;publicGame=game;roomCode=room.roomCode;
+  isHost=room.hostId===myId;players=room.players;mode="online";
+  if(!game||game.turnPid!==myId){draft="";pendingWord=null}
+  if(game&&game.phase==="play"){
+    const key=room.gameSeq+":"+game.question;
+    if(startSeKey!==key){startSeKey=key;lastTick=99;se("start")}
+  }
+  if(game&&game.phase==="result"){
+    const key=room.gameSeq+":"+game.question+":result";
+    if(resultSeKey!==key){
+      resultSeKey=key;
+      const won=game.result&&game.result.winnerPid===myId;
+      const cleared=game.result&&!!game.result.winnerPid;
+      setTimeout(()=>se(game.settings.mode==="coop"?(cleared?"win":"lose"):(won?"win":cleared?"lose":"lose")),350);
+    }
+  }
+  if(game&&game.phase==="end"){
+    endAppliedAt=hostNowMs();
+    if(endSeGameSeq!==room.gameSeq){
+      endSeGameSeq=room.gameSeq;se("finish");
+      const me=playerById(myId);
+      if(me&&!me.left){
+        if(game.settings.mode==="coop"){
+          if(game.coopCleared>=game.settings.questions)launchConfetti();
+        }else{
+          const st=finalStandings(room.players);
+          if(st.sorted.length&&st.rankOf(me)===1)launchConfetti();
+        }
+      }
+    }
+  }
+  renderOnline();
+  if(game&&(game.phase==="play"))startCountdown();else stopCountdown();
+}
+function renderOnline(){
+  if(!roomState)return;
+  players=roomState.players;
+  if(roomState.phase==="lobby"||!publicGame){
+    phase="lobby";showScreen("screen-lobby");renderOnlineLobby();syncHub();return;
+  }
+  phase=publicGame.phase;
+  showScreen("screen-game");
+  renderPlayersStrip();
+  renderGame();
+  syncHub();
+}
+function renderPlayersStrip(){
+  const g=publicGame;
+  $("players").innerHTML=players.map(p=>{
+    const isTurn=g&&g.phase==="play"&&g.turnPid===p.id;
+    let cls="p"+(isTurn?" turn":"");
+    if(!p.cpu&&!p.online)cls+=" offline";
+    if(p.left)cls+=" left";
+    const kick=isHost&&!p.cpu&&!p.online&&!p.left&&p.id!==myId
+      ?'<button type="button" class="kick-btn card-kick" onclick="kickPlayer(\''+esc(p.id)+'\')">キック</button>':"";
+    const status=p.left?"退室":p.joiningNextRound?"次の問題から":(!p.cpu&&!p.online)?"接続切れ":"";
+    return '<div class="'+cls+'">'+playerIcon(p,28)
+      +'<span class="nm">'+esc(p.name)+(p.id===roomState.hostId?"（ホスト）":"")
+      +(status?"・"+status:"")+"</span>"
+      +'<span class="sc">'+(p.score||0)+"点</span>"+kick+"</div>";
+  }).join("");
+}
+function finalStandings(list){
+  const included=list.filter(p=>!p.left);
+  const sorted=[...included].sort((a,b)=>b.score-a.score);
+  const rankOf=p=>included.filter(q=>q.score>p.score).length+1;
+  return {included,sorted,rankOf};
+}
+/* めくり済みの文字数（ホスト時刻基準で全端末同じ） */
+function revealedCount(guess){
+  const len=chars(guess.word).length;
+  if(!guess.revealAt)return len;
+  const elapsed=hostNowMs()-guess.revealAt;
+  if(elapsed<0)return 0;
+  return Math.min(len,Math.floor(elapsed/REVEAL_STEP_MS)+1);
+}
+function keyboardState(g){
+  const rank={absent:1,present:2,correct:3};
+  const state={};
+  (g.guesses||[]).forEach(guess=>{
+    const word=chars(guess.word),rev=revealedCount(guess);
+    for(let i=0;i<rev;i++){
+      const ch=word[i],color=guess.colors[i];
+      if(!state[ch]||rank[color]>rank[state[ch]])state[ch]=color;
+    }
+  });
+  return state;
+}
+function boardHTML(g){
+  const cols=boardCols(g.settings);
+  const myTurn=g.phase==="play"&&g.turnPid===myId&&!g.revealing;
+  const draftChars=chars(draft);
+  let rows="";
+  for(let r=0;r<MAX_GUESSES;r++){
+    const guess=g.guesses[r];
+    const isInputRow=!guess&&r===g.guesses.length&&g.phase==="play";
+    let who="";
+    if(guess){
+      const p=playerById(guess.pid);
+      who=p?playerIcon(p,24)+'<span class="nm">'+esc(p.name)+"</span>":"";
+    }else if(isInputRow&&g.turnPid){
+      const p=playerById(g.turnPid);
+      who=p?playerIcon(p,24)+'<span class="nm">'+esc(p.name)+"</span>":"";
+    }
+    let cells="";
+    for(let c=0;c<cols;c++){
+      let cls="cell",text="";
+      if(guess){
+        const word=chars(guess.word),rev=revealedCount(guess);
+        if(c<word.length&&c<rev){
+          /* めくれた文字だけ見せる（色も文字も先に見せない） */
+          text=word[c];
+          cls+=" "+guess.colors[c];
+          const flipAge=hostNowMs()-(guess.revealAt||0);
+          if(c===rev-1&&flipAge<word.length*REVEAL_STEP_MS+450)cls+=" flip";
+        }
+      }else if(isInputRow&&myTurn){
+        if(c<draftChars.length){text=draftChars[c];cls+=" filled"}
+        else if(c===draftChars.length)cls+=" cursor";
+      }
+      cells+='<div class="'+cls+'">'+esc(text)+"</div>";
+    }
+    rows+='<div class="brow'+(isInputRow?" current":"")+'"><div class="who">'+who
+      +'</div><div class="cells">'+cells+"</div></div>";
+  }
+  return '<div class="board">'+rows+"</div>";
+}
+function keyboardHTML(g){
+  const state=keyboardState(g);
+  const rows=kbGroup==="normal"?KB_NORMAL:KB_SPECIAL;
+  const myTurn=g.phase==="play"&&g.turnPid===myId&&!g.revealing
+    &&!hostMigrating&&!reconnecting;
+  const limit=inputLimit(g.settings);
+  const full=chars(draft).length>=limit;
+  let html='<div class="kb">';
+  rows.forEach(row=>{
+    html+='<div class="krow">'+row.map(ch=>{
+      if(!ch)return '<button type="button" class="key spacer" disabled></button>';
+      /* Normal（5文字）では・：は出てこないので無効化する（元ゲームと同じ） */
+      const unavailable=g.settings.spell==="normal"&&(ch==="・"||ch==="：");
+      const cls="key"+(state[ch]?" "+state[ch]:"");
+      return '<button type="button" class="'+cls+'" data-key="'+esc(ch)+'"'
+        +((!myTurn||full||unavailable)?" disabled":"")
+        +' onclick="pressKey(\''+esc(ch)+'\')">'+esc(ch)+"</button>";
+    }).join("")+"</div>";
+  });
+  html+="</div>";
+  const minLen=g.settings.spell==="normal"?5:2;
+  const canSubmit=myTurn&&chars(draft).length>=minLen&&!pendingWord;
+  html+='<div class="kb-actions">'
+    +'<button type="button" class="kb-toggle" onclick="toggleKbGroup()">'
+    +(kbGroup==="normal"?"濁点・小文字":"通常の文字")+"</button>"
+    +'<button type="button" class="kb-del" onclick="pressDelete()"'
+    +((!myTurn||!draft)?" disabled":"")+">⌫ けす</button>"
+    +'<button type="button" class="kb-submit" onclick="pressSubmit()"'
+    +(canSubmit?"":" disabled")+">答える</button></div>";
+  return html;
+}
+function turnMessage(g){
+  if(g.notice)return g.notice;
+  if(g.phase!=="play")return "";
+  if(g.revealing)return "判定中…";
+  if(!g.turnPid)return "再接続を待っています…";
+  const p=playerById(g.turnPid);
+  if(!p)return "";
+  if(g.turnPid===myId)return "あなたの番！ "+(g.settings.spell==="normal"?"5文字で入力してね":"2〜6文字で入力してね");
+  return esc(p.name)+(p.cpu?"が考えています…":"の番");
+}
+function renderGame(){
+  const g=publicGame;if(!g)return;
+  const s=g.settings;
+  const modeLabel=s.mode==="versus"?"対戦・"+s.target+"点先取":"協力・"+g.coopCleared+"/"+s.questions+"問クリア";
+  const spellLabel=s.spell==="normal"?"Normal":"All-star";
+  let metaRight="";
+  if(g.phase==="play"){
+    metaRight="あと"+(MAX_GUESSES-g.guesses.length)+"回";
+    if(s.timeLimit&&g.deadlineAt&&!g.revealing)
+      metaRight+=" ・ 残り"+Math.max(0,Math.ceil((g.deadlineAt-hostNowMs())/1000))+"秒";
+  }
+  let html='<div class="meta"><span>第'+g.question+"問"
+    +' <span class="sub">'+modeLabel+"／"+spellLabel+"／"+esc(regionLabel(s))+"</span></span>"
+    +'<span id="meta-right">'+metaRight+"</span></div>";
+  if(s.timeLimit&&g.phase==="play"){
+    const remain=g.deadlineAt?Math.max(0,g.deadlineAt-hostNowMs()):s.timeLimit*1000;
+    html+='<div class="bar'+(remain<=5000?" low":"")+'" id="barWrap"><i id="bar" style="width:'
+      +Math.min(100,remain/(s.timeLimit*1000)*100)+'%"></i></div>';
+  }
+  if(g.phase==="end"){
+    html+=endHTML(g);
+    $("main").innerHTML=html;
+    return;
+  }
+  html+=boardHTML(g);
+  if(g.phase==="play"){
+    html+='<p class="board-msg" id="board-msg">'+turnMessage(g)+"</p>";
+    html+=keyboardHTML(g);
+  }else if(g.phase==="result"){
+    html+=resultHTML(g);
+  }
+  $("main").innerHTML=html;
+}
+function resultHTML(g){
+  const r=g.result||{};
+  const winner=r.winnerPid?playerById(r.winnerPid):null;
+  let title,sub;
+  if(winner){
+    title=g.settings.mode==="coop"?"クリア！":"正解！";
+    sub=esc(winner.name)+"が当てた！ +1点";
+  }else{
+    title="正解発表";
+    sub=r.reason==="allpass"?"全員パスで終了。今回はポイントなし"
+      :MAX_GUESSES+"回以内に正解者なし。今回はポイントなし";
+  }
+  if(g.settings.mode==="coop")
+    sub+="<br>ここまで"+g.coopCleared+" / "+g.settings.questions+"問クリア";
+  const isFinal=g.isFinal;
+  const btnLabel=isFinal?"最終結果へ":"次の問題へ";
+  return '<div class="result-panel">'
+    +'<div class="result-title">'+title+"</div>"
+    +'<div class="result-answer">'
+    +(g.answerDex?'<img src="https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/'
+      +g.answerDex+'.png" alt="" loading="eager" decoding="async" onerror="this.remove()">':"")
+    +"<div>"+'<div class="ans-name">'+esc(g.answer||"")+"</div>"
+    +(g.answerDex?'<div class="ans-dex">全国図鑑 No.'+g.answerDex+"</div>":"")
+    +"</div></div>"
+    +'<div class="result-sub">'+sub+"</div>"
+    +'<div class="row">'+(isHost
+      ?'<button class="main" onclick="se(\'click\');hostNext()">'+btnLabel+"</button>"
+      :'<button class="main" disabled>ホスト待ち…</button>')
+    +"</div></div>";
+}
+function endHTML(g){
+  const s=g.settings;
+  let html='<div class="result-panel">';
+  if(s.mode==="coop"){
+    html+='<div class="result-title">'+g.coopCleared+" / "+s.questions+"問クリア！</div>"
+      +'<div class="result-sub">'
+      +(g.coopCleared>=s.questions?"全問クリア！ みんなの推理が冴えてたね"
+        :g.coopCleared>=Math.ceil(s.questions/2)?"半分以上クリア！ 次は全問目指そう"
+        :"次はもっとクリアできるはず！")
+      +"</div>";
+  }else{
+    const st=finalStandings(roomState.players);
+    const top=st.sorted.length?st.sorted[0].score:0;
+    const winners=st.sorted.filter(p=>p.score===top).map(p=>esc(p.name)).join("・");
+    const me=playerById(myId);
+    html+='<div class="result-title">'+winners+" の優勝！</div>"
+      +(me&&!me.left?'<div class="result-sub">'+esc(me.name)+"は "+st.rankOf(me)
+        +"位（"+me.score+"点）でした</div>":'<div class="result-sub">あなたは退室扱いです</div>');
+  }
+  const st=finalStandings(roomState.players);
+  html+='<div class="rank">'+st.sorted.map(p=>
+    '<div class="rank-row"><span>'+(s.mode==="versus"?st.rankOf(p)+"位":"")
+    +"</span>"+playerIcon(p,28)+'<span class="rank-name">'+esc(p.name)
+    +'</span><b>'+p.score+"点</b></div>").join("")+"</div>";
+  if(window.HubCoins&&coinEligible())html+=HubCoins.html(roomState.coinAward);
+  html+='<div class="row">'+(isHost
+    ?'<button class="main" onclick="se(\'click\');hostReturnLobby()">ロビーに戻る</button>'
+    :'<button class="main" disabled>ホスト待ち…</button>')
+    +"</div></div>";
+  return html;
+}
+/* カウントダウン＋めくり進行＋フリップSE（表示だけを更新） */
+function hostNowMs(){
+  if(isHost||!hostConn||!hostConn.peerNow)return Date.now();
+  try{return hostConn.peerNow()}catch(e){return Date.now()}
+}
+let lastBoardKey="";
+function updateCountdown(){
+  if(mode!=="online"||!publicGame||publicGame.phase!=="play")return;
+  if(reconnecting||hostMigrating)return;
+  const g=publicGame;
+  /* めくりが進んだら盤面・キーボードを描き直す */
+  const boardKey=g.guesses.map(guess=>revealedCount(guess)).join(",")
+    +"|"+g.turnPid+"|"+g.revealing;
+  if(boardKey!==lastBoardKey){
+    const prev=lastBoardKey;
+    lastBoardKey=boardKey;
+    if(prev!==""){
+      const last=g.guesses[g.guesses.length-1];
+      if(last){
+        const rev=revealedCount(last);
+        const key=g.question+":"+g.guesses.length+":"+rev;
+        if(rev>0&&flipSeKey!==key){
+          flipSeKey=key;
+          const color=last.colors[rev-1];
+          se(color==="correct"?"flipCorrect":color==="present"?"flipPresent":"flipAbsent");
+        }
+      }
+    }
+    renderPlayersStrip();renderGame();
+  }
+  const meta=$("meta-right"),bar=$("bar"),wrap=$("barWrap");
+  if(g.settings.timeLimit&&g.deadlineAt&&!g.revealing){
+    const remain=Math.max(0,(g.deadlineAt-hostNowMs())/1000);
+    if(meta)meta.textContent="あと"+(MAX_GUESSES-g.guesses.length)+"回 ・ 残り"+Math.ceil(remain)+"秒";
+    if(bar)bar.style.width=Math.min(100,remain/g.settings.timeLimit*100)+"%";
+    if(wrap)wrap.classList.toggle("low",remain<=5);
+    if(remain<=5&&remain>0&&Math.ceil(remain)!==lastTick){lastTick=Math.ceil(remain);se("tick")}
+  }
+}
+function startCountdown(){stopCountdown();lastBoardKey="";countdownTimer=setInterval(updateCountdown,50);updateCountdown()}
+function stopCountdown(){if(countdownTimer){clearInterval(countdownTimer);countdownTimer=null}}
+
+/* ===== 入力 ===== */
+function myTurnNow(){
+  const g=publicGame;
+  return !!(g&&g.phase==="play"&&g.turnPid===myId&&!g.revealing
+    &&!hostMigrating&&!reconnecting);
+}
+function pressKey(ch){
+  if(!myTurnNow()||pendingWord)return;
+  if(chars(draft).length>=inputLimit(publicGame.settings))return;
+  draft+=ch;se("key");
+  renderGame();
+  const cells=document.querySelectorAll(".brow.current .cell.filled");
+  const last=cells[cells.length-1];
+  if(last)last.classList.add("pop");
+}
+function pressDelete(){
+  if(!myTurnNow()||pendingWord||!draft)return;
+  draft=chars(draft).slice(0,-1).join("");se("key");renderGame();
+}
+function toggleKbGroup(){
+  kbGroup=kbGroup==="normal"?"special":"normal";se("click");
+  if(publicGame)renderGame();
+}
+function pressSubmit(){
+  if(!myTurnNow()||pendingWord)return;
+  const g=publicGame,word=draft;
+  const len=chars(word).length;
+  if(g.settings.spell==="normal"&&len!==5){toast("5文字入力してね");return}
+  if(g.settings.spell==="all"&&(len<2||len>6)){toast("2〜6文字で入力してね");return}
+  /* 出題範囲外・回答済みは送る前に止める（ホスト側でも同じ判定をする） */
+  if(!poolNames(g.settings).includes(word)){toast("そのポケモンは出題範囲にいないよ");return}
+  if(g.guesses.some(x=>x.word===word)){toast("この問題では既に回答したポケモンだよ");return}
+  se("submit");
+  if(isHost){
+    if(hostSubmitGuess(myId,word)){draft="";renderGame()}
+  }else if(hostConn&&hostConn.open){
+    pendingWord=word;draft="";renderGame();
+    try{hostConn.send({type:"guess",word:word,epoch:g.epoch,sentAt:hostNowMs()})}
+    catch(e){pendingWord=null;draft=word;toast("送信できませんでした。もう一度答えてね");renderGame()}
+  }else{
+    toast("ホストに接続できていません。再接続を待ってから答えてね");
+  }
+}
+document.addEventListener("keydown",e=>{
+  if(e.target instanceof HTMLElement&&e.target.matches('input,textarea,select,[contenteditable="true"]'))return;
+  if(!myTurnNow()||pendingWord)return;
+  if(e.key==="Enter"){e.preventDefault();pressSubmit();return}
+  if(e.key==="Backspace"){e.preventDefault();pressDelete();return}
+  const key=e.key.toUpperCase();
+  if(chars(key).length===1&&/[ァ-ヶー♀♂・：2Z]/.test(key))pressKey(key);
+});
+
+/* ===== ホスト側の進行 ===== */
+function startHostTick(){stopHostTick();hostTickTimer=setInterval(hostTick,200)}
+function stopHostTick(){if(hostTickTimer){clearInterval(hostTickTimer);hostTickTimer=null}}
+function eligiblePlayers(){
+  return roomState.players.filter(p=>!p.left&&!p.joiningNextRound&&(p.cpu||p.online));
+}
+function hostTick(){
+  if(!isHost||!roomState)return;
+  const now=Date.now();let changed=false;
+  roomState.players.slice().forEach(p=>{
+    if(!p.cpu&&!p.online&&!p.left&&p.disconnectedAt&&now-p.disconnectedAt>=DISCONNECT_GRACE_MS){
+      expirePlayer(p);changed=true;
+    }
+  });
+  if(changed)broadcastState();
+  const g=hostGame;
+  if(!g||hostMigrating)return;
+  if(g.phase==="play"&&g.revealing&&g.revealDoneAt&&now>=g.revealDoneAt){
+    finishReveal();
+  }else if(g.phase==="play"&&!g.revealing&&g.deadlineAt&&now>=g.deadlineAt+400){
+    passTurn("timeout");
+  }else if(g.phase==="play"&&!g.revealing&&!g.turnPid){
+    /* 全員切断などで番が止まっていたら、戻ってきた人から再開する */
+    const eligible=eligiblePlayers();
+    if(eligible.length)setTurn(eligible[0].id,null);
+  }
+  scheduleCpuIfNeeded();
+}
+function expirePlayer(p){
+  if(roomState.phase==="lobby"){
+    roomState.players=roomState.players.filter(x=>x.id!==p.id);
+    toast(p.name+"が退室しました");
+  }else{
+    p.left=true;p.score=0;p.gachaOpen=false;p.disconnectedAt=null;
+    toast(p.name+"が退室扱いになりました");
+    if(hostGame&&hostGame.phase==="play"&&hostGame.turnPid===p.id&&!hostGame.revealing)
+      advanceTurnAfter(p.id,"skip");
+  }
+}
+function hostStartMatch(){
+  if(!isHost||!roomState||roomState.phase!=="lobby")return;
+  const n=roomState.players.length;
+  const humans=roomState.players.filter(p=>!p.cpu);
+  if(n<MIN_PLAYERS||n>MAX_PLAYERS||humans.some(p=>!p.online||p.gachaOpen)){
+    renderOnlineLobby();return;
+  }
+  roomState.players.forEach(p=>{p.score=0;p.left=false;p.joiningNextRound=false;p.disconnectedAt=null});
+  roomState.phase="playing";roomState.coinAward=null;roomState.gameSeq++;
+  /* コインは人間2人以上の試合だけ（開始時点の人間参加者が対象） */
+  roomState.coinParticipants=humans.length>=2?humans.map(p=>({id:p.id,name:p.name})):[];
+  endSeGameSeq=null;resultSeKey=null;startSeKey=null;
+  hostGame={phase:"play",epoch:0,question:0,settings:clone(roomState.settings),
+    guesses:[],turnPid:null,starterPid:null,lastWinnerPid:null,
+    consecutivePasses:0,revealing:false,revealDoneAt:null,
+    beginAt:null,deadlineAt:null,showAt:0,notice:null,
+    answer:null,answerDex:null,usedAnswers:[],coopCleared:0,
+    result:null,isFinal:false};
+  startQuestion(true);
+}
+function chooseAnswer(g){
+  const entries=poolEntries(g.settings);
+  let candidates=entries.filter(e=>!g.usedAnswers.includes(e.name));
+  if(!candidates.length){g.usedAnswers=[];candidates=entries}
+  const picked=candidates[Math.floor(Math.random()*candidates.length)];
+  g.answer=picked.name;g.answerDex=picked.dex;
+  g.usedAnswers.push(picked.name);
+}
+function startQuestion(first){
+  const g=hostGame;if(!g)return;
+  roomState.players.forEach(p=>{if(!p.left)p.joiningNextRound=false});
+  g.question++;g.epoch++;
+  g.guesses=[];g.consecutivePasses=0;g.revealing=false;g.revealDoneAt=null;
+  g.result=null;g.isFinal=false;g.phase="play";g.notice=null;
+  chooseAnswer(g);
+  /* 開始者: 1問目はランダム。以降は設定（ランダム／前正解者／前正解者の次）。
+     前正解者がいない問題の次はランダム。 */
+  const eligible=eligiblePlayers();
+  let starter=null;
+  if(!first&&g.lastWinnerPid&&g.settings.starterRule==="winner"){
+    starter=eligible.find(p=>p.id===g.lastWinnerPid)||null;
+  }else if(!first&&g.lastWinnerPid&&g.settings.starterRule==="next"){
+    starter=nextEligibleAfter(g.lastWinnerPid);
+  }
+  if(!starter&&eligible.length)
+    starter=eligible[Math.floor(Math.random()*eligible.length)];
+  g.starterPid=starter?starter.id:null;
+  g.beginAt=Date.now()+leadMs(800);
+  g.showAt=g.beginAt;
+  setTurn(g.starterPid,null,true);
+}
+function nextEligibleAfter(pid){
+  const list=roomState.players;
+  const idx=list.findIndex(p=>p.id===pid);
+  for(let i=1;i<=list.length;i++){
+    const p=list[(idx+i)%list.length];
+    if(p&&!p.left&&!p.joiningNextRound&&(p.cpu||p.online))return p;
+  }
+  return null;
+}
+/* 番を設定する。deadlineFromBegin=trueなら制限時間はbeginAtから数える */
+function setTurn(pid,notice,deadlineFromBegin){
+  const g=hostGame;if(!g)return;
+  g.turnPid=pid;
+  if(notice!==undefined)g.notice=notice;
+  if(pid&&g.settings.timeLimit){
+    const start=deadlineFromBegin&&g.beginAt?g.beginAt:Date.now();
+    g.deadlineAt=start+g.settings.timeLimit*1000;
+  }else{
+    g.deadlineAt=null;
+  }
+  broadcastState();
+}
+function advanceTurnAfter(pid,reason){
+  const g=hostGame;if(!g||g.phase!=="play")return;
+  const next=nextEligibleAfter(pid);
+  if(!next){
+    g.turnPid=null;g.deadlineAt=null;
+    g.notice="再接続を待っています…";
+    broadcastState();
+    return;
+  }
+  const prev=playerById(pid);
+  const notice=reason==="timeout"&&prev?prev.name+"は時間切れでパス"
+    :reason==="skip"&&prev?prev.name+"の接続が切れたためパス":null;
+  setTurn(next.id,notice);
+}
+function passTurn(reason){
+  const g=hostGame;if(!g||g.phase!=="play"||g.revealing||!g.turnPid)return;
+  const pid=g.turnPid;
+  g.consecutivePasses++;
+  /* 全員パス判定は切断中の人も含めた参加者数で数える
+     （切断スキップ1回で即終了にならないように） */
+  const participants=roomState.players.filter(p=>!p.left&&!p.joiningNextRound).length;
+  if(participants&&g.consecutivePasses>=participants){
+    finishQuestion(null,"allpass");
+    return;
+  }
+  advanceTurnAfter(pid,reason);
+}
+function hostSubmitGuess(pid,word,data){
+  const reject=reason=>{
+    if(pid!==myId&&conns[pid]&&conns[pid].open){
+      try{conns[pid].send({type:"guessRejected",reason:reason})}catch(e){}
+    }else if(pid===myId&&reason)toast(reason);
+    return false;
+  };
+  const g=hostGame;
+  if(hostMigrating)return reject("ホストを引き継いでいます。少し待ってね");
+  if(!isHost||!g||g.phase!=="play"||g.revealing)return reject("今は答えられないよ");
+  if(data&&data.epoch!==g.epoch)return reject("問題が切り替わったよ。もう一度答えてね");
+  if(g.turnPid!==pid)return reject("今はあなたの番じゃないよ");
+  const p=playerById(pid);
+  if(!p||p.left)return reject("参加していないよ");
+  word=String(word||"");
+  const len=chars(word).length;
+  if(g.settings.spell==="normal"&&len!==5)return reject("5文字入力してね");
+  if(g.settings.spell==="all"&&(len<2||len>6))return reject("2〜6文字で入力してね");
+  if(!poolNames(g.settings).includes(word))return reject("そのポケモンは出題範囲にいないよ");
+  if(g.guesses.some(x=>x.word===word))return reject("この問題では既に回答したポケモンだよ");
+  /* 締切判定はホスト時刻基準。締切前に押して通信で遅れた回答は猶予内なら受ける */
+  const now=Date.now();
+  if(g.beginAt&&now<g.beginAt-300)return reject("まもなく開始…少し待ってね");
+  if(g.deadlineAt&&!p.cpu){
+    const sentAt=data&&typeof data.sentAt==="number"&&isFinite(data.sentAt)&&data.sentAt<=now+250
+      ?data.sentAt:now;
+    if(sentAt>g.deadlineAt||now>g.deadlineAt+400)return reject("時間切れだよ");
+  }
+  g.consecutivePasses=0;
+  g.notice=null;
+  const revealAt=now+leadMs(450);
+  g.guesses.push({pid:pid,word:word,colors:judgeColors(word,g.answer),revealAt:revealAt});
+  g.revealing=true;
+  g.revealDoneAt=revealAt+len*REVEAL_STEP_MS+450;
+  g.deadlineAt=null;
+  g.showAt=revealAt; /* めくり開始を全員同時に */
+  broadcastState();
+  return true;
+}
+function finishReveal(){
+  const g=hostGame;if(!g||g.phase!=="play"||!g.revealing)return;
+  g.revealing=false;g.revealDoneAt=null;
+  const last=g.guesses[g.guesses.length-1];
+  if(last&&last.word===g.answer){
+    finishQuestion(last.pid,"correct");
+  }else if(g.guesses.length>=MAX_GUESSES){
+    finishQuestion(null,"exhausted");
+  }else{
+    advanceTurnAfter(last?last.pid:g.turnPid,null);
+  }
+}
+function finishQuestion(winnerPid,reason){
+  const g=hostGame;if(!g)return;
+  g.revealing=false;g.revealDoneAt=null;g.deadlineAt=null;g.turnPid=null;
+  g.lastWinnerPid=winnerPid;
+  if(winnerPid){
+    const p=playerById(winnerPid);
+    if(p&&!p.left)p.score=(p.score||0)+1;
+    if(g.settings.mode==="coop")g.coopCleared++;
+  }
+  g.result={winnerPid:winnerPid,reason:reason};
+  g.isFinal=g.settings.mode==="versus"
+    ?!!(winnerPid&&playerById(winnerPid)&&playerById(winnerPid).score>=g.settings.target)
+    :g.question>=g.settings.questions;
+  g.phase="result";g.epoch++;
+  g.showAt=Date.now()+leadMs(450);
+  broadcastState();
+}
+function hostNext(){
+  if(!isHost||!hostGame||hostGame.phase!=="result")return;
+  if(hostGame.isFinal)hostEnd();
+  else startQuestion(false);
+}
+function hostEnd(){
+  if(!isHost||!hostGame)return;
+  hostGame.phase="end";roomState.phase="end";
+  hostGame.showAt=Date.now()+leadMs(600);
+  if(!roomState.coinAward&&roomState.coinParticipants.length&&window.HubCoins)
+    roomState.coinAward=HubCoins.makeAward("pokespell");
+  broadcastState();
+}
+function hostReturnLobby(){
+  if(!isHost||!roomState||roomState.phase!=="end")return;
+  roomState.players=roomState.players.filter(p=>!p.left);
+  roomState.players.forEach(p=>{p.score=0;p.left=false;p.joiningNextRound=false});
+  roomState.phase="lobby";roomState.coinAward=null;roomState.coinParticipants=[];
+  hostGame=null;publicGame=null;backupGame=null;
+  clearPendingStates();
+  broadcastState();
+}
+/* CPUの番はホストが動かす */
+function scheduleCpuIfNeeded(){
+  if(!CPU_ENABLED||!isHost||!hostGame||hostMigrating)return;
+  const g=hostGame;
+  if(g.phase!=="play"||g.revealing||!g.turnPid)return;
+  const p=playerById(g.turnPid);
+  if(!p||!p.cpu)return;
+  const key=g.epoch+":"+g.question+":"+g.guesses.length+":"+g.turnPid;
+  if(cpuTimer&&cpuTimerKey===key)return;
+  clearTimeout(cpuTimer);cpuTimerKey=key;
+  cpuTimer=setTimeout(()=>{
+    cpuTimer=null;cpuTimerKey="";
+    if(!isHost||!hostGame||hostGame.phase!=="play"||hostGame.revealing)return;
+    if(hostGame.turnPid!==p.id)return;
+    const word=chooseCpuGuess(p.difficulty||"normal",{
+      poolNames:poolNames(hostGame.settings),
+      guesses:hostGame.guesses,myPid:p.id,
+      playerCount:eligiblePlayers().length
+    });
+    if(word)hostSubmitGuess(p.id,word);
+    else passTurn("skip");
+  },cpuDelay(p.difficulty||"normal"));
+}
+
+/* ===== 入室・通信 ===== */
+function peerErrorText(err){
+  const t=err&&err.type;
+  if(t==="peer-unavailable")return "部屋が見つかりません";
+  if(t==="network"||t==="server-error"||t==="socket-error"||t==="socket-closed")return "通信エラー";
+  if(t==="browser-incompatible")return "このブラウザでは使えません";
+  return t||"不明なエラー";
+}
+function cleanupPeer(){
+  stopHostTick();stopCountdown();clearPendingStates();
+  clearTimeout(cpuTimer);cpuTimer=null;cpuTimerKey="";
+  Object.values(conns).forEach(c=>{try{c.close()}catch(e){}});
+  conns={};
+  if(hostConn){try{hostConn.close()}catch(e){}hostConn=null}
+  if(peer){try{peer.destroy()}catch(e){}peer=null}
+}
+function backToEntry(msg){
+  cleanupPeer();
+  roomState=null;hostGame=null;publicGame=null;backupGame=null;isHost=false;
+  reconnecting=false;hostMigrating=false;
+  clearTimeout(reconnectTimer);clearTimeout(takeoverTimer);takeoverTimer=null;
+  hideReconnectBar();
+  title(msg||"");
+}
+function makeRoomCode(){
+  const chars="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  return Array.from({length:6},()=>chars[Math.floor(Math.random()*chars.length)]).join("");
+}
+function createRoom(){
+  if(entryBusy||!readName(true))return;
+  if(typeof Peer==="undefined"){homeError("通信ライブラリを読み込めませんでした。ネット接続を確認してね。");return}
+  se("click");setEntryBusy(true,"部屋を作成中…");
+  let attempts=0;
+  (function tryCreate(){
+    attempts++;roomCode=makeRoomCode();
+    peer=new Peer(PEER_PREFIX+roomCode,{debug:0});
+    let opened=false;
+    const timeout=setTimeout(()=>{if(!opened){cleanupPeer();setEntryBusy(false);
+      homeError("部屋の作成がタイムアウトしました。もう一度試してね。")}},12000);
+    peer.on("open",()=>{
+      if(opened)return;opened=true;clearTimeout(timeout);
+      mode="online";isHost=true;roomState=newRoomState(roomCode);
+      hostGame=null;publicGame=null;backupGame=null;
+      endSeGameSeq=null;resultSeKey=null;startSeKey=null;
+      startHostTick();setEntryBusy(false);
+      applyOnlineState(clone(roomState),null);
+      toast("部屋を作りました。コードを友達に渡そう");
+    });
+    peer.on("connection",conn=>hostAccept(conn));
+    peer.on("error",err=>{
+      if(opened)return;clearTimeout(timeout);cleanupPeer();
+      if(err&&err.type==="unavailable-id"&&attempts<6){tryCreate();return}
+      setEntryBusy(false);
+      homeError("部屋を作れませんでした（"+peerErrorText(err)+"）。もう一度試してね。");
+    });
+  })();
+}
+function joinRoom(){
+  if(entryBusy||!readName(true))return;
+  const code=(($("join-code")||{}).value||"").trim().toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(code.length!==6){homeError("6文字の部屋コードを入力してください");const c=$("join-code");if(c)c.focus();return}
+  if(typeof Peer==="undefined"){homeError("通信ライブラリを読み込めませんでした。ネット接続を確認してね。");return}
+  se("click");joinRoomCode(code,0);
+}
+function joinRoomCode(code,attempt){
+  roomCode=code;setEntryBusy(true);
+  peer=new Peer();
+  let joined=false,connectStarted=false;
+  const timeout=setTimeout(()=>{if(!joined){cleanupPeer();setEntryBusy(false);
+    homeError("入室がタイムアウトしました。コードとホストの状態を確認してね。")}},15000);
+  peer.on("open",()=>{
+    if(connectStarted||joined)return;connectStarted=true;
+    connectToHost((ok,errMsg,retryable)=>{
+      clearTimeout(timeout);
+      if(ok){setEntryBusy(false);joined=true;toast("入室しました")}
+      else if(retryable&&attempt<14){
+        cleanupPeer();
+        homeError("再接続しています…（そのまま待ってね）");
+        setTimeout(()=>joinRoomCode(code,attempt+1),2000);
+      }
+      else{setEntryBusy(false);cleanupPeer();homeError(errMsg||"入室できませんでした。")}
+    });
+  });
+  peer.on("error",err=>{
+    if(joined||reconnecting)return;
+    if(err&&["unavailable-id","peer-unavailable","network","socket-error","socket-closed","server-error"].includes(err.type)&&attempt<5){
+      clearTimeout(timeout);cleanupPeer();
+      homeError("接続しています…（再試行中）");
+      setTimeout(()=>joinRoomCode(code,attempt+1),1500);
+      return;
+    }
+    clearTimeout(timeout);cleanupPeer();setEntryBusy(false);
+    homeError("入室できませんでした（"+peerErrorText(err)+"）。コードを確認してね。");
+  });
+}
+function connectToHost(callback){
+  const conn=peer.connect(PEER_PREFIX+roomCode,{reliable:true});
+  hostConn=conn;
+  let done=false;
+  const connTimeout=setTimeout(()=>{if(!done){try{conn.close()}catch(e){}
+    finish(false,"ホストに接続できませんでした。コードを確認してね。")}},8000);
+  function finish(ok,msg,retryable){if(!done){done=true;clearTimeout(connTimeout);callback(ok,msg,retryable)}}
+  conn.on("open",()=>{try{conn.send({type:"join",playerId:myId,name:myName,deco:myDeco()})}catch(e){}
+    if(conn.syncClock){try{conn.syncClock()}catch(e){}}});
+  conn.on("data",data=>{
+    if(!data)return;
+    if(data.type==="state"){
+      reconnecting=false;reconnectTries=0;hideReconnectBar();
+      clearTimeout(takeoverTimer);takeoverTimer=null;
+      applyOnlineState(data.room,data.game);
+      finish(true);
+    }else if(data.type==="backup"){
+      backupGame=data.game; /* 後継者だけに届く移行用の控え */
+    }else if(data.type==="guessRejected"){
+      if(pendingWord){draft=pendingWord;pendingWord=null}
+      toast(data.reason||"回答を受け付けられませんでした。もう一度答えてね");
+      if(publicGame&&publicGame.phase==="play")renderGame();
+    }else if(data.type==="joinError"){finish(false,data.message,data.retryable);
+      if(data.message==="部屋から外されています。")backToEntry(data.message)}
+    else if(data.type==="kicked"){finish(false,"部屋から外されました。");backToEntry("部屋から外されました。")}
+    else if(data.type==="roomClosed"){finish(false,"部屋が閉じられました。");backToEntry("部屋が閉じられました。")}
+    else if(data.type==="hostLeaving")handleHostGone(data.successorId);
+  });
+  conn.on("close",()=>{
+    if(hostConn===conn)hostConn=null;
+    if(!done){finish(false,"ホストに接続できませんでした。コードを確認してね。");return}
+    if(roomState&&!reconnecting&&!isHost)handleHostGone(roomState.successorId);
+  });
+  conn.on("error",()=>{if(!done)finish(false,"ホストに接続できませんでした。コードを確認してね。")});
+  watchIce(conn,()=>{if(hostConn===conn&&roomState&&!reconnecting&&!isHost)
+    handleHostGone(roomState.successorId)});
+}
+function watchIce(conn,onGone){
+  try{const pc=conn.peerConnection;if(!pc||!pc.addEventListener)return;
+    pc.addEventListener("iceconnectionstatechange",()=>{
+      if(pc.iceConnectionState==="failed"||pc.iceConnectionState==="closed")onGone()});
+  }catch(e){}
+}
+function hostAccept(conn){
+  conn.on("data",data=>{
+    if(!data||!roomState)return;
+    if(data.type==="join")handleJoin(conn,data);
+    else if(data.type==="guess"){if(conn._playerId)hostSubmitGuess(conn._playerId,data.word,data)}
+    else if(data.type==="gacha"){
+      const p=conn._playerId?playerById(conn._playerId):null;
+      if(p){p.gachaOpen=!!data.open;if(data.deco)p.deco=sanitizeDeco(data.deco);broadcastState()}
+    }else if(data.type==="leave"){
+      const p=conn._playerId?playerById(conn._playerId):null;
+      if(p)handlePlayerLeft(p);
+      try{conn.close()}catch(e){}
+    }
+  });
+  const gone=()=>{
+    const pid=conn._playerId;
+    if(pid&&conns[pid]===conn){delete conns[pid];
+      const p=playerById(pid);if(p&&p.online)handlePlayerDisconnected(p)}
+  };
+  conn.on("close",gone);conn.on("error",()=>{});watchIce(conn,gone);
+}
+function remapPlayerId(oldId,newId){
+  if(oldId===newId||!hostGame)return;
+  if(hostGame.turnPid===oldId)hostGame.turnPid=newId;
+  if(hostGame.starterPid===oldId)hostGame.starterPid=newId;
+  if(hostGame.lastWinnerPid===oldId)hostGame.lastWinnerPid=newId;
+  (hostGame.guesses||[]).forEach(g=>{if(g.pid===oldId)g.pid=newId});
+  if(hostGame.result&&hostGame.result.winnerPid===oldId)hostGame.result.winnerPid=newId;
+}
+function handleJoin(conn,data){
+  const pid=String(data.playerId||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,32);
+  const name=String(data.name||"").slice(0,12)||"ゲスト";
+  if(!pid){try{conn.close()}catch(e){}return}
+  const reject=(msg,retryable)=>{
+    try{conn.send({type:"joinError",message:msg,retryable:!!retryable})}catch(e){}
+    setTimeout(()=>{try{conn.close()}catch(e){}},300);
+  };
+  if((roomState.kickedIds||[]).includes(pid)||(roomState.kickedNames||[]).includes(name)){
+    reject("部屋から外されています。");return;
+  }
+  let existing=playerById(pid);
+  if(!existing)existing=roomState.players.find(p=>!p.cpu&&(!p.online||p.left)&&p.name===name)||null;
+  if(existing){
+    const wasLeft=!!existing.left;
+    if(existing.id!==pid){remapPlayerId(existing.id,pid);
+      (roomState.coinParticipants||[]).forEach(cp=>{if(cp.id===existing.id)cp.id=pid});
+      existing.id=pid}
+    (roomState.coinParticipants||[]).forEach(cp=>{if(cp.name===name)cp.id=pid});
+    existing.online=true;existing.name=name;existing.gachaOpen=false;existing.disconnectedAt=null;
+    if(data.deco)existing.deco=sanitizeDeco(data.deco);
+    if(wasLeft){
+      /* 退室扱い後の再接続は得点リセットで次の問題から参加 */
+      existing.left=false;existing.score=0;
+      existing.joiningNextRound=roomState.phase==="playing";
+    }
+    conn._playerId=pid;
+    if(conns[pid]&&conns[pid]!==conn){try{conns[pid].close()}catch(e){}}
+    conns[pid]=conn;
+    broadcastState();
+    toast(name+"が再接続しました");
+    return;
+  }
+  if(roomState.phase!=="lobby"){reject("ゲームが始まっている部屋には入室できません。",true);return}
+  if(roomState.players.length>=MAX_PLAYERS){reject("部屋が満員です（最大"+MAX_PLAYERS+"人）。",true);return}
+  roomState.players.push({id:pid,name:name,deco:sanitizeDeco(data.deco),online:true,gachaOpen:false,
+    score:0,left:false,joiningNextRound:false,disconnectedAt:null});
+  conn._playerId=pid;conns[pid]=conn;
+  broadcastState();
+  toast(name+"が入室しました");
+}
+function handlePlayerDisconnected(p){
+  if(!roomState)return;
+  p.online=false;p.gachaOpen=false;p.disconnectedAt=Date.now();
+  toast(p.name+"の接続が切れました");
+  /* 切断中の人の番はスキップ（パス扱い） */
+  if(hostGame&&hostGame.phase==="play"&&hostGame.turnPid===p.id&&!hostGame.revealing){
+    passTurn("skip");
+  }else{
+    broadcastState();
+  }
+}
+function handlePlayerLeft(p){
+  if(!roomState)return;
+  if(roomState.phase==="lobby"){
+    roomState.players=roomState.players.filter(x=>x.id!==p.id);
+    broadcastState();toast(p.name+"が退室しました");return;
+  }
+  const wasTurn=hostGame&&hostGame.phase==="play"&&hostGame.turnPid===p.id&&!hostGame.revealing;
+  p.left=true;p.online=false;p.gachaOpen=false;p.disconnectedAt=null;
+  toast(p.name+"が退室しました");
+  if(wasTurn)passTurn("skip");else broadcastState();
+}
+function kickPlayer(pid){
+  if(!isHost||!roomState)return;
+  const p=playerById(pid);
+  if(!p||p.cpu||p.online||p.left||pid===myId)return; /* 切断中のみキック可能 */
+  if(!roomState.kickedIds.includes(pid))roomState.kickedIds.push(pid);
+  if(!roomState.kickedNames.includes(p.name))roomState.kickedNames.push(p.name);
+  if(conns[pid]){try{conns[pid].send({type:"kicked"})}catch(e){}
+    try{conns[pid].close()}catch(e){}delete conns[pid]}
+  if(roomState.phase==="lobby"){
+    roomState.players=roomState.players.filter(x=>x.id!==pid);
+    broadcastState();
+  }else{
+    const wasTurn=hostGame&&hostGame.phase==="play"&&hostGame.turnPid===pid&&!hostGame.revealing;
+    p.left=true;p.score=0;p.gachaOpen=false;p.disconnectedAt=null;
+    if(wasTurn)passTurn("skip");else broadcastState();
+  }
+  toast(p.name+"を部屋から外しました");
+}
+
+/* ===== ホスト移行・再接続 ===== */
+function handleHostGone(successorId){
+  if(isHost||!roomState||mode!=="online")return;
+  if(successorId===myId){becomeHost();return}
+  startReconnect();
+  /* 後継者も切断していて部屋コードを立て直せない場合に備え、
+     候補の順番に応じて次点が引き継ぐ（後継者の立て直し猶予を待ってから）。
+     次点には答えの控えが無いため、その場合は問題を無効にして次へ進む。 */
+  const candidates=roomState.players
+    .filter(p=>!p.cpu&&p.online&&!p.left&&p.id!==roomState.hostId).map(p=>p.id);
+  if(!candidates.includes(myId))candidates.push(myId);
+  const rank=candidates.indexOf(myId);
+  if(rank>0){
+    clearTimeout(takeoverTimer);
+    takeoverTimer=setTimeout(()=>{
+      takeoverTimer=null;
+      if(!isHost&&roomState&&mode==="online"&&reconnecting)becomeHost();
+    },rank*25000);
+  }
+}
+function becomeHost(){
+  clearTimeout(takeoverTimer);takeoverTimer=null;
+  hostMigrating=true;
+  const clockShift=Date.now()-hostNowMs(); /* 旧ホスト時計→新ホスト時計 */
+  let turnRemainMs=null;
+  if(publicGame&&publicGame.phase==="play"&&publicGame.deadlineAt&&!publicGame.revealing){
+    turnRemainMs=Math.max(1000,publicGame.deadlineAt-hostNowMs());
+  }
+  const oldPeer=peer;peer=null;hostConn=null;
+  if(oldPeer){try{oldPeer.destroy()}catch(e){}}
+  const oldHost=playerById(roomState.hostId);
+  if(oldHost){oldHost.online=false;oldHost.gachaOpen=false;oldHost.disconnectedAt=Date.now()}
+  roomState.hostId=myId;isHost=true;conns={};reconnecting=false;clearPendingStates();
+  clearTimeout(reconnectTimer);
+  if(roomState.phase==="lobby"||!publicGame){
+    hostGame=null;backupGame=null;
+    applyOnlineState(clone(roomState),null);
+  }else if(backupGame&&backupGame.question===publicGame.question
+      &&backupGame.phase===publicGame.phase){
+    /* 後継者への控えから答えごと引き継ぐ */
+    hostGame=clone(backupGame);
+    if(hostGame.beginAt)hostGame.beginAt+=clockShift;
+    if(hostGame.deadlineAt)hostGame.deadlineAt+=clockShift;
+    (hostGame.guesses||[]).forEach(g=>{if(g.revealAt)g.revealAt+=clockShift});
+    if(hostGame.revealDoneAt)hostGame.revealDoneAt+=clockShift;
+    hostGame.showAt=0;
+    hostGame.pickRemainMs=turnRemainMs;
+    applyOnlineState(clone(roomState),publicGameFromHost());
+  }else{
+    /* 答えの控えが無い（次点の引き継ぎ等）: 現在の問題は無効にして次へ */
+    hostGame=clone(publicGame);
+    hostGame.usedAnswers=[];hostGame.answer=null;hostGame.answerDex=null;
+    hostGame.pickRemainMs=null;
+    if(hostGame.phase==="play"){
+      const notice="ホストが切断したため、前の問題は無効になりました";
+      if(hostGame.settings.mode==="coop"&&hostGame.question>=hostGame.settings.questions){
+        hostGame.result={winnerPid:null,reason:"exhausted"};
+        hostGame.isFinal=true;hostGame.phase="result";hostGame.epoch++;
+        hostGame.answer="（不明）";hostGame.showAt=0;hostGame.notice=notice;
+        applyOnlineState(clone(roomState),publicGameFromHost());
+      }else{
+        startQuestion(false);
+        hostGame.notice=notice;
+        /* startQuestion内のbroadcastはpeer未接続のため、open時に改めて送る */
+        applyOnlineState(clone(roomState),publicGameFromHost());
+      }
+    }else{
+      hostGame.showAt=0;
+      applyOnlineState(clone(roomState),publicGameFromHost());
+    }
+  }
+  startHostTick();
+  toast("ホストが切断したため、あなたがホストを引き継ぎました。");
+  showReconnectBar("ホストを引き継いでいます…");
+  let attempts=0;
+  (function tryHost(){
+    attempts++;
+    peer=new Peer(PEER_PREFIX+roomCode,{debug:0});
+    let opened=false;
+    peer.on("open",()=>{
+      if(opened)return;opened=true;hideReconnectBar();hostMigrating=false;
+      if(hostGame&&hostGame.phase==="play"){
+        if(hostGame.revealing){
+          /* めくり途中で移行したら、残りを少し先へずらして続ける */
+          const now=Date.now();
+          if(hostGame.revealDoneAt&&hostGame.revealDoneAt<now+600){
+            const shift=now+600-hostGame.revealDoneAt;
+            (hostGame.guesses||[]).forEach(g=>{if(g.revealAt)g.revealAt+=shift});
+            hostGame.revealDoneAt+=shift;
+          }
+        }else if(hostGame.pickRemainMs!=null){
+          /* 制限時間の残りを引き継ぐ（移行中は時計を止めた扱い） */
+          hostGame.deadlineAt=Date.now()+1800+hostGame.pickRemainMs;
+          hostGame.pickRemainMs=null;
+        }
+        /* 旧ホストの番だったらスキップする */
+        const turnP=hostGame.turnPid?playerById(hostGame.turnPid):null;
+        if(turnP&&!turnP.cpu&&!turnP.online&&!hostGame.revealing){
+          passTurn("skip");
+          return;
+        }
+      }
+      broadcastState();
+    });
+    peer.on("connection",conn=>hostAccept(conn));
+    peer.on("error",err=>{
+      if(opened)return;
+      if(peer){try{peer.destroy()}catch(e){}peer=null}
+      if(attempts<12){showReconnectBar("ホストを引き継いでいます…");setTimeout(tryHost,1500)}
+      else backToEntry("ホストの引き継ぎに失敗しました。部屋を作り直してね。");
+    });
+  })();
+}
+function startReconnect(){
+  if(reconnecting)return;
+  reconnecting=true;reconnectTries=0;
+  showReconnectBar("ホストに再接続中…");
+  attemptReconnect();
+}
+function attemptReconnect(){
+  if(!reconnecting)return;
+  reconnectTries++;
+  if(reconnectTries>20){showReconnectBar("再接続できませんでした。",true);return}
+  if(!peer||peer.destroyed){
+    peer=new Peer();
+    let opened=false;
+    peer.on("open",()=>{if(opened)return;opened=true;doReconnectConnect()});
+    peer.on("error",()=>scheduleReconnect());
+  }else{
+    if(peer.disconnected){try{peer.reconnect()}catch(e){}}
+    doReconnectConnect();
+  }
+}
+function doReconnectConnect(){
+  if(!reconnecting)return;
+  connectToHost(ok=>{
+    if(ok){hideReconnectBar();toast("再接続しました")}
+    else scheduleReconnect();
+  });
+}
+function scheduleReconnect(){
+  clearTimeout(reconnectTimer);
+  reconnectTimer=setTimeout(attemptReconnect,2000);
+}
+function showReconnectBar(msg,showRetry){
+  const bar=$("reconnectBar");if(!bar)return;
+  bar.className="show";
+  bar.innerHTML=esc(msg)+(showRetry?' <button type="button" id="rbRetry">もう一度接続</button> <button type="button" id="rbGiveup">退室する</button>':"");
+  const r=$("rbRetry"),g=$("rbGiveup");
+  if(r)r.onclick=()=>{reconnectTries=0;showReconnectBar("ホストに再接続中…");attemptReconnect()};
+  if(g)g.onclick=()=>backToEntry();
+}
+function hideReconnectBar(){
+  const bar=$("reconnectBar");if(bar){bar.className="";bar.innerHTML=""}
+}
+function notifyLeaving(voluntary){
+  if(mode!=="online"||!roomState)return;
+  if(isHost){
+    const succ=successorOf();
+    Object.values(conns).forEach(c=>{if(c&&c.open){
+      try{c.send(succ?{type:"hostLeaving",successorId:succ}:{type:"roomClosed"})}catch(e){}}});
+  }else if(voluntary&&hostConn&&hostConn.open){
+    /* 自分で「ゲーム置き場へ」戻る場合だけ即退室。
+       ブラウザを閉じる・再読み込みは切断として30秒の復帰猶予に回す。 */
+    try{hostConn.send({type:"leave"})}catch(e){}
+  }
+}
+function presenceChanged(open){
+  if(mode!=="online"||!roomState)return;
+  if(isHost){
+    const p=playerById(myId);
+    if(p){p.gachaOpen=open;p.deco=myDeco();broadcastState()}
+  }else if(hostConn&&hostConn.open){
+    try{hostConn.send({type:"gacha",open:open,deco:myDeco()})}catch(e){}
+  }
+}
+window.addEventListener("pagehide",()=>{if(isHost)notifyLeaving(false)});
+$("btn-sound").addEventListener("click",toggleSE);
+$("logo").innerHTML=buildLogoTiles();
+/* 右上共通バー＋左上コイン（shared/hub-avatar.js） */
+HubAvatar.mountBar({
+  game:"pokespell",
+  confirmUnload:true,
+  isStarted:function(){return document.body.classList.contains("in-game")},
+  getSelf:function(){return myName&&myName!=="あなた"?{name:myName}:null},
+  onPresence:function(open){presenceChanged(open)},
+  onLeave:function(){notifyLeaving(true);stopCountdown()}
+});
+/* 左上ミニロゴ: 完成形の静止タイルを差し込む。
+   hub-avatar側にpokespellのロゴ定義が入れば、そちらの複製が優先される。 */
+(function(){
+  var tl=document.getElementById("hubTopLeft");
+  if(!tl||document.getElementById("hubGameLogo"))return;
+  var logo=document.createElement("span");
+  logo.id="hubGameLogo";
+  logo.setAttribute("aria-hidden","true");
+  logo.innerHTML=buildLogoTiles();
+  tl.insertBefore(logo,tl.firstChild);
+})();
+title();
+</script>
+<div id="reconnectBar" role="status"></div>
+<div id="toast" role="status"></div>
+</body>
+</html>
