@@ -149,8 +149,8 @@
 
   /* ===== ゲーム画面 ===== */
   #screen-game{flex:1;display:flex;flex-direction:column;overflow:hidden;gap:8px}
-  .players{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,240px));justify-content:center;gap:8px}
-  .p{display:flex;align-items:center;gap:8px;min-width:0;position:relative;
+  .players{flex:none;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .p{flex:1 1 150px;max-width:240px;display:flex;align-items:center;gap:8px;min-width:118px;position:relative;
     background:rgba(13,28,52,.72);border:1.5px solid #2a4066;border-radius:999px;padding:4px 12px 4px 5px;
     font-size:13.5px;font-weight:800;color:#c7d5e8}
   .p .avatar{width:28px;height:28px;font-size:13px}
@@ -160,25 +160,25 @@
   .p.turn{border-color:#ffd23f;background:rgba(66,54,10,.55);color:#ffe9a8}
   .p.offline{opacity:.55}.p.left{opacity:.4}
   .p .card-kick{position:absolute;top:-8px;right:2px;margin:0;padding:2px 8px;font-size:11px;z-index:2}
-  #main{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;
+  #main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;overflow:hidden;
     background:rgba(13,28,52,.72);border:1.5px solid #2a4066;border-radius:18px;padding:12px 16px 14px}
-  .meta{flex:none;display:flex;justify-content:space-between;align-items:center;gap:10px;
+  .meta{align-self:stretch;flex:none;display:flex;justify-content:space-between;align-items:center;gap:10px;
     font-weight:900;font-size:15px;color:#dbe4fb}
   .meta .sub{color:#9db2cf;font-size:13px}
-  .bar{flex:none;height:8px;background:#1c3054;border-radius:99px;overflow:hidden;margin:8px 0 2px}
+  .bar{align-self:stretch;flex:none;height:8px;background:#1c3054;border-radius:99px;overflow:hidden;margin:8px 0 2px}
   .bar i{display:block;height:100%;background:#35c163;border-radius:99px;transition:width .1s linear}
   .bar.low i{background:#e05252}
-  .board{flex:none;display:grid;grid-template-columns:auto auto;justify-content:center;gap:6px 26px;margin:auto auto 0;width:100%;max-width:800px}
+  .board{flex:none;display:grid;grid-template-columns:auto auto;grid-template-rows:repeat(5,auto);grid-auto-flow:column;justify-content:center;gap:6px 20px;margin:auto auto 0;width:min(720px,100%)}
   .brow{display:flex;align-items:center;gap:8px}
-  .brow .who{flex:none;width:96px;display:flex;align-items:center;gap:6px;min-width:0;
+  .brow .who{flex:none;width:88px;display:flex;align-items:center;gap:6px;min-width:0;
     font-size:12.5px;font-weight:800;color:#c7d5e8}
   .brow .who .avatar{width:24px;height:24px;font-size:12px}
   .brow .who .deco-av{flex:none}
   .brow .who .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .brow.current .who{color:#ffe9a8}
   .cells{display:flex;gap:4px}
-  .cell{width:42px;height:42px;border-radius:8px;display:grid;place-items:center;
-    font-weight:800;font-size:21px;color:#fff;line-height:1;
+  .cell{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;
+    font-weight:800;font-size:20px;color:#fff;line-height:1;
     background:rgba(16,32,58,.65);border:2px solid #33507c}
   .cell.filled{border-color:#7d97ba;background:rgba(24,44,76,.9)}
   .cell.cursor{border-color:#ffd23f}
@@ -189,12 +189,13 @@
   @keyframes cellFlip{0%{transform:rotateX(0)}49%{transform:rotateX(-90deg)}51%{transform:rotateX(-90deg)}100%{transform:rotateX(0)}}
   .cell.pop{animation:cellPop .14s ease}
   @keyframes cellPop{40%{transform:scale(1.13)}}
-  .board-msg{flex:none;min-height:24px;margin:8px 0 0;text-align:center;
+  .board-msg{align-self:stretch;flex:none;min-height:24px;margin:8px 0 0;text-align:center;
     font-size:15px;font-weight:900;color:#ffe9a8}
-  .kb{flex:none;width:min(560px,100%);margin:6px auto 0;display:flex;flex-direction:column;gap:5px}
-  .krow{display:flex;gap:5px;justify-content:center}
-  .key{flex:1 1 0;max-width:52px;height:42px;border:0;border-radius:8px;padding:0;
-    background:#2c4468;color:#eef3fa;font-weight:800;font-size:16px;
+  .kb{flex:none;width:min(720px,100%);margin:6px auto 0;display:flex;flex-direction:column;gap:4px}
+  .kb-divider{height:1px;background:#2a4066;margin:3px 0}
+  .krow{display:flex;gap:4px;justify-content:center}
+  .key{flex:1 1 0;height:31px;border:0;border-radius:8px;padding:0;
+    background:#2c4468;color:#eef3fa;font-weight:800;font-size:15px;
     box-shadow:0 3px 0 rgba(0,0,0,.4)}
   .key:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.4)}
   .key.spacer{visibility:hidden;pointer-events:none}
@@ -202,12 +203,11 @@
   .key.present{background:#d9a514}
   .key.absent{background:#232f45;color:#71829c}
   .key:disabled{opacity:.55}
-  .kb-actions{flex:none;width:min(560px,100%);margin:8px auto auto;display:flex;gap:8px}
+  .kb-actions{flex:none;width:min(720px,100%);margin:8px auto auto;display:flex;gap:8px}
   .kb-actions button{border:1.5px solid #2a4066;background:rgba(10,22,42,.6);color:#c7d5e8;
-    font-weight:900;font-size:14px;border-radius:12px;min-height:46px;padding:8px 14px}
-  .kb-actions .kb-toggle{flex:1.2}
-  .kb-actions .kb-del{flex:.8}
-  .kb-actions .kb-submit{flex:1.6;border:0;background:linear-gradient(180deg,#35c163,#1f9d4d);
+    font-weight:900;font-size:14px;border-radius:12px;min-height:44px;padding:8px 14px}
+  .kb-actions .kb-del{flex:1}
+  .kb-actions .kb-submit{flex:2;border:0;background:linear-gradient(180deg,#35c163,#1f9d4d);
     color:#fff;box-shadow:0 4px 0 #14703a;font-size:16px}
   .kb-actions button:disabled{opacity:.45}
   .kb-actions .kb-submit:disabled{filter:grayscale(.4)}
@@ -257,25 +257,27 @@
     .member-row .avatar{width:34px;height:34px;font-size:15px}
     .setting-label{min-width:76px;font-size:13px}
     .segmented button{padding:5px 11px;font-size:12.5px;min-height:34px}
-    .players{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}
-    .p{font-size:12.5px;padding:3px 10px 3px 4px}
+    .players{gap:6px}
+    .p{flex-basis:104px;min-width:104px;font-size:12.5px;padding:3px 10px 3px 4px}
     #main{padding:10px 10px 12px}
-    /* スマホは盤面を1列10行にして、文字とタップ領域を確保する */
-    .board{grid-template-columns:1fr;gap:4px;max-width:420px}
-    .brow{gap:6px}
-    .brow .who{width:84px;font-size:11.5px}
-    .brow .who .avatar{width:21px;height:21px;font-size:11px}
-    .cells{gap:3px}
-    .cell{width:34px;height:29px;font-size:16px;border-radius:6px}
+    /* スマホも左列1〜5回目→右列6〜10回目。名前はセルの上に置く */
+    .board{grid-template-columns:1fr 1fr;gap:5px 8px;width:100%;max-width:420px}
+    .brow{flex-direction:column;gap:2px;min-width:0}
+    .brow .who{width:auto;max-width:100%;height:18px;justify-content:center;font-size:11.5px}
+    .brow .who .avatar{width:18px;height:18px;font-size:10px}
+    .cells{gap:2px;justify-content:center}
+    .cell{width:27px;height:28px;font-size:15px;border-radius:6px}
+    .board.cols5 .cell{width:31px}
     .board-msg{font-size:13.5px;min-height:21px;margin-top:6px}
-    .key{height:38px;font-size:15px}
-    .kb-actions button{min-height:44px}
+    .kb{gap:3px}
+    .krow{gap:3px}
+    .key{height:25px;font-size:13.5px;border-radius:6px}
+    .kb-actions button{min-height:40px}
     .result-answer img{width:72px;height:72px}
     #hubGameLogo .logo-tiles{font-size:11px}
     .topbar{flex-wrap:nowrap}
     .room-code .code{font-size:22px}
     .pill{min-height:30px;padding:4px 10px;font-size:12.5px}
-    .brow{justify-content:center}
     .kb-actions button{white-space:nowrap;font-size:13px;padding:8px 8px}
     .rules li{font-size:12.5px}
     /* ロビーを1画面に収める詰め */
@@ -314,6 +316,11 @@
     .lobby-cols h2,.lobby-settings h3{font-size:14px;margin-bottom:4px}
     .setting-note{font-size:10.5px;margin-top:4px}
   }
+  @media(max-height:860px){
+    .cell{width:34px;height:34px;font-size:18px}
+    .key{height:27px}
+    .kb-actions button{min-height:40px}
+  }
   @media(max-height:700px){
     .wrap{padding-top:calc(52px + env(safe-area-inset-top,0px))}
     #logo{font-size:clamp(30px,min(9vw,7.5dvh),44px)}
@@ -323,14 +330,38 @@
     .entry-title{margin-bottom:8px}
     .rules{margin-top:10px;padding-top:8px}
     .rules li{line-height:1.5;font-size:13px}
-    .cell{width:38px;height:36px;font-size:19px}
-    .key{height:37px}
-    .kb-actions button{min-height:42px}
+    .cell{width:30px;height:30px;font-size:16px}
+    .board{gap:5px 16px}
+    .board-msg{min-height:20px;margin-top:5px;font-size:13.5px}
+    .kb{gap:3px;margin-top:4px}
+    .key{height:23px;font-size:13px}
+    .kb-actions{margin-top:6px}
+    .kb-actions button{min-height:36px}
   }
   @media(max-height:700px) and (max-width:640px){
-    .cell{width:32px;height:25px;font-size:15px}
-    .key{height:34px}
+    .cell{width:27px;height:25px;font-size:15px}
+    .board.cols5 .cell{width:31px}
+    .key{height:22px}
     .players{gap:5px}
+  }
+  /* 高さ条件より後に置き、スマホのセル・キー寸法を優先する */
+  @media(max-width:640px){
+    .board{gap:4px 8px}
+    .brow{gap:1px}
+    .brow .who{height:16px}
+    .brow .who .avatar{width:16px;height:16px}
+    .cell{width:27px;height:25px;font-size:15px}
+    .board.cols5 .cell{width:31px}
+    .key{height:24px;font-size:13.5px}
+  }
+  @media(max-height:700px) and (max-width:640px){
+    .brow .who{height:14px;font-size:10.5px}
+    .brow .who .avatar{width:14px;height:14px}
+    .cell{height:21px;font-size:13px}
+    .key{height:19px;font-size:12px}
+    .kb-actions button{min-height:34px}
+    .p{padding-top:2px;padding-bottom:2px}
+    .p .avatar{width:22px;height:22px}
   }
   @media(prefers-reduced-motion:reduce){
     .anim .logo-tiles .lt,.catch.play,.cell.flip,.cell.pop{animation-duration:.01s}
@@ -557,7 +588,7 @@ const REGIONS=[
   {gen:9,label:"パルデア"}
 ];
 /* キーボード配列（元ゲームのnormalRows／specialRowsそのまま。
-   画面では「通常」と「濁点・小文字」を切り替えて出す） */
+   通常の下に濁点・小文字も常時表示する） */
 const KB_NORMAL=[
   ["ア","カ","サ","タ","ナ","ハ","マ","ヤ","ラ","ワ"],
   ["イ","キ","シ","チ","ニ","ヒ","ミ","","リ","ヲ"],
@@ -585,7 +616,7 @@ let peer=null,hostConn=null,conns={},roomState=null,hostGame=null,publicGame=nul
 let entryBusy=false,reconnecting=false,reconnectTimer=null,reconnectTries=0;
 let hostMigrating=false,takeoverTimer=null;
 let hostTickTimer=null,countdownTimer=null,cpuTimer=null,cpuTimerKey="";
-let draft="",kbGroup="normal",pendingWord=null;
+let draft="",pendingWord=null;
 let backupGame=null; /* 後継者だけが受け取るホスト移行用の控え（答え含む） */
 let resultSeKey=null,endSeGameSeq=null,startSeKey=null,flipSeKey="";
 let endAppliedAt=0,lastMobile=window.innerWidth<=640;
@@ -1342,17 +1373,18 @@ function boardHTML(g){
     rows+='<div class="brow'+(isInputRow?" current":"")+'"><div class="who">'+who
       +'</div><div class="cells">'+cells+"</div></div>";
   }
-  return '<div class="board">'+rows+"</div>";
+  return '<div class="board cols'+cols+'">'+rows+"</div>";
 }
 function keyboardHTML(g){
   const state=keyboardState(g);
-  const rows=kbGroup==="normal"?KB_NORMAL:KB_SPECIAL;
+  const rows=KB_NORMAL.concat([null],KB_SPECIAL); /* nullは区切り線 */
   const myTurn=g.phase==="play"&&g.turnPid===myId&&!g.revealing
     &&!hostMigrating&&!reconnecting;
   const limit=inputLimit(g.settings);
   const full=chars(draft).length>=limit;
   let html='<div class="kb">';
   rows.forEach(row=>{
+    if(!row){html+='<div class="kb-divider"></div>';return}
     html+='<div class="krow">'+row.map(ch=>{
       if(!ch)return '<button type="button" class="key spacer" disabled></button>';
       /* Normal（5文字）では・：は出てこないので無効化する（元ゲームと同じ） */
@@ -1367,8 +1399,6 @@ function keyboardHTML(g){
   const minLen=g.settings.spell==="normal"?5:2;
   const canSubmit=myTurn&&chars(draft).length>=minLen&&!pendingWord;
   html+='<div class="kb-actions">'
-    +'<button type="button" class="kb-toggle" onclick="toggleKbGroup()">'
-    +(kbGroup==="normal"?"濁点・小文字":"通常の文字")+"</button>"
     +'<button type="button" class="kb-del" onclick="pressDelete()"'
     +((!myTurn||!draft)?" disabled":"")+">⌫ けす</button>"
     +'<button type="button" class="kb-submit" onclick="pressSubmit()"'
@@ -1539,10 +1569,6 @@ function pressKey(ch){
 function pressDelete(){
   if(!myTurnNow()||pendingWord||!draft)return;
   draft=chars(draft).slice(0,-1).join("");se("key");renderGame();
-}
-function toggleKbGroup(){
-  kbGroup=kbGroup==="normal"?"special":"normal";se("click");
-  if(publicGame)renderGame();
 }
 function pressSubmit(){
   if(!myTurnNow()||pendingWord)return;
