@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   html,body{height:100%;overflow:hidden}
@@ -366,6 +366,158 @@
   @media(prefers-reduced-motion:reduce){
     .anim .logo-tiles .lt,.catch.play,.cell.flip,.cell.pop{animation-duration:.01s}
   }
+
+  /* ===== 2027-01-01 改修: 左プレイヤーリスト／正方形キー／ポケモンらしい色 ===== */
+  body{
+    background:
+      radial-gradient(rgba(255,255,255,.055) 1.6px, transparent 1.7px),
+      radial-gradient(ellipse 95% 60% at 50% -12%, rgba(42,117,187,.65), transparent 65%),
+      linear-gradient(180deg,#123a7d 0%,#0d2c63 55%,#081c42 100%);
+    background-size:26px 26px,auto,auto;
+  }
+  .catch{color:#ffcb05;text-shadow:0 2px 0 #173a6b,0 4px 16px rgba(0,0,0,.5);
+    font-family:"Zen Maru Gothic","M PLUS Rounded 1c",sans-serif;font-weight:900}
+  #screen-game{display:grid;grid-template-columns:212px minmax(0,1fr);gap:12px;align-items:stretch;
+    width:min(1140px,calc(100vw - 32px));margin-left:50%;transform:translateX(-50%)}
+  /* プレイヤーリストは左に縦並び */
+  .players{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;gap:8px;
+    min-height:0;overflow:hidden;padding-top:2px}
+  .p{flex:none;width:100%;max-width:none;min-width:0;border-radius:16px;
+    display:grid;grid-template-columns:36px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;
+    padding:8px 12px 8px 8px;gap:9px;font-size:14.5px;
+    background:linear-gradient(180deg,#fffdf4,#fff3cf);color:#173a6b;
+    border:2.5px solid #2a75bb;box-shadow:0 4px 0 rgba(8,28,66,.55)}
+  .p .avatar{width:36px;height:36px;font-size:16px}
+  .p .avatar,.p .deco-av{grid-row:1/3}
+  .p .nm{flex:1;grid-column:2}
+  .p .host-tag{position:absolute;top:-8px;right:10px;font-size:10px;font-weight:900;
+    background:#ffcb05;color:#173a6b;border:1.5px solid #173a6b;border-radius:99px;padding:1px 7px}
+  .p .sc{grid-column:2;color:#e3350d;font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:16px}
+  .p.turn{border-color:#e3350d;background:linear-gradient(180deg,#fff7d6,#ffe58a);color:#173a6b;
+    box-shadow:0 4px 0 rgba(8,28,66,.55),0 0 0 3px rgba(255,203,5,.55)}
+  .p .card-kick{top:auto;right:6px;bottom:-9px}
+  #main{position:relative;border:2.5px solid #2a75bb;border-top:7px solid #e3350d;
+    background:
+      radial-gradient(circle at 106% -8%, transparent 54px, rgba(255,255,255,.08) 55px 68px, transparent 69px),
+      radial-gradient(circle at 106% -8%, transparent 30px, rgba(255,255,255,.05) 31px 42px, transparent 43px),
+      linear-gradient(180deg,rgba(18,52,110,.94),rgba(10,32,74,.96));
+    box-shadow:0 18px 44px rgba(0,0,0,.42);padding:12px 18px 14px}
+  .meta{font-family:"Zen Maru Gothic",sans-serif;font-size:16px;color:#fff}
+  .meta .q{color:#ffcb05}
+  .meta .sub{color:#bcd7f5}
+  .bar{background:rgba(255,255,255,.18)}
+  /* 盤面: 名前列の分だけ右に余白を取り、セル全体の中心をカード中心に合わせる */
+  .board{--cell:clamp(24px,min(4.1dvh,calc((100vw - 674px)/12)),37px);
+    grid-template-columns:auto auto;gap:6px 26px;width:auto;max-width:100%;
+    padding-right:120px;margin:auto auto 0}
+  .brow{gap:8px}
+  .brow .who{width:112px;font-size:12.5px;color:#dcebfb;padding:3px 6px 3px 3px;border-radius:999px}
+  .brow .who .turn-no{flex:none;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;
+    background:#2a75bb;color:#fff;font-size:10.5px;font-weight:900}
+  .brow .who .avatar{width:23px;height:23px}
+  .brow.future .who{opacity:.58}
+  .brow.current .who{background:#ffcb05;color:#173a6b;opacity:1;
+    box-shadow:0 3px 0 rgba(8,28,66,.5)}
+  .brow.current .who .turn-no{background:#e3350d}
+  .cells{gap:4px}
+  .cell{width:var(--cell);height:var(--cell);border-radius:9px;
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:900;
+    font-size:calc(var(--cell)*.52);color:#173a6b;
+    background:linear-gradient(180deg,#f4f9ff,#d9e9fb);border:2.5px solid #5b8fd0;
+    box-shadow:0 3px 0 rgba(8,28,66,.45)}
+  .cell.filled{border-color:#173a6b;background:linear-gradient(180deg,#fff7d6,#ffeeb0)}
+  .cell.cursor{border-color:#e3350d;box-shadow:0 3px 0 rgba(8,28,66,.45),0 0 0 2.5px rgba(227,53,13,.45)}
+  .cell.correct{background:#2e9e57;border-color:#1f7a42;color:#fff}
+  .cell.present{background:#d9a514;border-color:#b8890e;color:#fff}
+  .cell.absent{background:#46536a;border-color:#333f52;color:#dbe4f2}
+  .board-msg{color:#ffcb05;font-family:"Zen Maru Gothic",sans-serif;font-weight:900;
+    text-shadow:0 2px 0 rgba(8,28,66,.7)}
+  /* キーボード: 幅を絞ってキーを正方形に */
+  .kb{width:min(440px,100%,calc(100dvh - 448px));gap:4px;margin-top:4px}
+  .krow{gap:4px}
+  .key{flex:1 1 0;aspect-ratio:1/1;height:auto;min-width:0;min-height:0;line-height:1;border-radius:9px;
+    font-family:"Zen Maru Gothic",sans-serif;font-weight:900;font-size:16px;
+    background:linear-gradient(180deg,#fffdf4,#ffedb8);color:#173a6b;
+    box-shadow:0 3.5px 0 #d9a514}
+  .krow.special .key{background:linear-gradient(180deg,#eaf4ff,#c9e2fb);box-shadow:0 3.5px 0 #5b8fd0}
+  .key:active{transform:translateY(2.5px);box-shadow:0 1px 0 rgba(8,28,66,.5)}
+  .key.correct{background:#2e9e57;color:#fff;box-shadow:0 3.5px 0 #1f7a42}
+  .key.present{background:#d9a514;color:#fff;box-shadow:0 3.5px 0 #8f6a08}
+  .key.absent{background:#33415c;color:#8496b5;box-shadow:0 3.5px 0 #1d2942}
+  .key:disabled{opacity:1}
+  .kb .key:disabled:not(.correct):not(.present):not(.absent){filter:saturate(.55) brightness(.92)}
+  .kb-divider{background:rgba(255,203,5,.5);height:2px;border-radius:99px;margin:2px 0}
+  .kb-actions{width:min(440px,100%,calc(100dvh - 448px));margin-top:8px}
+  .kb-actions button{font-family:"Zen Maru Gothic",sans-serif;border-radius:13px;min-height:46px}
+  .kb-actions .kb-del{border:2.5px solid #e3350d;background:#fff5f2;color:#c62b0b;box-shadow:0 4px 0 #a32308}
+  .kb-actions .kb-submit{background:linear-gradient(180deg,#ffd83d,#ffcb05);color:#173a6b;
+    box-shadow:0 4px 0 #c79500;font-size:17px}
+  .result-title{font-family:"Zen Maru Gothic",sans-serif}
+  .result-answer .ans-name{color:#ffcb05;font-family:"Zen Maru Gothic",sans-serif;
+    text-shadow:0 2.5px 0 #173a6b}
+  @media(max-height:760px){
+    .kb,.kb-actions{width:min(440px,100%,calc(100dvh - 424px))}
+    .board{--cell:clamp(26px,min(3.9dvh,calc((100vw - 380px)/19)),34px)}
+    .kb-actions button{min-height:40px}
+  }
+  @media(max-width:900px){
+    #screen-game{grid-template-columns:164px minmax(0,1fr);gap:10px}
+    .p{font-size:13px;padding:6px 10px 6px 6px;grid-template-columns:30px minmax(0,1fr)}
+    .p .avatar{width:30px;height:30px}
+    .board{--cell:clamp(22px,min(2.9dvh,calc((100vw - 330px)/12)),34px);
+      grid-template-columns:1fr 1fr;width:100%;padding-right:0;gap:4px 14px}
+    .brow{flex-direction:column;gap:1px}
+    .brow .who{width:auto;max-width:100%;height:18px;justify-content:center}
+    .kb,.kb-actions{width:min(440px,100%,calc(100dvh - 484px))}
+  }
+  @media(max-width:640px){
+    #screen-game{grid-template-columns:60px minmax(0,1fr);gap:7px;
+      width:calc(100vw - 16px)}
+    .players{gap:6px}
+    .p{display:flex;flex-direction:column;gap:2px;padding:6px 2px;border-radius:13px;
+      font-size:10.5px;text-align:center;border-width:2px}
+    .p .avatar{width:28px;height:28px;font-size:13px}
+    .p .nm{flex:none;width:100%;text-align:center}
+    .p .sc{font-size:12px}
+    .p .host-tag{position:static;font-size:9px;padding:0 5px}
+    .p .card-kick{right:-2px;bottom:-8px;padding:1px 5px;font-size:9.5px}
+    #main{padding:9px 8px 10px}
+    .meta{font-size:11.5px;letter-spacing:0;flex-wrap:nowrap;white-space:nowrap}
+    .meta>span:first-child{overflow:hidden;text-overflow:ellipsis}
+    #meta-right{flex:none}
+    .meta .sub{font-size:10.5px}
+    .meta .region-label{display:none}
+    /* スマホは名前をセルの上に置くので余白補正は不要。セル中心＝カード中心 */
+    .board{--cell:clamp(19px,calc((100vw - 132px)/12.3),27px);
+      grid-template-columns:1fr 1fr;gap:4px 8px;width:100%;padding-right:0}
+    .board.cols5{--cell:clamp(22px,calc((100vw - 132px)/10.8),31px)}
+    .brow{flex-direction:column;gap:1px}
+    .brow .who{width:auto;max-width:100%;height:17px;justify-content:center;
+      font-size:11px;padding:1px 6px 1px 2px}
+    .brow .who .turn-no{width:14px;height:14px;font-size:9px}
+    .brow .who .avatar{width:15px;height:15px;font-size:9px}
+    .cells{gap:2.5px;justify-content:center}
+    .cell{border-radius:6px;border-width:2px;box-shadow:0 2px 0 rgba(8,28,66,.45)}
+    .board-msg{font-size:13px;min-height:20px;margin-top:5px}
+    .kb{width:min(100%,calc(100dvh - 448px));gap:3px}
+    .krow{gap:3px}
+    .key{border-radius:6px;font-size:13px;box-shadow:0 2.5px 0 #d9a514}
+    .krow.special .key{box-shadow:0 2.5px 0 #5b8fd0}
+    .key.correct{box-shadow:0 2.5px 0 #1f7a42}
+    .key.present{box-shadow:0 2.5px 0 #8f6a08}
+    .key.absent{box-shadow:0 2.5px 0 #1d2942}
+    .kb-actions{width:min(100%,calc(100dvh - 448px));margin-top:6px;gap:6px}
+    .kb-actions button{min-height:38px}
+  }
+  @media(max-width:640px) and (max-height:720px){
+    .board{--cell:clamp(17px,3.1dvh,23px)}
+    .board.cols5{--cell:clamp(19px,3.4dvh,26px)}
+    .brow .who{height:15px;font-size:10px}
+    .kb,.kb-actions{width:min(100%,calc(100dvh - 432px))}
+    .kb-actions button{min-height:34px}
+    .p{padding:4px 2px}
+    .p .avatar{width:24px;height:24px}
+  }
 </style>
 <link rel="stylesheet" href="../shared/deco.css?v=20261228k">
 <script src="../shared/deco.js?v=20261228k"></script>
@@ -599,7 +751,7 @@ const KB_NORMAL=[
 const KB_SPECIAL=[
   ["ァ","ガ","ザ","ダ","","バ","パ","ャ","","♀"],
   ["ィ","ギ","ジ","ヂ","","ビ","ピ","","","♂"],
-  ["ゥ","グ","ズ","ヅ","ッ","ブ","プ","ュ","ヴ",""],
+  ["","グ","ズ","ヅ","ッ","ブ","プ","ュ","ヴ",""],
   ["ェ","ゲ","ゼ","デ","","ベ","ペ","","・","2"],
   ["ォ","ゴ","ゾ","ド","","ボ","ポ","ョ","：","Z"]
 ];
@@ -1304,9 +1456,9 @@ function renderPlayersStrip(){
     const kick=isHost&&!p.cpu&&!p.online&&!p.left&&p.id!==myId
       ?'<button type="button" class="kick-btn card-kick" onclick="kickPlayer(\''+esc(p.id)+'\')">キック</button>':"";
     const status=p.left?"退室":p.joiningNextRound?"次の問題から":(!p.cpu&&!p.online)?"接続切れ":"";
-    return '<div class="'+cls+'">'+playerIcon(p,28)
-      +'<span class="nm">'+esc(p.name)+(p.id===roomState.hostId?"（ホスト）":"")
-      +(status?"・"+status:"")+"</span>"
+    return '<div class="'+cls+'">'+playerIcon(p,36)
+      +'<span class="nm">'+esc(p.name)+(status?"・"+status:"")+"</span>"
+      +(p.id===roomState.hostId?'<span class="host-tag">ホスト</span>':"")
       +'<span class="sc">'+(p.score||0)+"点</span>"+kick+"</div>";
   }).join("");
 }
@@ -1336,22 +1488,40 @@ function keyboardState(g){
   });
   return state;
 }
+/* 次に答える予定の順番（現在の番からローテーション）。
+   パス・切断スキップで番が変われば、その分だけ表示もずれる */
+function predictedPids(g){
+  if(!g||g.phase!=="play")return [];
+  const eligible=players.filter(p=>!p.left&&!p.joiningNextRound&&(p.cpu||p.online));
+  if(!eligible.length)return [];
+  const nextAfter=pid=>{
+    const idx=players.findIndex(p=>p.id===pid);
+    for(let i=1;i<=players.length;i++){
+      const p=players[(idx+i)%players.length];
+      if(p&&eligible.some(e=>e.id===p.id))return p.id;
+    }
+    return eligible[0].id;
+  };
+  let start=null;
+  if(g.revealing&&g.guesses.length)start=nextAfter(g.guesses[g.guesses.length-1].pid);
+  else start=g.turnPid||eligible[0].id;
+  const seq=[start];
+  while(seq.length<MAX_GUESSES)seq.push(nextAfter(seq[seq.length-1]));
+  return seq;
+}
 function boardHTML(g){
   const cols=boardCols(g.settings);
   const myTurn=g.phase==="play"&&g.turnPid===myId&&!g.revealing;
   const draftChars=chars(draft);
+  const predicted=predictedPids(g);
   let rows="";
   for(let r=0;r<MAX_GUESSES;r++){
     const guess=g.guesses[r];
-    const isInputRow=!guess&&r===g.guesses.length&&g.phase==="play";
-    let who="";
-    if(guess){
-      const p=playerById(guess.pid);
-      who=p?playerIcon(p,24)+'<span class="nm">'+esc(p.name)+"</span>":"";
-    }else if(isInputRow&&g.turnPid){
-      const p=playerById(g.turnPid);
-      who=p?playerIcon(p,24)+'<span class="nm">'+esc(p.name)+"</span>":"";
-    }
+    const isInputRow=!guess&&r===g.guesses.length&&g.phase==="play"&&!g.revealing;
+    const pid=guess?guess.pid:(g.phase==="play"?predicted[r-g.guesses.length]:null);
+    const p=pid?playerById(pid):null;
+    const who=p?'<span class="turn-no">'+(r+1)+"</span>"+playerIcon(p,23)
+      +'<span class="nm">'+esc(p.name)+"</span>":"";
     let cells="";
     for(let c=0;c<cols;c++){
       let cls="cell",text="";
@@ -1370,7 +1540,8 @@ function boardHTML(g){
       }
       cells+='<div class="'+cls+'">'+esc(text)+"</div>";
     }
-    rows+='<div class="brow'+(isInputRow?" current":"")+'"><div class="who">'+who
+    const rowCls="brow"+(isInputRow?" current":(!guess&&g.phase==="play"?" future":""));
+    rows+='<div class="'+rowCls+'"><div class="who">'+who
       +'</div><div class="cells">'+cells+"</div></div>";
   }
   return '<div class="board cols'+cols+'">'+rows+"</div>";
@@ -1383,9 +1554,10 @@ function keyboardHTML(g){
   const limit=inputLimit(g.settings);
   const full=chars(draft).length>=limit;
   let html='<div class="kb">';
+  let special=false;
   rows.forEach(row=>{
-    if(!row){html+='<div class="kb-divider"></div>';return}
-    html+='<div class="krow">'+row.map(ch=>{
+    if(!row){special=true;html+='<div class="kb-divider"></div>';return}
+    html+='<div class="krow'+(special?" special":"")+'">'+row.map(ch=>{
       if(!ch)return '<button type="button" class="key spacer" disabled></button>';
       /* Normal（5文字）では・：は出てこないので無効化する（元ゲームと同じ） */
       const unavailable=g.settings.spell==="normal"&&(ch==="・"||ch==="：");
@@ -1426,8 +1598,8 @@ function renderGame(){
     if(s.timeLimit&&g.deadlineAt&&!g.revealing)
       metaRight+=" ・ 残り"+Math.max(0,Math.ceil((g.deadlineAt-hostNowMs())/1000))+"秒";
   }
-  let html='<div class="meta"><span>第'+g.question+"問"
-    +' <span class="sub">'+modeLabel+"／"+spellLabel+"／"+esc(regionLabel(s))+"</span></span>"
+  let html='<div class="meta"><span><span class="q">第'+g.question+"問</span>"
+    +' <span class="sub">'+modeLabel+"／"+spellLabel+'<span class="region-label">／'+esc(regionLabel(s))+"</span></span></span>"
     +'<span id="meta-right">'+metaRight+"</span></div>";
   if(s.timeLimit&&g.phase==="play"){
     const remain=g.deadlineAt?Math.max(0,g.deadlineAt-hostNowMs()):s.timeLimit*1000;
